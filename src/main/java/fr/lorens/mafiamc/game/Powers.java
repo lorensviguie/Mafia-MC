@@ -525,21 +525,31 @@ public class Powers {
                 continue;
             }
             Location dest = null;
+            boolean leaving = false;
             if (arena().near(loc, passage.doorA(), r)) {
                 dest = passage.insideA();
             } else if (arena().near(loc, passage.doorB(), r)) {
                 dest = passage.insideB();
             } else if (arena().near(loc, passage.insideA(), r)) {
                 dest = passage.doorA();
+                leaving = true;
             } else if (arena().near(loc, passage.insideB(), r)) {
                 dest = passage.doorB();
+                leaving = true;
             }
             if (dest != null) {
-                if (game.canUsePassages(gp)) {
+                // On peut toujours ressortir, même si les passages se sont refermés derrière soi.
+                if (leaving || game.canUsePassage(gp, passage)) {
+                    // Le mécanisme grince des deux côtés : ceux qui sont dans la pièce l'entendent.
+                    if (game.cfg().getBoolean("passages.bruit", true)) {
+                        loc.getWorld().playSound(loc, Sound.BLOCK_GRINDSTONE_USE, 0.7f, 0.5f);
+                        dest.getWorld().playSound(dest, Sound.BLOCK_GRINDSTONE_USE, 0.7f, 0.5f);
+                    }
                     p.teleport(dest);
                     p.playSound(dest, Sound.BLOCK_WOODEN_DOOR_OPEN, 0.6f, 0.5f);
                 } else {
-                    Msg.send(p, "<gray>Ce mur sonne creux… Il faudrait une clé, ou l'aide de quelqu'un qui connaît la maison.");
+                    Msg.send(p, "<gray>Ce mur sonne creux… C'est " + passage.displayName()
+                            + ". Il faudrait la clé ancienne, ou quelqu'un qui connaît la maison.");
                 }
                 return true;
             }

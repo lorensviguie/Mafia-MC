@@ -21,6 +21,8 @@ import org.bukkit.Particle;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.scoreboard.Criteria;
 import org.bukkit.scoreboard.DisplaySlot;
@@ -37,7 +39,8 @@ import java.util.UUID;
 /**
  * Tout ce qui aide le joueur à s'y retrouver :
  * tableau à droite, flèche vers la mission, faisceau sur la pièce,
- * marqueurs des passages secrets (visibles seulement par ceux qui peuvent les ouvrir),
+ * marqueurs des passages secrets (visibles seulement par ceux qui peuvent les ouvrir ; les autres
+ * voient seulement « mur creux » de près), guidage et vitesse dans les tunnels,
  * et repères des points utiles à son rôle (code, coffre, registre).
  */
 public class Hud {
@@ -53,10 +56,12 @@ public class Hud {
     private int ticks;
     private final Map<UUID, Scoreboard> boards = new HashMap<>();
     private final List<TextDisplay> labels = new ArrayList<>();
-    private final Map<UUID, Boolean> labelsShown = new HashMap<>();
+    private final Map<TextDisplay, Passage> labelPassages = new HashMap<>();
+    /** Pour chaque joueur, les passages dont il voit les étiquettes (ids séparés par des virgules). */
+    private final Map<UUID, String> labelsShown = new HashMap<>();
 
-    /** Une entrée ou sortie de passage : sa position et la pièce où elle mène. */
-    private record Door(Location at, String leadsTo) {
+    /** Une entrée ou sortie de passage : sa position, la pièce où elle mène et son passage. */
+    private record Door(Location at, String leadsTo, Passage passage, boolean exit) {
     }
 
     private final List<Door> doors = new ArrayList<>();
@@ -81,14 +86,15 @@ public class Hud {
             }
             String roomA = roomName(p.doorA());
             String roomB = roomName(p.doorB());
-            doors.add(new Door(p.doorA(), roomB));
-            doors.add(new Door(p.doorB(), roomA));
-            doors.add(new Door(p.insideA(), roomA));
-            doors.add(new Door(p.insideB(), roomB));
-            spawnLabel(p.doorA(), "<light_purple>✦ Passage secret</light_purple>\n<gray>vers " + roomB);
-            spawnLabel(p.doorB(), "<light_purple>✦ Passage secret</light_purple>\n<gray>vers " + roomA);
-            spawnLabel(p.insideA(), "<light_purple>Sortie</light_purple>\n<gray>vers " + roomA);
-            spawnLabel(p.insideB(), "<light_purple>Sortie</light_purple>\n<gray>vers " + roomB);
+            doors.add(new Door(p.doorA(), roomB, p, false));
+            doors.add(new Door(p.doorB(), roomA, p, false));
+            doors.add(new Door(p.insideA(), roomA, p, true));
+            doors.add(new Door(p.insideB(), roomB, p, true));
+            spawnLabel(p, p.doorA(), "<light_purple>✦ Passage secret</light_purple>\n<gray>vers " + roomB);
+            spawnLabel(p, p.doorB(), "<light_purple>✦ Passage secret</light_purple>\n<gray>vers " + roomA);
+            // Les sorties (dans le tunnel) sont visibles par tous : on ne reste jamais coincé dedans.
+            spawnLabel(null, p.insideA(), "<light_purple>Sortie</light_purple>\n<gray>vers " + roomA);
+            spawnLabel(null, p.insideB(), "<light_purple>Sortie</light_purple>\n<gray>vers " + roomB);
         }
         task = Bukkit.getScheduler().runTaskTimer(game.plugin(), this::fastTick, 5L, 5L);
     }
@@ -102,6 +108,7 @@ public class Hud {
             label.remove();
         }
         labels.clear();
+        labelPassages.clear();
         labelsShown.clear();
         for (UUID uuid : boards.keySet()) {
             Player p = Bukkit.getPlayer(uuid);
@@ -112,7 +119,7 @@ public class Hud {
         boards.clear();
     }
 
-    private void spawnLabel(Location at, String text) {
+    private void spawnLabel(Passage passage, Location at, String text) {
         Location loc = at.clone().add(0, 2.2, 0);
         TextDisplay label = loc.getWorld().spawn(loc, TextDisplay.class, td -> {
             td.text(Msg.mm(text));
@@ -122,6 +129,9 @@ public class Hud {
             td.setShadowed(true);
         });
         labels.add(label);
+        if (passage != null) {
+            labelPassages.put(label, passage);
+        }
     }
 
     private String roomName(Location loc) {
@@ -140,12 +150,20 @@ public class Hud {
                 continue;
             }
             updateBoard(gp, p);
-            boolean show = gp.isAlive() && game.canUsePassages(gp);
-            Boolean shown = labelsShown.get(gp.uuid());
-            if (shown == null || shown != show) {
-                labelsShown.put(gp.uuid(), show);
+            StringBuilder open = new StringBuilder();
+            if (gp.isAlive()) {
+                for (Passage passage : arena().passages().values()) {
+                    if (game.canUsePassage(gp, passage)) {
+                        open.append(passage.id()).append(',');
+                    }
+                }
+            }
+            String key = open.toString();
+            if (!key.equals(labelsShown.get(gp.uuid()))) {
+                labelsShown.put(gp.uuid(), key);
                 for (TextDisplay label : labels) {
-                    if (show) {
+                    Passage passage = labelPassages.get(label);
+                    if (gp.isAlive() && (passage == null || game.canUsePassage(gp, passage))) {
                         p.showEntity(game.plugin(), label);
                     } else {
                         p.hideEntity(game.plugin(), label);
@@ -169,15 +187,17 @@ public class Hud {
         for (GamePlayer gp : game.alive()) {
             Player p = gp.player();
             Location here = p.getLocation();
-            boolean passages = game.canUsePassages(gp);
-
-            // Marqueurs des passages secrets
-            if (passages) {
-                for (Door door : doors) {
-                    if (arena().near(here, door.at(), passageView)) {
-                        particles(p, door.at().clone().add(0, 1, 0), PASSAGE_COLOR, 8, 0.35, 0.8);
-                    }
+            // Marqueurs des passages secrets que le joueur peut ouvrir
+            for (Door door : doors) {
+                if ((door.exit() || game.canUsePassage(gp, door.passage())) && arena().near(here, door.at(), passageView)) {
+                    particles(p, door.at().clone().add(0, 1, 0), PASSAGE_COLOR, 8, 0.35, 0.8);
                 }
+            }
+            // Dans un tunnel : on court plus vite (on connaît le chemin)
+            Passage inside = arena().passageAt(here);
+            int speed = game.cfg().getInt("passages.vitesse", 2);
+            if (inside != null && speed > 0) {
+                p.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 15, speed - 1, true, false, false));
             }
             // Points utiles au rôle
             for (Location point : rolePoints(gp)) {
@@ -195,7 +215,10 @@ public class Hud {
             if (game.channeling(gp)) {
                 continue; // la barre d'action montre la progression de l'action
             }
-            String hint = interactionHint(gp, here, radius, passages);
+            String hint = interactionHint(gp, here, radius);
+            if (hint == null && inside != null) {
+                hint = tunnelHint(inside, here);
+            }
             if (hint == null) {
                 hint = missionHint(gp, m, target, here);
             }
@@ -223,12 +246,25 @@ public class Hud {
         return points;
     }
 
-    private String interactionHint(GamePlayer gp, Location here, double radius, boolean passages) {
+    /** Dans un tunnel : les deux sorties, avec flèche et distance. */
+    private String tunnelHint(Passage passage, Location here) {
+        if (!passage.complete()) {
+            return null;
+        }
+        return "<light_purple>✦ " + passage.displayName() + "</light_purple> <gray>│ "
+                + "<white>" + roomName(passage.doorA()) + " " + direction(here, passage.insideA())
+                + " <gray>│ <white>" + roomName(passage.doorB()) + " " + direction(here, passage.insideB());
+    }
+
+    private String interactionHint(GamePlayer gp, Location here, double radius) {
         for (Door door : doors) {
             if (arena().near(here, door.at(), radius)) {
-                return passages
+                if (door.exit()) {
+                    return "<light_purple>✦ Clic droit</light_purple> <white>: sortir vers " + door.leadsTo();
+                }
+                return game.canUsePassage(gp, door.passage())
                         ? "<light_purple>✦ Clic droit</light_purple> <white>: passage secret vers " + door.leadsTo()
-                        : null;
+                        : "<dark_aqua>✦ Ce mur sonne creux…</dark_aqua> <gray>un passage secret, fermé pour toi";
             }
         }
         if (gp.role() == Role.CAMBRIOLEUR) {
@@ -428,8 +464,14 @@ public class Hud {
             if (power != null) {
                 l.add(power);
             }
-            if (game.canUsePassages(gp)) {
-                l.add("<light_purple>✦ Passages secrets ouverts");
+            int open = 0;
+            for (Passage passage : arena().passages().values()) {
+                if (game.canUsePassage(gp, passage)) {
+                    open++;
+                }
+            }
+            if (open > 0) {
+                l.add("<light_purple>✦ Passages secrets : " + open + "/" + arena().passages().size());
             }
         }
         List<Component> out = new ArrayList<>();

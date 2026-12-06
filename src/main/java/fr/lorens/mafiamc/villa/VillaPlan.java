@@ -1838,13 +1838,36 @@ public final class VillaPlan {
         fill(91, f + 1, 20, 91, f + 2, 20, "barrel[facing=west,open=false]");
         // Fumoir de la casona → grotte de la terrasse (long tunnel sinueux)
         int t = -4;
-        tunnel(t, new int[][]{{4, 123, 7, 123}, {4, 95, 4, 123}, {4, 95, 8, 95}, {8, 70, 8, 95}, {4, 70, 8, 70}, {4, 40, 4, 70}, {4, 40, 11, 40}});
+        // Tunnel droit : il doit rester plus court que le trajet par les escaliers (~110 blocs).
+        tunnel(t, new int[][]{{4, 123, 7, 123}, {4, 40, 4, 123}, {4, 40, 11, 40}});
         for (int z = 44; z <= 120; z += 9) {
             set(3, t + 1, z, "shroomlight");
         }
-        set(9, t + 1, 82, "shroomlight");
         set(12, t, 40, "chiseled_stone_bricks");
         set(8, t, 123, "chiseled_stone_bricks");
+        passageMarkers();
+    }
+
+    /**
+     * Repère commun à toutes les entrées cachées : une flamme bleue (lanterne des âmes) posée à côté.
+     * Aucune autre lanterne bleue n'est utilisée dans les pièces, donc « flamme bleue = passage secret ».
+     * Dans les tunnels, une flamme bleue marque aussi chaque sortie.
+     */
+    private void passageMarkers() {
+        String blue = "soul_lantern[hanging=false]";
+        int u = TOP + 8, c = TOP - 6, m = MID + 1, l = LOW + 1, t = TOP + 1;
+        set(61, u, 13, blue);       // bibliothèque, au pied du rayonnage pivotant
+        set(68, u, 22, blue);       // bureau, à côté du panneau sculpté
+        set(90, c, 21, blue);       // cave, à côté du fût secret
+        set(91, m, 75, blue);       // garage, à côté de la trappe
+        set(10, l, 124, blue);      // fumoir, au pied de la bibliothèque
+        set(9, t, 35, blue);        // grotte de la terrasse, de part et d'autre de l'entrée
+        set(14, t, 35, blue);
+        // Sorties, côté tunnel
+        set(96, c, 21, blue);
+        set(91, 2, 67, blue);
+        set(6, -4, 122, blue);
+        set(11, -4, 41, blue);
     }
 
 

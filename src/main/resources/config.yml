@@ -101,6 +101,21 @@ guidage:
   # Distance max (blocs) à laquelle on voit les marqueurs des passages secrets.
   distance-passages: 32
 
+passages:
+  # Qui connaît chaque passage secret dès le début (en plus du Garde du corps, qui les connaît tous,
+  # et de celui qui trouve la clé ancienne). Noms des rôles comme dans la section composition.
+  acces:
+    # La salle secrète du registre : le conseiller de la famille connaît la maison.
+    bibliotheque-bureau: [consigliere]
+    # Le tunnel des contrebandiers : le Soldat garde la cave, le Garagiste (Traître) le garage.
+    cave-garage: [soldat, chauffeur]
+    # Le tunnel de la colline : il débouche dans le jardin (Jardinier) ; le Paparazzi s'y faufile.
+    fumoir-terrasse: [jardinier, paparazzi]
+  # Vitesse dans les tunnels (niveau de l'effet Vitesse, 0 = aucune).
+  vitesse: 2
+  # Le mécanisme grince des deux côtés quand quelqu'un passe : on l'entend dans la pièce.
+  bruit: true
+
 actions:
   # Une action qui tue, sabote ou vole doit être tenue seul dans la pièce pendant ce temps.
   canalisation: 5

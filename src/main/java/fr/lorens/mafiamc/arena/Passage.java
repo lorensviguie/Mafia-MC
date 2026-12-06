@@ -39,7 +39,13 @@ public class Passage {
         return region != null && doorA != null && doorB != null && insideA != null && insideB != null;
     }
 
+    /** Nom lisible : « la salle secrète (bibliothèque ↔ bureau) ». */
     public String displayName() {
-        return "le passage " + id.replace("-", " ↔ ");
+        return switch (id) {
+            case "bibliotheque-bureau" -> "la salle secrète (bibliothèque ↔ bureau)";
+            case "cave-garage" -> "le tunnel des contrebandiers (cave ↔ garage)";
+            case "fumoir-terrasse" -> "le tunnel de la colline (fumoir ↔ grotte de la terrasse)";
+            default -> "le passage " + id.replace("-", " ↔ ");
+        };
     }
 }
