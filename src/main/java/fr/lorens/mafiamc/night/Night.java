@@ -339,7 +339,7 @@ public class Night {
         Collections.shuffle(spots, game.random());
         int count = Math.min(spots.size(), game.t("nuit.lampes-torches"));
         for (int i = 0; i < count; i++) {
-            Location at = spots.get(i).clone().add(0.5, 0.2, 0.5);
+            Location at = spots.get(i).toBlockLocation().add(0.5, 0.2, 0.5);
             if (at.getWorld() == null) {
                 continue;
             }
