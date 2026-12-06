@@ -49,7 +49,7 @@ public final class VillaBuilder {
         int x = origin.getBlockX(), y = origin.getBlockY(), z = origin.getBlockZ();
         return "La villa occupe de <yellow>" + (x + VillaPlan.MIN_X) + " " + (y + VillaPlan.MIN_Y) + " " + (z + VillaPlan.MIN_Z)
                 + "</yellow> à <yellow>" + (x + VillaPlan.MAX_X) + " " + (y + VillaPlan.MAX_Y) + " " + (z + VillaPlan.MAX_Z)
-                + "</yellow> : 120 blocs vers l'est, 100 vers le sud (et les montagnes 40 blocs au nord). "
+                + "</yellow> : un domaine de 180 blocs vers l'est sur 160 vers le sud, à flanc de colline (8 blocs sous tes pieds jusqu'à 64 au-dessus), avec les montagnes 40 blocs au nord. "
                 + "Tout ce qui s'y trouve sera remplacé.";
     }
 

@@ -20,49 +20,63 @@ Le plugin sort dans `build/libs/mafia-mc-<version>.jar`. Copie-le dans le dossie
 
 ## La villa toute prête : `/mafia admin villa`
 
-Le plugin sait construire lui-même la villa, la **Finca Don Vittorio** : un domaine viticole au pied
-des Andes (vignes, terrasse avec pergola et piscine, cave à vin voûtée, cour d'honneur avec fontaine).
-La commande pose tous les blocs **et remplit `arena.yml`** : pièces, points et passages secrets sont
-prêts, il n'y a rien à régler à la main.
+Le plugin sait construire lui-même la villa, la **Finca Don Vittorio** : un grand domaine viticole à flanc de
+colline, au pied des Andes, sur **trois niveaux** reliés par des escaliers de pierre. La commande pose tous les
+blocs **et remplit `arena.yml`** : pièces, points et passages secrets sont prêts, il n'y a rien à régler à la main.
 
 1. Utilise de préférence un monde plat dédié (`/difficulty peaceful` conseillé : le domaine est grand et
    les monstres apparaîtraient la nuit).
 2. Place-toi là où tu veux le **coin nord-ouest** du domaine, debout sur le sol.
-3. `/mafia admin villa` affiche la zone qui sera remplacée : 120 blocs vers l'est, 100 vers le sud,
-   40 vers le nord (montagnes en décor), de 10 blocs sous tes pieds à 44 au-dessus.
+3. `/mafia admin villa` affiche la zone qui sera remplacée : 180 blocs vers l'est, 160 vers le sud,
+   40 vers le nord (montagnes en décor), de 8 blocs sous tes pieds à 64 au-dessus.
 4. `/mafia admin villa confirmer` lance la construction (quelques secondes, par étapes pour ne pas
    geler le serveur), puis te téléporte dans le hall. `/mafia admin check` doit répondre que la villa est prête.
 
 | Plan | |
 |---|---|
 | Vue d'ensemble | ![Vue 3D](docs/villa/vue-3d.png) |
-| Rez-de-chaussée en coupe | ![Coupe](docs/villa/vue-3d-coupe-rdc.png) |
-| Plan du rez-de-chaussée | ![RDC](docs/villa/plan-rdc.png) |
-| Plan de l'étage | ![Étage](docs/villa/plan-etage.png) |
-| Plan du sous-sol | ![Sous-sol](docs/villa/plan-sous-sol.png) |
+| Vue du ciel avec les pièces | ![Vue du ciel](docs/villa/vue-ciel.png) |
+| Haut : la villa et la terrasse | ![Villa](docs/villa/vue-3d-villa.png) |
+| Haut : rez-de-chaussée de la villa | ![Haut](docs/villa/plan-haut.png) |
+| Haut : étage de la villa | ![Étage](docs/villa/plan-haut-etage.png) |
+| Milieu : pavillon de dégustation et bodega | ![Milieu](docs/villa/vue-3d-milieu.png) |
+| Milieu : plan | ![Milieu](docs/villa/plan-milieu.png) |
+| Bas : vignes, casona, entrée | ![Bas](docs/villa/plan-bas.png) |
+| Souterrain : cave et tunnels | ![Souterrain](docs/villa/plan-souterrain.png) |
 
 **Où est quoi**
 
-- **Rez-de-chaussée, côté vignes** : salon (accueil, billard, cheminée, baie vitrée sur la terrasse),
-  salle à manger (table de 18 couverts), cuisine, bar.
-- **Rez-de-chaussée, côté cour** : fumoir (fermé à clé), salle de bain (son miroir sans tain donne sur le hall),
-  hall d'honneur sur deux niveaux avec le grand escalier, escalier de la cave, garage (la Ferrari et une voiture de collection).
-- **Étage** (par le grand escalier) : bibliothèque, bureau du Parrain (coffre-fort, téléphone), chambre du Parrain (décor),
-  galerie au-dessus du hall.
-- **Sous-sol** : la cave (fermée à clé) avec ses rangs de fûts et le tableau électrique.
-- **Dehors** : la terrasse et le jardin forment une seule pièce (vignes, pergola, piscine, pavillon de dégustation, vieux puits).
-  La cour d'honneur et les jardins latéraux ne sont pas des pièces : on ne peut y faire aucune action.
+- **En bas, à l'entrée** (on arrive par le portail sud) : poste de sécurité (mur d'écrans des caméras,
+  pièce `securite`), parking, grandes vignes avec la cabane de vendange (`vignoble`), deux miradors de gardes,
+  et la **casona**, une vieille maison de pierre qui abrite le **fumoir** (fermé à clé).
+- **Au milieu** : le **pavillon de dégustation** (salle à manger, cuisine, bar, belvédère en bois), un jardin à
+  fontaine, et la **bodega** en brique : salle des cuves (`production`) avec sa passerelle, chai à barriques
+  et **garage** (camion, Ferrari, trappe en fer). Plus de vignes à l'est et un poste de garde.
+- **En haut** : la **villa** (rez-de-chaussée : hall sur deux niveaux, salon, salle de bain, salon de musique,
+  billard ; étage : bibliothèque, salle secrète, bureau du Parrain, chambre), la **terrasse** (piscine, asado,
+  pergola, bar de la piscine, grotte), la vigne du plateau et un poste de garde devant la villa.
+- **Sous la villa** : la **cave** (fermée à clé), par l'escalier du hall.
+- Des caméras de surveillance sont posées sur les bâtiments principaux (décor).
+
+**Les events obligatoires traversent tout le domaine.** Trajets à pied mesurés sur le plan :
+
+| Trajet | Distance | En marchant |
+|---|---|---|
+| salon (haut) → salle à manger (milieu) | ~70 blocs | ~17 s |
+| salle à manger → cave (haut, sous la villa) | ~105 blocs | ~24 s |
+| cave → fumoir (bas) | ~185 blocs | ~43 s |
+| fumoir → hall (haut) | ~165 blocs | ~38 s |
 
 **Les passages secrets** (clic droit près de la porte cachée)
 
 | Passage | Côté A | Côté B | Couloir |
 |---|---|---|---|
-| `bibliotheque-bureau` | meuble sculpté du mur de livres | panneau de bois du bureau | salle secrète des archives, où est caché le **registre** |
-| `cave-garage` | gros fût dans le mur sud de la cave | trappe en fer au sol du garage | tunnel des contrebandiers |
-| `fumoir-terrasse` | meuble à cigares du fumoir | le vieux puits au milieu des vignes | long tunnel sous la maison |
+| `bibliotheque-bureau` | étagère sculptée de la bibliothèque | panneau de bois du bureau | salle secrète des archives, où est caché le **registre** |
+| `cave-garage` | gros fût dans le mur est de la cave | trappe en fer au sol du garage de la bodega | tunnel des contrebandiers, sous la colline |
+| `fumoir-terrasse` | étagère sculptée du fumoir | la grotte au fond de la terrasse | très long tunnel sous tout le domaine |
 
-**Les cachettes du code** : le tableau de la bibliothèque, un fût marqué d'une bougie au fond de la cave,
-la boîte à gants près de la Ferrari.
+**Les cachettes du code** : le tableau de la bibliothèque, un fût au fond de la cave, la boîte à gants
+près de la Ferrari dans le garage.
 
 Le plan est décrit dans `src/main/java/fr/lorens/mafiamc/villa/VillaPlan.java` : on peut y changer une pièce,
 puis relancer la commande.
