@@ -35,6 +35,7 @@ public final class Items {
     // Objets du Marchand
     public static final String REVOLVER = "revolver";
     public static final String PASSE_CAVE = "passe-cave";
+    public static final String JETON_TELEPHONE = "jeton-telephone";
 
     private static NamespacedKey key;
 
@@ -83,6 +84,8 @@ public final class Items {
                     "Une seule balle. Clic droit sur un joueur proche.", "Le coup de feu s'entend dans toute la villa.");
             case PASSE_CAVE -> item(id, Material.TRIPWIRE_HOOK, "Passe pour la cave",
                     "Clic droit : la porte de la cave s'ouvre", "pour toi seul pendant quelques instants.");
+            case JETON_TELEPHONE -> item(id, Material.CLOCK, "Jeton de téléphone",
+                    "Au bureau, seul : clic droit pour un appel anonyme,", "puis écris ta rumeur dans le chat.");
             default -> throw new IllegalArgumentException(id);
         };
     }

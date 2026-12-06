@@ -136,6 +136,9 @@ public final class VillaBuilder {
     public Location originFromArena() {
         VillaPlan plan = VillaPlan.create();
         for (Map.Entry<String, double[]> e : plan.points.entrySet()) {
+            if (e.getKey().equals("lobby")) {
+                continue; // le point lobby peut être dans la salle d'attente, hors de la villa
+            }
             Location at = arena.point(e.getKey());
             if (at != null && at.getWorld() != null) {
                 double[] rel = e.getValue();

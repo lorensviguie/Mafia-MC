@@ -115,7 +115,8 @@ public class MafiaCommand implements TabExecutor {
         if (s.hasPermission("mafia.admin")) {
             Msg.raw(s, "<yellow>/mafia start [force]</yellow> <gray>: compte à rebours puis lancement | <yellow>stop</yellow>");
             Msg.raw(s, "<yellow>/mafia admin villa</yellow> <gray>: construit la villa toute prête depuis ta position");
-            Msg.raw(s, "<yellow>/mafia admin lobby</yellow> <gray>: construit la salle d'attente depuis ta position");
+            Msg.raw(s, "<yellow>/mafia admin villa reconstruire</yellow> <gray>: reconstruit la villa à sa place actuelle");
+            Msg.raw(s, "<yellow>/mafia admin lobby [ici]</yellow> <gray>: construit la salle d'attente à l'écart du domaine (ou à ta position)");
             Msg.raw(s, "<yellow>/mafia admin decor [retirer]</yellow> <gray>: pose (ou retire) les objets 3D sur les tables");
             Msg.raw(s, "<yellow>/mafia admin cadavre [retirer]</yellow> <gray>: pose un cadavre de test à tes pieds");
             Msg.raw(s, "<yellow>/mafia admin pack</yellow> <gray>: te renvoie le resource pack");
@@ -243,14 +244,22 @@ public class MafiaCommand implements TabExecutor {
                     Msg.send(p, "<red>Impossible pendant une partie.");
                     return;
                 }
-                Location origin = VillaBuilder.originFor(here);
-                if (args.length < 2 || !args[1].equalsIgnoreCase("confirmer")) {
-                    Msg.send(p, "Tu es au coin nord-ouest du domaine. " + VillaBuilder.describe(origin));
+                boolean rebuild = args.length > 1 && args[1].equalsIgnoreCase("reconstruire");
+                Location origin = rebuild ? villa.originFromArena() : VillaBuilder.originFor(here);
+                if (origin == null) {
+                    Msg.send(p, "<red>Aucune villa enregistrée dans arena.yml : place-toi au coin nord-ouest et fais /mafia admin villa.");
+                    return;
+                }
+                boolean confirmed = args[args.length - 1].equalsIgnoreCase("confirmer");
+                if (!confirmed) {
+                    Msg.send(p, (rebuild ? "La villa sera reconstruite à sa place actuelle. " : "Tu es au coin nord-ouest du domaine. ")
+                            + VillaBuilder.describe(origin));
                     String error = VillaBuilder.check(origin);
                     if (error != null) {
                         Msg.send(p, "<red>" + error);
                     } else {
-                        Msg.send(p, "Tape <yellow>/mafia admin villa confirmer</yellow> pour construire (arena.yml sera remplacé).");
+                        Msg.send(p, "Tape <yellow>/mafia admin villa " + (rebuild ? "reconstruire " : "")
+                                + "confirmer</yellow> pour construire (arena.yml sera remplacé, la salle d'attente est gardée).");
                     }
                     return;
                 }
@@ -261,20 +270,30 @@ public class MafiaCommand implements TabExecutor {
                     Msg.send(p, "<red>Impossible pendant une partie.");
                     return;
                 }
-                Location origin = VillaBuilder.originFor(here);
-                if (args.length < 2 || !args[1].equalsIgnoreCase("confirmer")) {
-                    Msg.send(p, "Tu es au coin nord-ouest de la salle d'attente. " + LobbyBuilder.describe(origin));
-                    String error = LobbyBuilder.check(origin);
+                // Par défaut, la salle se place toute seule à l'écart du domaine (à l'ouest, en hauteur).
+                // "ici" : à la position du joueur, mais jamais sur la villa.
+                boolean atPlayer = args.length > 1 && args[1].equalsIgnoreCase("ici");
+                Location villaOrigin = villa.originFromArena();
+                Location origin = atPlayer || villaOrigin == null
+                        ? VillaBuilder.originFor(here) : LobbyBuilder.besideVilla(villaOrigin);
+                boolean confirmed = args[args.length - 1].equalsIgnoreCase("confirmer");
+                String error = LobbyBuilder.check(origin);
+                if (error == null && villaOrigin != null && LobbyBuilder.overlapsVilla(origin, villaOrigin)) {
+                    error = "Ici, la salle d'attente empiéterait sur le domaine de la villa. Fais /mafia admin lobby "
+                            + "(sans « ici ») pour la placer automatiquement à l'écart.";
+                }
+                if (!confirmed || error != null) {
+                    if (atPlayer || villaOrigin == null) {
+                        Msg.send(p, "Tu es au coin nord-ouest de la salle d'attente. " + LobbyBuilder.describe(origin));
+                    } else {
+                        Msg.send(p, "La salle d'attente sera posée à l'écart du domaine, à l'ouest et en hauteur. "
+                                + LobbyBuilder.describe(origin));
+                    }
                     if (error != null) {
                         Msg.send(p, "<red>" + error);
                     } else {
-                        Msg.send(p, "Tape <yellow>/mafia admin lobby confirmer</yellow> pour la construire.");
+                        Msg.send(p, "Tape <yellow>/mafia admin lobby " + (atPlayer ? "ici " : "") + "confirmer</yellow> pour la construire.");
                     }
-                    return;
-                }
-                String error = LobbyBuilder.check(origin);
-                if (error != null) {
-                    Msg.send(p, "<red>" + error);
                     return;
                 }
                 LobbyBuilder.build(plugin, arena, p, origin,
@@ -355,7 +374,8 @@ public class MafiaCommand implements TabExecutor {
                         options.addAll(List.of(Arena.OPTIONAL_POINTS));
                     }
                     case "passage" -> options.addAll(List.of(Arena.PASSAGES));
-                    case "villa", "lobby" -> options.add("confirmer");
+                    case "villa" -> options.addAll(List.of("confirmer", "reconstruire"));
+                    case "lobby" -> options.addAll(List.of("confirmer", "ici"));
                     case "decor", "cadavre" -> options.add("retirer");
                     default -> {
                     }

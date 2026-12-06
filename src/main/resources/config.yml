@@ -243,14 +243,16 @@ marchand:
   or-de-depart: 0
   # Le Marchand ferme boutique pendant les events obligatoires.
   ferme-pendant-events: true
-  # Objets en vente : prix en or et nombre d'achats max par joueur (0 = objet retiré de la boutique).
+  # Objets en vente : prix en or, nombre d'achats max par joueur (0 = objet retiré de la boutique)
+  # et stock pour toute la partie, tous joueurs confondus (0 = illimité).
   objets:
-    revolver: {prix: 10, max: 1}
-    deuxieme-usage: {prix: 7, max: 1}
-    lampe-torche: {prix: 3, max: 2}
-    gilet: {prix: 4, max: 1}
-    pot-de-vin: {prix: 3, max: 1}
-    passe-cave: {prix: 2, max: 1}
+    revolver: {prix: 10, max: 1, stock: 2}
+    deuxieme-usage: {prix: 7, max: 1, stock: 0}
+    lampe-torche: {prix: 3, max: 2, stock: 0}
+    gilet: {prix: 4, max: 1, stock: 0}
+    pot-de-vin: {prix: 3, max: 1, stock: 0}
+    passe-cave: {prix: 2, max: 1, stock: 0}
+    telephone: {prix: 5, max: 1, stock: 1}
   revolver:
     # Qui peut acheter le revolver : tous, traitres-police (pas la Mafia ni les neutres) ou tueurs (rôles qui tuent déjà).
     acheteurs: tous
@@ -260,6 +262,11 @@ marchand:
     brillance-tireur: 30
   passe-cave:
     duree: 30
+  # Téléphone de la villa : au bureau, seul, on passe un appel anonyme et on écrit une rumeur dans le chat,
+  # que tout le monde reçoit sans savoir qui l'a envoyée.
+  telephone:
+    temps-pour-ecrire: 30
+    longueur-max: 120
 
 # Réponses par défaut aux questions ouvertes du game design.
 regles:
@@ -291,6 +298,22 @@ resource-pack:
   hote: ""
   # Pour héberger le pack ailleurs (ex. lien direct vers le zip) : le serveur web n'est alors pas démarré.
   url-publique: ""
+
+# Chat vocal de proximité. Il faut le plugin Simple Voice Chat sur le serveur (dossier plugins)
+# et le mod Simple Voice Chat chez chaque joueur (Fabric). Sans le plugin, tout ceci est ignoré.
+vocal:
+  actif: true
+  # Distance (en blocs) à laquelle les vivants s'entendent. Garde max_voice_distance de
+  # plugins/voicechat/voicechat-server.properties au moins aussi grand.
+  distance: 20
+  # Pendant la coupure de courant, on n'entend plus que les invités tout proches.
+  distance-coupure: 6
+  # Quand un joueur chuchote (touche du mod).
+  distance-chuchotement: 4
+  # Les morts et les arrêtés ne parlent qu'entre eux, partout dans la villa. Ici : entendent-ils les vivants ?
+  morts-entendent-vivants: true
+  # Message aux joueurs qui n'ont pas le mod, avec le lien de téléchargement.
+  rappel-sans-mod: true
 
 # Ambiance de la soirée (musiques et bruits du resource pack, particules, orage).
 ambiance:
