@@ -189,6 +189,35 @@ nuit:
   # Marge (blocs) autour de la villa pour chercher les luminaires.
   marge-scan: 16
 
+# Le Marchand : un PNJ caché dans la villa (point "marchand" de arena.yml, sinon à l'accueil).
+# Les missions rapportent de l'or, qu'on dépense chez lui (clic droit sur le Marchand).
+marchand:
+  actif: true
+  # Or gagné par mission solo réussie, et par présence à un event obligatoire (service, toast).
+  or-par-mission: 2
+  or-par-event: 1
+  # Or au début de la partie.
+  or-de-depart: 0
+  # Le Marchand ferme boutique pendant les events obligatoires.
+  ferme-pendant-events: true
+  # Objets en vente : prix en or et nombre d'achats max par joueur (0 = objet retiré de la boutique).
+  objets:
+    revolver: {prix: 10, max: 1}
+    deuxieme-usage: {prix: 7, max: 1}
+    lampe-torche: {prix: 3, max: 2}
+    gilet: {prix: 4, max: 1}
+    pot-de-vin: {prix: 3, max: 1}
+    passe-cave: {prix: 2, max: 1}
+  revolver:
+    # Qui peut acheter le revolver : tous, traitres-police (pas la Mafia ni les neutres) ou tueurs (rôles qui tuent déjà).
+    acheteurs: tous
+    # Distance max du tir (blocs). La cible doit être en vue.
+    portee: 8
+    # Le tireur brille pendant ce temps après le coup de feu (0 = jamais).
+    brillance-tireur: 30
+  passe-cave:
+    duree: 30
+
 # Réponses par défaut aux questions ouvertes du game design.
 regles:
   # Q1 : la Mafia doit-elle aussi tuer tous les Traîtres pour gagner ?

@@ -57,6 +57,8 @@ public class Powers {
             case Items.ANTIDOTE -> antidote(gp);
             case Items.TALKIE -> watchCameras(gp);
             case Items.APPAREIL_PHOTO -> takePhoto(gp);
+            case Items.REVOLVER -> Msg.send(p, "<gray>Clic droit sur un joueur proche, en vue, pour tirer ta balle.");
+            case Items.PASSE_CAVE -> game.merchant().useCavePass(gp);
             case Items.SECATEUR -> Msg.send(p, "<gray>Dans les vignes, sans témoin : clic droit sur un invité qui n'a pas de lampe.");
             default -> {
             }
@@ -354,7 +356,7 @@ public class Powers {
                 Msg.send(p, "<red>Tu ne peux tirer que pendant la coupure de courant.");
                 return;
             }
-            if (gp.kills() > 0) {
+            if (gp.kills() >= 1 + gp.bonusUses()) {
                 Msg.send(p, "<red>Ton chargeur est vide.");
                 return;
             }
@@ -364,8 +366,17 @@ public class Powers {
                 return;
             }
             game.playAll(Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1f, 0.6f);
+            if (game.merchant().stopBullet(target)) {
+                gp.addKill(); // la balle est tirée quand même
+                Msg.send(p, "<red>Ta cible se relève : elle portait un gilet pare-balles !");
+                return;
+            }
             game.kill(target, gp, "abattu(e) d'une balle pendant la coupure de courant",
                     "est abattu(e) d'une balle pendant la coupure de courant");
+            return;
+        }
+        if (Items.REVOLVER.equals(item)) {
+            shootRevolver(gp, target);
             return;
         }
         if (Items.SECATEUR.equals(item) && gp.role() == Role.JARDINIER) {
@@ -373,7 +384,7 @@ public class Powers {
             return;
         }
         if (Items.CORDE.equals(item) && gp.role() == Role.GARDE) {
-            if (gp.kills() >= game.t("roles.garde.etranglements-max")) {
+            if (gp.kills() >= game.t("roles.garde.etranglements-max") + gp.bonusUses()) {
                 Msg.send(p, "<red>Tu ne peux plus étrangler personne.");
                 return;
             }
@@ -393,9 +404,42 @@ public class Powers {
         }
     }
 
+    /** Le revolver du Marchand : une balle, la cible doit être proche et en vue. Tout le monde entend le tir. */
+    private void shootRevolver(GamePlayer gp, GamePlayer target) {
+        Player p = gp.player();
+        Player victim = target.player();
+        double range = game.cfg().getDouble("marchand.revolver.portee", 8);
+        if (victim == null || !victim.getWorld().equals(p.getWorld())
+                || victim.getLocation().distance(p.getLocation()) > range || !p.hasLineOfSight(victim)) {
+            Msg.send(p, "<red>Trop loin : il faut être à moins de " + (int) range + " blocs, ta cible en vue.");
+            return;
+        }
+        p.getInventory().removeItem(Items.create(Items.REVOLVER));
+        game.playAll(Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1f, 0.5f);
+        p.getWorld().playSound(p.getLocation(), Sound.ENTITY_GENERIC_EXPLODE, 0.8f, 1.8f);
+        p.getWorld().spawnParticle(org.bukkit.Particle.SMOKE, p.getEyeLocation().add(p.getLocation().getDirection().multiply(0.6)),
+                12, 0.05, 0.05, 0.05, 0.02);
+        int glow = game.t("marchand.revolver.brillance-tireur");
+        if (glow > 0) {
+            p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, glow * 20, 0, false, false, true));
+        }
+        Room room = arena().roomAt(p.getLocation());
+        game.broadcast("<dark_red>Un coup de feu retentit" + (room == null ? " dans la nuit" : " dans " + room.displayName()) + " !");
+        if (game.merchant().stopBullet(target)) {
+            game.log().add(game.second(), gp.name() + " (" + gp.role().displayName() + ") tire au revolver sur "
+                    + target.name() + ", qui survit grâce à son gilet.");
+            Msg.send(p, "<red>Ta cible se relève : elle portait un gilet pare-balles !");
+            return;
+        }
+        game.kill(target, gp, "abattu(e) d'une balle de revolver", "est abattu(e) d'une balle de revolver");
+        if (gp.role() == Role.NEVEU || gp.role() == Role.JARDINIER || gp.role() == Role.GARDE) {
+            gp.addBonusUse(); // ce meurtre au revolver ne consomme pas l'arme de son rôle
+        }
+    }
+
     private void prune(GamePlayer gp, GamePlayer target) {
         Player p = gp.player();
-        if (gp.kills() > 0) {
+        if (gp.kills() >= 1 + gp.bonusUses()) {
             Msg.send(p, "<red>Ton sécateur a déjà servi.");
             return;
         }

@@ -209,6 +209,25 @@ La soirée commence au coucher du soleil et l'heure avance jusqu'à minuit (`nui
 - **La coupure du Neveu** éteint vraiment tous les luminaires pendant 20 s. Tout le monde est dans le noir,
   sauf ceux qui ont une lampe torche ; le Neveu, lui, voit dans le noir.
 
+## Le Marchand et l'or
+
+Un Marchand (PNJ villageois) est caché au fond du chai à barriques de la bodega (point `marchand` de `arena.yml` ;
+`/mafia admin point marchand` pour le déplacer, sinon il s'installe à l'accueil sur une autre carte).
+Chaque mission solo réussie rapporte **2 or**, chaque présence à un event obligatoire **1 or**.
+Clic droit sur le Marchand pour ouvrir sa boutique (fermée pendant les events) :
+
+| Objet | Prix | Effet |
+|---|---|---|
+| Revolver | 10 | 1 balle, sur un joueur à moins de 8 blocs et en vue. Le tir s'entend partout, le tireur brille 30 s |
+| Deuxième usage | 7 | Recharge un pouvoir à usage unique déjà utilisé (Femme, Cuisinier, Neveu, Chauffeur, Garde, Médecin, Agent, Jardinier) |
+| Lampe torche | 3 | La même que celles cachées dans la villa (2 max) |
+| Gilet pare-balles | 4 | Survit à une balle (revolver ou pistolet du Neveu) |
+| Pot-de-vin | 3 | Efface un avertissement de mission ratée |
+| Passe pour la cave | 2 | Ouvre la cave pour soi seul pendant 30 s |
+
+Tout se règle dans `marchand` de `config.yml` ou dans `/mafia config` → bouton émeraude « Le Marchand et l'or » :
+or gagné, prix, nombre d'achats max (0 = retiré de la vente), qui peut acheter le revolver, portée, brillance du tireur.
+
 ## Régler la partie : `/mafia config`
 
 Un menu coffre (permission `mafia.admin`) :
