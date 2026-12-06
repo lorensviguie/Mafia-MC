@@ -176,26 +176,38 @@ public class Game {
     // ------------------------------------------------------------------
 
     public void join(Player p) {
-        if (state != State.LOBBY) {
-            Msg.send(p, "<red>Une partie est déjà en cours.");
+        if (state != State.LOBBY && get(p) != null) {
+            Msg.send(p, "<red>Tu es déjà à table pour cette soirée.");
+            return;
+        }
+        if (lobby.contains(p.getUniqueId())) {
             return;
         }
         if (lobby.size() >= t("joueurs.maximum")) {
             Msg.send(p, "<red>La table est complète.");
             return;
         }
-        if (lobby.add(p.getUniqueId())) {
+        lobby.add(p.getUniqueId());
+        if (state != State.LOBBY) {
+            Msg.send(p, "<gray>Une soirée est en cours : tu es inscrit(e) pour la suivante.");
+        } else {
             Location l = arena.point("lobby");
-            if (l != null) {
+            if (l != null && !arena.near(p.getLocation(), l, 40)) {
                 p.teleport(l);
             }
             broadcastLobby("<yellow>" + p.getName() + "</yellow> s'installe à table (" + lobby.size() + "/" + t("joueurs.maximum") + ").");
+        }
+        if (plugin.lobbyRoom() != null) {
+            plugin.lobbyRoom().refresh(p);
         }
     }
 
     public void leave(Player p) {
         if (lobby.remove(p.getUniqueId())) {
-            Msg.send(p, "Tu as quitté la file d'attente.");
+            Msg.send(p, "Tu t'es levé(e) de table : tu ne joueras pas la prochaine soirée.");
+            if (plugin.lobbyRoom() != null) {
+                plugin.lobbyRoom().refresh(p);
+            }
         }
     }
 
@@ -212,14 +224,7 @@ public class Game {
     // Début de partie
     // ------------------------------------------------------------------
 
-    public String start(boolean force) {
-        if (state != State.LOBBY) {
-            return "Une partie est déjà en cours.";
-        }
-        List<String> missing = arena.missing();
-        if (!missing.isEmpty()) {
-            return "La villa n'est pas prête. Il manque : " + String.join(", ", missing);
-        }
+    private List<Player> seatedOnline() {
         List<Player> online = new ArrayList<>();
         for (UUID uuid : lobby) {
             Player p = Bukkit.getPlayer(uuid);
@@ -227,16 +232,38 @@ public class Game {
                 online.add(p);
             }
         }
-        int min = force ? 2 : t("joueurs.minimum");
-        if (online.size() < min) {
-            return "Il faut au moins " + min + " joueurs (" + online.size() + " inscrits).";
-        }
+        return online;
+    }
 
-        List<Role> roles = RoleAssigner.composition(online.size(), cfg());
-        if (roles.size() != online.size()) {
-            return "La composition manuelle compte " + roles.size() + " rôles pour " + online.size()
+    /** Vérifie qu'une soirée peut commencer ; renvoie la raison sinon, ou null. */
+    public String precheck(boolean force) {
+        if (state != State.LOBBY) {
+            return "Une partie est déjà en cours.";
+        }
+        List<String> missing = arena.missing();
+        if (!missing.isEmpty()) {
+            return "La villa n'est pas prête. Il manque : " + String.join(", ", missing);
+        }
+        int count = seatedOnline().size();
+        int min = force ? 2 : t("joueurs.minimum");
+        if (count < min) {
+            return "Il faut au moins " + min + " joueurs (" + count + " inscrits).";
+        }
+        int roles = RoleAssigner.composition(count, cfg()).size();
+        if (roles != count) {
+            return "La composition manuelle compte " + roles + " rôles pour " + count
                     + " joueurs. Ajuste-la avec /mafia config.";
         }
+        return null;
+    }
+
+    public String start(boolean force) {
+        String error = precheck(force);
+        if (error != null) {
+            return error;
+        }
+        List<Player> online = seatedOnline();
+        List<Role> roles = RoleAssigner.composition(online.size(), cfg());
         Collections.shuffle(roles, random);
         Collections.shuffle(online, random);
         players.clear();
@@ -262,6 +289,21 @@ public class Game {
             giveRoleItems(gp);
             merchant.giveStartingGold(gp);
             revealRole(gp);
+            if (cfg().getBoolean("fiche-role.active")) {
+                RoleSheet.give(this, gp);
+            }
+        }
+        if (cfg().getBoolean("fiche-role.active") && cfg().getBoolean("fiche-role.ouvrir-au-debut")) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (state != State.RUNNING) {
+                    return;
+                }
+                for (GamePlayer gp : players.values()) {
+                    if (gp.isAlive()) {
+                        RoleSheet.open(this, gp);
+                    }
+                }
+            }, Math.max(0, t("fiche-role.delai")) * 20L);
         }
         broadcast("<gold>Accueil des invités.</gold> Le Parrain vous reçoit pour le dîner. Bonne soirée…");
         merchant.announce();
@@ -401,7 +443,7 @@ public class Game {
         Msg.raw(p, "<dark_gray>――――――――――――――――――――――");
     }
 
-    private String objective(Camp camp) {
+    public String objective(Camp camp) {
         return switch (camp) {
             case MAFIA -> cfg().getBoolean("regles.mafia-doit-tuer-tous-les-traitres")
                     ? "garder le Parrain vivant et libre, et tuer tous les Traîtres."
@@ -1114,7 +1156,13 @@ public class Game {
 
     public void onJoin(Player p) {
         GamePlayer gp = get(p);
-        if (gp != null && state != State.LOBBY) {
+        if (gp == null || state == State.LOBBY) {
+            if (plugin.lobbyRoom() != null) {
+                plugin.lobbyRoom().onJoin(p);
+            }
+            return;
+        }
+        if (state != State.LOBBY) {
             p.setGameMode(GameMode.SPECTATOR);
             if (bossBar != null) {
                 p.showBossBar(bossBar);
@@ -1187,9 +1235,24 @@ public class Game {
                 p.teleport(lobbyPoint);
             }
         }
+        List<Player> back = new ArrayList<>();
+        for (GamePlayer gp : players.values()) {
+            if (gp.player() != null) {
+                back.add(gp.player());
+            }
+        }
         players.clear();
         channels.clear();
         state = State.LOBBY;
+        // Retour dans la salle d'attente : objets du lobby, et réinscription pour la prochaine soirée.
+        for (Player p : back) {
+            if (cfg().getBoolean("lobby.reinscription-auto") && lobby.size() < t("joueurs.maximum")) {
+                lobby.add(p.getUniqueId());
+            }
+            if (plugin.lobbyRoom() != null) {
+                plugin.lobbyRoom().prepare(p);
+            }
+        }
     }
 
     // ------------------------------------------------------------------
