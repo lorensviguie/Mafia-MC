@@ -67,6 +67,11 @@ public class GameListener implements Listener {
             event.setCancelled(true);
             return;
         }
+        // Mur d'écrans du poste de sécurité : menu des caméras
+        if (game.cameras().interact(gp, event.getClickedBlock())) {
+            event.setCancelled(true);
+            return;
+        }
         if (game.powers().interactWorld(gp)) {
             event.setCancelled(true);
             return;

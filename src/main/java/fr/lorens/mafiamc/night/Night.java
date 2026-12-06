@@ -162,7 +162,9 @@ public class Night {
      * <ul>
      *   <li>la nuit, tout le monde voit bien jusqu'à une dizaine de blocs, puis plus rien
      *       (effet Obscurité = brouillard à ~15 blocs, plus Vision nocturne pour bien voir de près) ;</li>
-     *   <li>pendant la coupure, tout le monde a l'effet Cécité, sauf le Neveu qui garde la vue de nuit.</li>
+     *   <li>pendant la coupure, tout le monde a l'effet Cécité, sauf le Neveu qui garde la vue de nuit ;</li>
+     *   <li>dehors, la météo de la soirée change la vue (voir {@link Weather}) ;</li>
+     *   <li>devant les caméras de sécurité, on voit tout le champ de la caméra.</li>
      * </ul>
      * Les effets sont infinis : ils ne clignotent pas et ne repartent pas de zéro.
      */
@@ -176,9 +178,26 @@ public class Night {
             boolean alive = gp.isAlive();
             boolean blind = alive && blackout && gp.role() != Role.NEVEU;
             boolean fog = alive && active && !blind;
+            boolean seeClose = (fog || (alive && blackout && !blind)) && nightVision;
+            if (alive && !blind && game.cameras().watching(gp.uuid())) {
+                // Caméras de sécurité : image infrarouge, on voit tout le champ de la caméra
+                fog = false;
+                seeClose = true;
+            } else if (fog) {
+                // Météo : seulement dehors (pleine lune = on voit loin, brouillard = seulement ce qui est éclairé)
+                switch (game.weather().vision(p)) {
+                    case CLEAR -> {
+                        fog = false;
+                        seeClose = true;
+                    }
+                    case DARK -> seeClose = false;
+                    default -> {
+                    }
+                }
+            }
             setEffect(p, PotionEffectType.BLINDNESS, blind);
             setEffect(p, PotionEffectType.DARKNESS, fog);
-            setEffect(p, PotionEffectType.NIGHT_VISION, (fog || (alive && blackout && !blind)) && nightVision);
+            setEffect(p, PotionEffectType.NIGHT_VISION, seeClose);
             if (blind || fog) {
                 darkened.add(gp.uuid());
             } else {

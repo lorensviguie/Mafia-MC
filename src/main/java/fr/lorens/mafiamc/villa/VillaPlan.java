@@ -25,6 +25,7 @@ import java.util.Set;
  *  BAS    (sol y=0, z 115..159) portail, poste de sécurité (écrans), parking, casona (fumoir),
  *                               vigne basse avec la cabane de vendange, miradors
  * </pre>
+ * Sous la villa, à l'ouest de la cave : la prison (4 cellules).
  * Passages secrets : bibliothèque ↔ bureau (salle secrète du registre), cave de la villa ↔ garage de la bodega
  * (tunnel des contrebandiers), fumoir de la casona ↔ grotte de la terrasse (long tunnel sous la colline).
  */
@@ -1275,6 +1276,7 @@ public final class VillaPlan {
         terrace();
         villa();
         cellar();
+        prison();
         // Jardin devant la villa et départ du grand escalier
         path(69, 37, 76, a1(72) - 1, "gravel");
         path(52, 41, 96, 42, "gravel");
@@ -1422,6 +1424,7 @@ public final class VillaPlan {
         doubleDoor(72, y + 1, 36, "dark_oak", "south");
         camera(64, up - 1, 37, "south");
         camera(96, up - 1, 20, "east");
+        camera(72, up + 6, 35, "north"); // caméra du hall (vue plongeante, consultable au poste de sécurité)
         camera(51, up + 4, 15, "west");
 
         // --- Portes intérieures ---
@@ -1715,6 +1718,55 @@ public final class VillaPlan {
         set(67, f + 2, 21, "lever[face=wall,facing=east,powered=false]");
         lights(66, 13, 90, 26, f + 5, 6);
         camera(89, f + 5, 26, "north");
+    }
+
+    /**
+     * Prison du sous-sol, à l'ouest de la cave (x52..64 z13..26) : quatre cellules fermées par des portes en fer
+     * (on n'en sort pas à la main) et un couloir de garde. On y est envoyé par le plugin, jamais à pied :
+     * depuis la cave, une grille dans le mur ouest laisse voir le couloir.
+     */
+    private void prison() {
+        int f = TOP - 7;
+        fill(51, f - 1, 12, 65, f + 5, 27, "deepslate_bricks");
+        air(52, f + 1, 13, 64, f + 4, 26);
+        for (int x = 52; x <= 64; x++) {
+            for (int z = 13; z <= 26; z++) {
+                set(x, f, z, (x + z) % 2 == 0 ? "polished_blackstone_bricks" : "cracked_polished_blackstone_bricks");
+            }
+        }
+        // Murs entre les cellules (x54, x57, x60, x63) et grilles côté couloir (z20)
+        for (int x : new int[]{54, 57, 60, 63}) {
+            fill(x, f + 1, 13, x, f + 4, 20, "deepslate_bricks");
+        }
+        for (int cell = 0; cell < 4; cell++) {
+            int x = 52 + cell * 3;
+            fill(x, f + 1, 20, x, f + 4, 20, "iron_bars");
+            fill(x + 1, f + 3, 20, x + 1, f + 4, 20, "iron_bars");
+            door(x + 1, f + 1, 20, "iron", "south", "left");
+            // Couchette, seau et chaîne au mur
+            set(x, f + 1, 13, slab("spruce", true));
+            set(x, f + 1, 14, slab("spruce", true));
+            set(x + 1, f + 1, 13, "cauldron");
+            set(x, f + 3, 16, "chain[axis=y]");
+            set(x + 1, f + 4, 16, HANG);
+        }
+        fill(64, f + 1, 13, 64, f + 4, 20, "deepslate_bricks");
+        // Couloir de garde : bureau, chaise, trousseau de clés, tableau des détenus
+        set(64, f + 1, 25, "dark_oak_planks");
+        set(64, f + 2, 25, "tripwire_hook[facing=west,attached=false,powered=false]");
+        set(63, f + 1, 24, slab("dark_oak", true));
+        set(63, f + 1, 23, st("dark_oak", "north"));
+        set(63, f + 2, 24, "candle[candles=2,lit=true]");
+        fill(52, f + 2, 26, 56, f + 3, 26, "black_concrete");
+        set(54, f + 2, 26, "white_concrete");
+        set(52, f + 1, 22, "barrel[facing=up,open=false]");
+        set(52, f + 1, 23, "barrel[facing=up,open=false]");
+        for (int x = 53; x <= 63; x += 5) {
+            set(x, f + 4, 23, HANG);
+        }
+        // Grille dans le mur de la cave : on voit le couloir depuis la cave
+        fill(65, f + 1, 26, 65, f + 3, 26, "iron_bars");
+        camera(64, f + 4, 21, "west");
     }
 
     /** Terrasse et jardin : asado, piscine, pergola, bar de la piscine, grotte. */
@@ -2167,6 +2219,22 @@ public final class VillaPlan {
         points.put("code-tableau", new double[]{55.5, u, 22.5, 0});
         points.put("code-cave", new double[]{89.5, TOP - 6, 14.5, -90});
         points.put("code-voiture", new double[]{99.5, m, 70.5, 90});
+
+        // Écrans des caméras (poste de sécurité) et caméras consultables : œil de la caméra, orientation au repos.
+        // Pas de caméra dans les pièces fermées, les étages, la cuisine, le bar, la salle à manger, les vignes
+        // ni les passages secrets : ce sont les angles morts.
+        points.put("ecrans", new double[]{53.5, l, 149.5, -90});
+        points.put("camera-portail", new double[]{43.4, 3.6, 150.5, 135});
+        points.put("camera-parking", new double[]{33.5, 3.6, 146.4, 95});
+        points.put("camera-jardin", new double[]{40.4, 13.6, 70.5, -90});
+        points.put("camera-chai", new double[]{77.4, 12.6, 89.5, -90});
+        points.put("camera-escalier", new double[]{84.5, 19.6, 43.4, 0});
+        points.put("camera-hall", new double[]{72.5, 28.6, 34.4, 180});
+        points.put("camera-terrasse", new double[]{44.4, 27.6, 9.5, 45});
+        // Cellules de la prison du sous-sol (on y regarde vers la grille)
+        for (int cell = 0; cell < 4; cell++) {
+            points.put("prison-" + (cell + 1), new double[]{53.0 + cell * 3, TOP - 6, 16.5, 0});
+        }
 
         passages.put("bibliotheque-bureau", new PassageSpec(
                 new int[]{63, u, 13, 66, u + 5, 22},

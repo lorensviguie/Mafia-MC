@@ -44,7 +44,7 @@ et tous les bruits sont composés par `tools/pack/sounds.py` (synthèse, aucun s
 | Départ, coupure de courant | battements de cœur et cordes dissonantes |
 | Dans chaque pièce | brouhaha au salon, à la salle à manger et au bar ; pendule du hall ; friture en cuisine ; gouttes dans la cave ; feu au fumoir, à la bibliothèque et au bureau ; grillons et lucioles dehors ; vent dans les vignes |
 | Events | cloche du dîner, verres qui trinquent (toasts), coup de théâtre et éclaboussure à chaque mort, courant qui saute puis revient, sirènes de la descente de police |
-| Dessert | un orage éclate (pluie, éclairs au loin, sans dégâts) |
+| Dessert | un orage éclate (pluie, éclairs au loin, sans dégâts), si la météo aléatoire est désactivée |
 | Révélation | montée orchestrale finale |
 
 **Réglages** (`resource-pack` dans `config.yml`) : le pack est servi par un petit serveur web intégré, sur le port **8165**.
@@ -97,8 +97,25 @@ blocs **et remplit `arena.yml`** : pièces, points et passages secrets sont prê
 - **En haut** : la **villa** (rez-de-chaussée : hall sur deux niveaux, salon, salle de bain, salon de musique,
   billard ; étage : bibliothèque, salle secrète, bureau du Parrain, chambre), la **terrasse** (piscine, asado,
   pergola, bar de la piscine, grotte), la vigne du plateau et un poste de garde devant la villa.
-- **Sous la villa** : la **cave** (fermée à clé), par l'escalier du hall.
-- Des caméras de surveillance sont posées sur les bâtiments principaux (décor).
+- **Sous la villa** : la **cave** (fermée à clé), par l'escalier du hall, et à côté la **prison** (4 cellules,
+  on n'y entre qu'en y étant envoyé ; une grille dans le mur de la cave laisse voir le couloir).
+- Des caméras de surveillance sont posées sur les bâtiments principaux. Sept d'entre elles se regardent depuis
+  le mur d'écrans du poste de sécurité (voir plus bas).
+
+**Caméras, météo et prison** (sections `cameras`, `meteo` et `prison` de `config.yml`) :
+
+- **Caméras de sécurité** : clic droit sur le mur d'écrans du poste de sécurité, à l'entrée, puis choix d'une
+  caméra (portail, parking, grand escalier, hall, terrasse, jardin du pavillon, chai du Marchand). On voit par
+  l'œil de la caméra 15 s (accroupis-toi pour revenir) ; un mannequin à ta tête garde ta place devant les écrans.
+  Les caméras balayent lentement de gauche à droite, et les étages, la cave, le fumoir, la cuisine, le bar,
+  la salle à manger, les vignes et les passages n'en ont pas : ce sont les angles morts. Écrans noirs pendant la coupure.
+- **Météo** tirée au hasard à chaque soirée, et qui ne joue que dehors : **orage** (pluie, chaque éclair
+  illumine tout un instant), **brouillard** (on ne voit que ce qui est éclairé) ou **pleine lune** (on voit loin).
+  `meteo.forcee` impose une météo. Elle remplace l'orage du dessert.
+- **Prison** : au 2e avertissement, 1 min en cellule au sous-sol (pas de mission à rater pendant ce temps),
+  puis retour là où on était avec 1 avertissement. Tout le monde sort au départ de la soirée.
+
+Caméras et prison ont besoin des nouveaux points de la villa : refais `/mafia admin villa` une fois.
 
 **Les events obligatoires traversent tout le domaine.** Trajets à pied mesurés sur le plan :
 
