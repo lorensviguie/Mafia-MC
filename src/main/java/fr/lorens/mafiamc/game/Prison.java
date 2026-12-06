@@ -94,6 +94,9 @@ public class Prison {
         inmates.put(gp.uuid(), new Stay(best, p.getLocation().clone(), game.second() + duration));
         gp.mission(null);
         p.teleport(game.arena().point(best));
+        if (game.plugin().voice() != null) {
+            game.plugin().voice().jail(gp.uuid()); // n'entend plus que les autres prisonniers
+        }
         p.playSound(p.getLocation(), Sound.BLOCK_IRON_DOOR_CLOSE, 1f, 0.7f);
         p.playSound(p.getLocation(), Sound.BLOCK_CHAIN_PLACE, 1f, 0.8f);
         p.showTitle(Title.title(Msg.mm("<dark_gray>" + "Au trou !"),
@@ -118,6 +121,9 @@ public class Prison {
             GamePlayer gp = game.get(e.getKey());
             if (gp == null || !gp.isAlive() || gp.player() == null) {
                 inmates.remove(e.getKey());
+                if (game.plugin().voice() != null) {
+                    game.plugin().voice().release(e.getKey());
+                }
                 continue;
             }
             int left = e.getValue().until() - game.second();
@@ -142,6 +148,11 @@ public class Prison {
     }
 
     void clear() {
+        if (game.plugin().voice() != null) {
+            for (UUID uuid : inmates.keySet()) {
+                game.plugin().voice().release(uuid);
+            }
+        }
         inmates.clear();
     }
 
@@ -149,6 +160,9 @@ public class Prison {
         Stay s = inmates.remove(gp.uuid());
         if (s == null) {
             return;
+        }
+        if (game.plugin().voice() != null) {
+            game.plugin().voice().release(gp.uuid());
         }
         while (gp.warnings() > back()) {
             gp.removeWarning();
