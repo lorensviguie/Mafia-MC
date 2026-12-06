@@ -1,42 +1,37 @@
 package fr.lorens.mafiamc.villa;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
 /**
- * Plan de la villa « Finca Don Vittorio » : un domaine viticole au pied des Andes.
- * Tout est en coordonnées relatives : x vers l'est, z vers le sud, y = 0 au niveau du sol.
- * Le coin nord-ouest du domaine est en (0, 0, 0) ; les montagnes décoratives sont au nord (z < 0).
+ * Plan du domaine « Finca Don Vittorio » : un domaine viticole à flanc de colline, au pied des Andes.
+ * Coordonnées relatives : x vers l'est, z vers le sud, y = 0 au niveau du bas du domaine.
+ * Le portail est au sud (en bas de la colline), la villa au nord (en haut).
  *
- * Plan général (vu de dessus) :
  * <pre>
- *  z -40..-6  montagnes (décor, hors du domaine)
- *  z   0      mur d'enceinte nord
- *  z   1..12  vignes + puits (sortie du passage du fumoir)        ┐ pièce « terrasse »
- *  z  13..21  terrasse : pergola, piscine, pavillon de dégustation ┘
- *  z  22..57  maison (x 20..99), deux étages au nord, un étage au sud
- *  z  58..98  cour d'honneur : allée, fontaine, cyprès, lobby
- *  z  99      mur d'enceinte sud et portail
+ *  HAUT   (sol y=16, z 1..43)   villa (hall, salon, salle de bain, salon de musique, billard ; étage :
+ *                               bibliothèque, salle secrète, bureau, chambre ; cave dessous),
+ *                               terrasse (asado, piscine, bar de la piscine, grotte), tour, poste de garde
+ *  pente  (z 44..57)            jardins en terrasses, escalier ouest, grand escalier
+ *  MILIEU (sol y=8, z 58..97)   pavillon de dégustation (salle à manger, cuisine, bar, belvédère), bodega
+ *                               (production, garage = quai de chargement, accueil, chai), silo, vigne haute
+ *  pente  (z 98..114)           vignes en terrasses, deux escaliers
+ *  BAS    (sol y=0, z 115..159) portail, poste de sécurité (écrans), parking, casona (fumoir),
+ *                               vigne basse avec la cabane de vendange, miradors
  * </pre>
- * Rez-de-chaussée (sol y=0, plafond y=7) :
- * <pre>
- *  z 23..36 : salon x21..44 | salle à manger x46..67 | cuisine x69..83 | bar x85..98
- *  z 38..40 : couloir
- *  z 42..56 : fumoir x21..33 | salle de bain x35..44 | hall x46..61 | escalier de la cave x63..72 | garage x74..98
- * </pre>
- * Étage (sol y=7, plafond y=13) :
- * <pre>
- *  z 23..36 : bibliothèque x21..40 | salle secrète x42..46 | bureau x48..67 | chambre du Parrain x69..98
- *  z 38..40 : couloir et galerie au-dessus du hall
- * </pre>
- * Sous-sol : cave x73..98 z23..47 (sol y=-7), tunnels des passages secrets à y=-6.
+ * Passages secrets : bibliothèque ↔ bureau (salle secrète du registre), cave de la villa ↔ garage de la bodega
+ * (tunnel des contrebandiers), fumoir de la casona ↔ grotte de la terrasse (long tunnel sous la colline).
  */
 public final class VillaPlan {
 
-    public static final int MIN_X = 0, MAX_X = 119;
-    public static final int MIN_Y = -10, MAX_Y = 44;
-    public static final int MIN_Z = -40, MAX_Z = 99;
+    public static final int MIN_X = 0, MAX_X = 179;
+    public static final int MIN_Y = -8, MAX_Y = 64;
+    public static final int MIN_Z = -40, MAX_Z = 159;
+
+    static final int TOP = 16, MID = 8, LOW = 0;
 
     /** Pièce : x1, y1, z1, x2, y2, z2 (bornes incluses, y = hauteur des pieds). */
     public final Map<String, int[]> rooms = new LinkedHashMap<>();
@@ -47,14 +42,16 @@ public final class VillaPlan {
     public record PassageSpec(int[] zone, double[] doorA, double[] doorB, double[] insideA, double[] insideB) {
     }
 
-    private static final String EXT = "calcite";
-    private static final String INT = "smooth_sandstone";
-    private static final String CEIL = "spruce_planks";
-    private static final String BEAM = "stripped_dark_oak_log[axis=y]";
     private static final String HANG = "lantern[hanging=true]";
+    private static final String STAND = "lantern[hanging=false]";
+    private static final String VILLA = "calcite";
+    private static final String TRIM = "stripped_spruce_log";
+    private static final String ROOF = "smooth_red_sandstone";
+    private static final String COPPER = "waxed_weathered_cut_copper";
 
     private final Voxels v = new Voxels(MIN_X, MIN_Y, MIN_Z, MAX_X, MAX_Y, MAX_Z);
     private final Random random = new Random(1987);
+    private final int[] ground = new int[(MAX_X - MIN_X + 1) * (MAX_Z - MIN_Z + 1)];
 
     public static VillaPlan create() {
         VillaPlan plan = new VillaPlan();
@@ -69,35 +66,51 @@ public final class VillaPlan {
     private void build() {
         terrain();
         mountains();
+        stairways();
         estateWall();
-        vineyard();
-        terrace();
-        forecourt();
-        sideGardens();
-        houseShell();
-        groundFloor();
-        upperFloor();
-        underground();
+        lowerLevel();
+        middleLevel();
+        upperLevel();
+        tunnels();
         v.connect();
         layout();
     }
 
-    // ------------------------------------------------------------------
-    // Petits outils
-    // ------------------------------------------------------------------
+    // ==================================================================
+    // Outils
+    // ==================================================================
 
     private void set(int x, int y, int z, String b) { v.set(x, y, z, b); }
+
+    private String get(int x, int y, int z) { return v.get(x, y, z); }
 
     private void fill(int x1, int y1, int z1, int x2, int y2, int z2, String b) { v.fill(x1, y1, z1, x2, y2, z2, b); }
 
     private void air(int x1, int y1, int z1, int x2, int y2, int z2) { v.fill(x1, y1, z1, x2, y2, z2, "air"); }
 
-    private static String stairs(String mat, String facing) {
+    private static String st(String mat, String facing) {
         return mat + "_stairs[facing=" + facing + ",half=bottom,shape=straight,waterlogged=false]";
     }
 
-    private static String topStairs(String mat, String facing) {
+    private static String stTop(String mat, String facing) {
         return mat + "_stairs[facing=" + facing + ",half=top,shape=straight,waterlogged=false]";
+    }
+
+    private static String slab(String mat, boolean top) {
+        return mat + "_slab[type=" + (top ? "top" : "bottom") + ",waterlogged=false]";
+    }
+
+    private static String log(String mat, char axis) {
+        return mat + "[axis=" + axis + "]";
+    }
+
+    private static String opposite(String f) {
+        return switch (f) {
+            case "north" -> "south";
+            case "south" -> "north";
+            case "east" -> "west";
+            default -> "east";
+        };
     }
 
     private void door(int x, int y, int z, String mat, String facing, String hinge) {
@@ -105,11 +118,20 @@ public final class VillaPlan {
         set(x, y + 1, z, mat + "_door[facing=" + facing + ",half=upper,hinge=" + hinge + ",open=false,powered=false]");
     }
 
-    /** Lanternes suspendues sous un plafond, en grille. */
+    private void doubleDoor(int x, int y, int z, String mat, String facing) {
+        boolean alongX = facing.equals("north") || facing.equals("south");
+        door(x, y, z, mat, facing, "left");
+        if (alongX) {
+            door(x + 1, y, z, mat, facing, "right");
+        } else {
+            door(x, y, z + 1, mat, facing, "right");
+        }
+    }
+
     private void lights(int x1, int z1, int x2, int z2, int y, int step) {
         for (int x = x1 + step / 2; x <= x2; x += step) {
             for (int z = z1 + step / 2; z <= z2; z += step) {
-                if (v.get(x, y, z).equals("air")) {
+                if (get(x, y, z).equals("air") && !get(x, y + 1, z).equals("air")) {
                     set(x, y, z, HANG);
                 }
             }
@@ -119,944 +141,1760 @@ public final class VillaPlan {
     private void chandelier(int x, int z, int top, int bottom) {
         fill(x, bottom + 1, z, x, top, z, "chain[axis=y]");
         set(x, bottom, z, HANG);
-    }
-
-    private void lampPost(int x, int z) {
-        set(x, 1, z, "dark_oak_fence");
-        set(x, 2, z, "dark_oak_fence");
-        set(x, 3, z, "lantern[hanging=false]");
-    }
-
-    private void cypress(int x, int z, int h) {
-        set(x, 1, z, "spruce_log[axis=y]");
-        fill(x, 2, z, x, h, z, "spruce_leaves[persistent=true]");
-        for (int y = 3; y <= h - 2; y++) {
-            set(x + 1, y, z, "spruce_leaves[persistent=true]");
-            set(x - 1, y, z, "spruce_leaves[persistent=true]");
-            set(x, y, z + 1, "spruce_leaves[persistent=true]");
-            set(x, y, z - 1, "spruce_leaves[persistent=true]");
+        if (top - bottom >= 3) {
+            for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                set(x + d[0], bottom + 1, z + d[1], "white_candle[candles=3,lit=true]");
+            }
+            set(x, bottom + 1, z, "iron_block");
         }
     }
 
-    private void olive(int x, int z) {
-        fill(x, 1, z, x, 2, z, "oak_log[axis=y]");
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                for (int y = 3; y <= 4; y++) {
-                    int d = Math.abs(dx) + Math.abs(dz);
-                    if (d <= (y == 3 ? 3 : 2) && random.nextInt(6) > 0) {
-                        set(x + dx, y, z + dz, random.nextBoolean() ? "azalea_leaves[persistent=true]" : "oak_leaves[persistent=true]");
-                    }
+    private void lampPost(int x, int y, int z) {
+        fill(x, y, z, x, y + 1, z, "dark_oak_fence");
+        set(x, y + 2, z, STAND);
+    }
+
+    /** Caméra de surveillance accrochée à un mur (décor) : elle regarde vers {@code facing}. */
+    private void camera(int x, int y, int z, String facing) {
+        set(x, y, z, "observer[facing=" + opposite(facing) + ",powered=false]");
+        set(x, y + 1, z, slab("polished_blackstone", false));
+    }
+
+    private void potted(int x, int y, int z) {
+        String[] pots = {"potted_fern", "potted_azalea_bush", "potted_flowering_azalea_bush", "potted_red_tulip",
+                "potted_cactus", "potted_oak_sapling", "potted_allium"};
+        set(x, y, z, pots[random.nextInt(pots.length)]);
+    }
+
+    /** Tapis avec une bordure. */
+    private void rug(int x1, int z1, int x2, int z2, int y, String inner, String border) {
+        fill(x1, y, z1, x2, y, z2, border + "_carpet");
+        if (x2 - x1 >= 2 && z2 - z1 >= 2) {
+            fill(x1 + 1, y, z1 + 1, x2 - 1, y, z2 - 1, inner + "_carpet");
+        }
+    }
+
+    /** Tableau en blocs, cadre en bois sombre (sur un mur ou contre lui). */
+    private void painting(int x1, int y1, int z1, int x2, int y2, int z2) {
+        String[][] themes = {
+                {"light_blue_terracotta", "white_terracotta", "green_terracotta", "lime_terracotta"},
+                {"orange_terracotta", "yellow_terracotta", "red_terracotta", "brown_terracotta"},
+                {"blue_terracotta", "cyan_terracotta", "white_terracotta", "black_terracotta"},
+                {"purple_terracotta", "magenta_terracotta", "pink_terracotta", "white_terracotta"}};
+        String[] t = themes[random.nextInt(themes.length)];
+        for (int y = y1; y <= y2; y++) {
+            for (int z = z1; z <= z2; z++) {
+                for (int x = x1; x <= x2; x++) {
+                    boolean edge = y == y1 || y == y2 || (x1 == x2 ? (z == z1 || z == z2) : (x == x1 || x == x2));
+                    set(x, y, z, edge ? "stripped_dark_oak_wood[axis=y]" : t[random.nextInt(t.length)]);
                 }
             }
         }
-        set(x, 3, z, "oak_log[axis=y]");
-        set(x, 5, z, "azalea_leaves[persistent=true]");
     }
 
-    /** Toit à quatre pans en escaliers (un rang de débord inclus dans le rectangle). */
-    private void hipRoof(int x1, int z1, int x2, int z2, int y, String mat) {
+    /** Table (dalles hautes) avec chaises autour. */
+    private void table(int x1, int z1, int x2, int z2, int y, String wood, boolean chairs) {
+        fill(x1, y, z1, x2, y, z2, slab(wood, true));
+        if (!chairs) {
+            return;
+        }
+        if (x2 - x1 >= z2 - z1) {
+            for (int x = x1; x <= x2; x += 2) {
+                set(x, y, z1 - 1, st(wood, "north"));
+                set(x, y, z2 + 1, st(wood, "south"));
+            }
+            set(x1 - 1, y, (z1 + z2) / 2, st(wood, "west"));
+            set(x2 + 1, y, (z1 + z2) / 2, st(wood, "east"));
+        } else {
+            for (int z = z1; z <= z2; z += 2) {
+                set(x1 - 1, y, z, st(wood, "west"));
+                set(x2 + 1, y, z, st(wood, "east"));
+            }
+        }
+    }
+
+    /** Canapé, dossier du côté {@code back}, accoudoirs en trappes. */
+    private void sofa(int x1, int z1, int x2, int z2, int y, String back) {
+        fill(x1, y, z1, x2, y, z2, st("dark_oak", back));
+        if (back.equals("north") || back.equals("south")) {
+            set(x1 - 1, y, z1, "dark_oak_trapdoor[facing=west,half=bottom,open=true]");
+            set(x2 + 1, y, z1, "dark_oak_trapdoor[facing=east,half=bottom,open=true]");
+        } else {
+            set(x1, y, z1 - 1, "dark_oak_trapdoor[facing=north,half=bottom,open=true]");
+            set(x1, y, z2 + 1, "dark_oak_trapdoor[facing=south,half=bottom,open=true]");
+        }
+    }
+
+    private void smallTable(int x, int y, int z) {
+        set(x, y, z, "dark_oak_fence");
+        set(x, y + 1, z, "dark_oak_pressure_plate");
+    }
+
+    /** Mur à bouteilles : tonneaux et casiers. */
+    private void wineWall(int x1, int y1, int z1, int x2, int y2, int z2, String facing) {
+        for (int y = y1; y <= y2; y++) {
+            for (int z = z1; z <= z2; z++) {
+                for (int x = x1; x <= x2; x++) {
+                    set(x, y, z, random.nextInt(5) == 0 ? "chiseled_bookshelf[facing=" + facing + "]" : "barrel[facing=" + facing + ",open=false]");
+                }
+            }
+        }
+    }
+
+    /** Cheminée de 5 de large adossée à un mur, ouverte vers {@code facing}. */
+    private void fireplace(int x, int y, int z, String facing) {
+        boolean alongX = facing.equals("north") || facing.equals("south");
+        int dx = alongX ? 1 : 0, dz = alongX ? 0 : 1;
+        for (int i = -2; i <= 2; i++) {
+            fill(x + dx * i, y, z + dz * i, x + dx * i, y + 3, z + dz * i, "bricks");
+        }
+        for (int i = -1; i <= 1; i++) {
+            air(x + dx * i, y, z + dz * i, x + dx * i, y + 1, z + dz * i);
+        }
+        set(x, y, z, "campfire[lit=true,facing=" + facing + ",signal_fire=false,waterlogged=false]");
+        for (int i = -2; i <= 2; i++) {
+            set(x + dx * i, y + 2, z + dz * i, "polished_blackstone_bricks");
+        }
+        set(x - dx * 2, y + 4, z - dz * 2, "candle[candles=2,lit=true]");
+        set(x + dx * 2, y + 4, z + dz * 2, "decorated_pot");
+    }
+
+    /** Toit à quatre pans. */
+    private void hipRoof(int x1, int z1, int x2, int z2, int y, String stairs, String full) {
         for (int k = 0; ; k++) {
             int ax = x1 + k, bx = x2 - k, az = z1 + k, bz = z2 - k, yy = y + k;
             if (bx < ax || bz < az) {
                 break;
             }
             if (bx - ax <= 1 || bz - az <= 1) {
-                fill(ax, yy, az, bx, yy, bz, mat + "s");
+                fill(ax, yy, az, bx, yy, bz, full);
                 break;
             }
             for (int x = ax; x <= bx; x++) {
-                set(x, yy, az, stairs(mat, "south"));
-                set(x, yy, bz, stairs(mat, "north"));
+                set(x, yy, az, st(stairs, "south"));
+                set(x, yy, bz, st(stairs, "north"));
             }
             for (int z = az; z <= bz; z++) {
-                set(ax, yy, z, stairs(mat, "east"));
-                set(bx, yy, z, stairs(mat, "west"));
+                set(ax, yy, z, st(stairs, "east"));
+                set(bx, yy, z, st(stairs, "west"));
             }
-            set(ax, yy, az, mat + "s");
-            set(bx, yy, az, mat + "s");
-            set(ax, yy, bz, mat + "s");
-            set(bx, yy, bz, mat + "s");
+            set(ax, yy, az, full);
+            set(bx, yy, az, full);
+            set(ax, yy, bz, full);
+            set(bx, yy, bz, full);
         }
     }
 
-    /** Fenêtres de 2 de large tous les 5 blocs dans un mur parallèle à l'axe x. */
-    private void windowsX(int z, int xa, int xb, int y1, int y2, int... skip) {
-        for (int x = xa; x <= xb; x++) {
-            int m = (x - xa) % 5;
-            if ((m == 1 || m == 2) && !near(x, skip)) {
-                fill(x, y1, z, x, y2, z, "glass_pane");
+    /** Toit à deux pans ; les pignons sont remplis avec {@code gable}. */
+    private void gableRoof(int x1, int z1, int x2, int z2, int y, String stairs, String full, boolean ridgeAlongX, String gable) {
+        for (int k = 0; ; k++) {
+            int yy = y + k;
+            if (ridgeAlongX) {
+                int az = z1 + k, bz = z2 - k;
+                if (bz < az) {
+                    break;
+                }
+                if (bz - az <= 1) {
+                    fill(x1, yy, az, x2, yy, bz, full);
+                    break;
+                }
+                fill(x1, yy, az, x2, yy, az, st(stairs, "south"));
+                fill(x1, yy, bz, x2, yy, bz, st(stairs, "north"));
+                fill(x1 + 1, yy, az + 1, x1 + 1, yy, bz - 1, gable);
+                fill(x2 - 1, yy, az + 1, x2 - 1, yy, bz - 1, gable);
+            } else {
+                int ax = x1 + k, bx = x2 - k;
+                if (bx < ax) {
+                    break;
+                }
+                if (bx - ax <= 1) {
+                    fill(ax, yy, z1, bx, yy, z2, full);
+                    break;
+                }
+                fill(ax, yy, z1, ax, yy, z2, st(stairs, "east"));
+                fill(bx, yy, z1, bx, yy, z2, st(stairs, "west"));
+                fill(ax + 1, yy, z1 + 1, bx - 1, yy, z1 + 1, gable);
+                fill(ax + 1, yy, z2 - 1, bx - 1, yy, z2 - 1, gable);
             }
         }
     }
 
-    private void windowsZ(int x, int za, int zb, int y1, int y2, int... skip) {
-        for (int z = za; z <= zb; z++) {
-            int m = (z - za) % 5;
-            if ((m == 1 || m == 2) && !near(z, skip)) {
-                fill(x, y1, z, x, y2, z, "glass_pane");
+    /** Boîte : sol, murs, plafond, intérieur vidé. */
+    private void shell(int x1, int z1, int x2, int z2, int floor, int ceil, String wall, String floorMat, String ceilMat) {
+        air(x1, floor + 1, z1, x2, ceil, z2);
+        fill(x1, floor, z1, x2, floor, z2, floorMat);
+        v.walls(x1, floor + 1, z1, x2, ceil - 1, z2, wall);
+        fill(x1, ceil, z1, x2, ceil, z2, ceilMat);
+    }
+
+    /** Fenêtres de 2 de large tous les {@code step} blocs dans un mur. */
+    private void windows(int x1, int z1, int x2, int z2, int y1, int y2, int step, String glass) {
+        boolean alongX = z1 == z2;
+        int a = alongX ? x1 : z1, b = alongX ? x2 : z2;
+        for (int t = a + 2; t <= b - 2; t++) {
+            int m = (t - a - 2) % step;
+            if (m == 0 || m == 1) {
+                if (alongX) {
+                    fill(t, y1, z1, t, y2, z1, glass);
+                } else {
+                    fill(x1, y1, t, x1, y2, t, glass);
+                }
             }
         }
     }
 
-    private static boolean near(int t, int[] skip) {
-        for (int s : skip) {
-            if (Math.abs(t - s) <= 1) {
-                return true;
+    /** Volets ouverts de part et d'autre des fenêtres d'un mur extérieur. */
+    private void shutters(int x1, int z1, int x2, int z2, int y, String outside) {
+        boolean alongX = z1 == z2;
+        int a = alongX ? x1 : z1, b = alongX ? x2 : z2;
+        int ox = outside.equals("east") ? 1 : outside.equals("west") ? -1 : 0;
+        int oz = outside.equals("south") ? 1 : outside.equals("north") ? -1 : 0;
+        String shutter = "spruce_trapdoor[facing=" + outside + ",half=bottom,open=true]";
+        for (int t = a; t <= b; t++) {
+            int wx = alongX ? t : x1, wz = alongX ? z1 : t;
+            if (!get(wx, y, wz).contains("pane")) {
+                continue;
+            }
+            for (int s : new int[]{-1, 1}) {
+                int nx = alongX ? t + s : x1, nz = alongX ? z1 : t + s;
+                if (!get(nx, y, nz).contains("pane") && get(nx + ox, y, nz + oz).equals("air") && get(nx + ox, y + 1, nz + oz).equals("air")) {
+                    fill(nx + ox, y, nz + oz, nx + ox, y + 1, nz + oz, shutter);
+                }
             }
         }
-        return false;
     }
 
-    // ------------------------------------------------------------------
-    // Extérieur
-    // ------------------------------------------------------------------
+    private void cypress(int x, int y, int z, int h) {
+        set(x, y, z, log("spruce_log", 'y'));
+        fill(x, y + 1, z, x, y + h, z, "spruce_leaves[persistent=true]");
+        for (int yy = y + 2; yy <= y + h - 2; yy++) {
+            set(x + 1, yy, z, "spruce_leaves[persistent=true]");
+            set(x - 1, yy, z, "spruce_leaves[persistent=true]");
+            set(x, yy, z + 1, "spruce_leaves[persistent=true]");
+            set(x, yy, z - 1, "spruce_leaves[persistent=true]");
+        }
+    }
+
+    private void olive(int x, int y, int z) {
+        fill(x, y, z, x, y + 2, z, log("oak_log", 'y'));
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int yy = y + 2; yy <= y + 3; yy++) {
+                    int d = Math.abs(dx) + Math.abs(dz);
+                    if (d <= (yy == y + 2 ? 3 : 2) && random.nextInt(6) > 0 && get(x + dx, yy, z + dz).equals("air")) {
+                        set(x + dx, yy, z + dz, random.nextBoolean() ? "azalea_leaves[persistent=true]" : "oak_leaves[persistent=true]");
+                    }
+                }
+            }
+        }
+        set(x, y + 4, z, "azalea_leaves[persistent=true]");
+    }
+
+    /** Voiture en blocs (décor), alignée selon z. */
+    private void blockCar(int x, int y, int z, String color) {
+        fill(x, y, z, x + 2, y, z + 6, color + "_concrete");
+        fill(x, y + 1, z + 2, x + 2, y + 1, z + 4, "black_stained_glass");
+        fill(x, y + 1, z, x + 2, y + 1, z + 1, slab("smooth_stone", false));
+        fill(x, y + 1, z + 5, x + 2, y + 1, z + 6, slab("smooth_stone", false));
+        for (int[] w : new int[][]{{-1, 1}, {3, 1}, {-1, 5}, {3, 5}}) {
+            set(x + w[0], y, z + w[1], "coal_block");
+        }
+    }
+
+    // ==================================================================
+    // Terrain en terrasses
+    // ==================================================================
+
+    private int gIndex(int x, int z) {
+        return (z - MIN_Z) * (MAX_X - MIN_X + 1) + (x - MIN_X);
+    }
+
+    int groundAt(int x, int z) {
+        if (x < MIN_X || x > MAX_X || z < MIN_Z || z > MAX_Z) {
+            return 0;
+        }
+        return ground[gIndex(x, z)];
+    }
+
+    /** Début de la pente haute (le haut est au nord). Droit au niveau des escaliers. */
+    static int a1(int x) {
+        if (x >= 18 && x <= 25) {
+            x = 21;
+        } else if (x >= 68 && x <= 77) {
+            x = 72;
+        }
+        return 44 + (int) Math.round(1.5 + 1.5 * Math.sin(x / 9.0));
+    }
+
+    /** Début de la pente basse. */
+    static int a2(int x) {
+        if (x >= 36 && x <= 44) {
+            x = 40;
+        } else if (x >= 138 && x <= 145) {
+            x = 141;
+        }
+        return 98 + (int) Math.round(1.5 + 1.5 * Math.sin(x / 11.0));
+    }
+
+    static int profile(int x, int z) {
+        int a1 = a1(x), b1 = a1 + 10, a2 = a2(x), b2 = a2 + 14;
+        if (z < a1) {
+            return TOP;
+        }
+        if (z < b1) {
+            return TOP - 2 * (int) Math.floor((z - a1) * 4.0 / (b1 - a1));
+        }
+        if (z < a2) {
+            return MID;
+        }
+        if (z < b2) {
+            return MID - 2 * (int) Math.floor((z - a2) * 4.0 / (b2 - a2));
+        }
+        return LOW;
+    }
+
+    private void column(int x, int z, int h) {
+        ground[gIndex(x, z)] = h;
+        fill(x, MIN_Y, z, x, h - 4, z, "stone");
+        fill(x, h - 3, z, x, h - 1, z, "dirt");
+        set(x, h, z, "grass_block[snowy=false]");
+        air(x, h + 1, z, x, MAX_Y, z);
+    }
 
     private void terrain() {
-        fill(MIN_X, MIN_Y, MIN_Z, MAX_X, -3, MAX_Z, "stone");
-        fill(MIN_X, -2, MIN_Z, MAX_X, -1, MAX_Z, "dirt");
-        fill(MIN_X, 0, MIN_Z, MAX_X, 0, MAX_Z, "grass_block[snowy=false]");
+        for (int x = MIN_X; x <= MAX_X; x++) {
+            for (int z = MIN_Z; z <= MAX_Z; z++) {
+                column(x, z, profile(x, z));
+            }
+        }
+        // Murets de pierre sèche sur les ressauts
+        String[] stones = {"cobblestone", "mossy_cobblestone", "stone", "cobblestone", "andesite"};
+        for (int x = MIN_X + 1; x < MAX_X; x++) {
+            for (int z = 0; z < MAX_Z; z++) {
+                int h = groundAt(x, z);
+                int lower = Math.min(Math.min(groundAt(x, z + 1), groundAt(x, z - 1)), Math.min(groundAt(x + 1, z), groundAt(x - 1, z)));
+                for (int y = lower + 1; y < h; y++) {
+                    set(x, y, z, stones[random.nextInt(stones.length)]);
+                }
+            }
+        }
     }
 
-    /** Une petite chaîne de montagnes enneigées en toile de fond, au nord du domaine. */
+    /** Remet le sol à plat sur une zone. */
+    private void flatten(int x1, int z1, int x2, int z2, int h) {
+        for (int x = x1; x <= x2; x++) {
+            for (int z = z1; z <= z2; z++) {
+                column(x, z, h);
+            }
+        }
+    }
+
+    private void path(int x1, int z1, int x2, int z2, String mat) {
+        for (int x = Math.min(x1, x2); x <= Math.max(x1, x2); x++) {
+            for (int z = Math.min(z1, z2); z <= Math.max(z1, z2); z++) {
+                set(x, groundAt(x, z), z, mat);
+            }
+        }
+    }
+
     private void mountains() {
-        int[][] peaks = {{12, -24, 26, 18}, {40, -30, 38, 24}, {70, -26, 30, 20}, {100, -32, 40, 24}, {118, -20, 22, 14}};
+        int[][] peaks = {{15, -26, 28, 20}, {48, -32, 40, 26}, {85, -24, 30, 20}, {120, -34, 44, 28}, {160, -26, 32, 22}, {178, -14, 18, 12}};
         for (int x = MIN_X; x <= MAX_X; x++) {
-            for (int z = MIN_Z; z <= -6; z++) {
+            for (int z = MIN_Z; z <= -3; z++) {
                 double h = 0;
                 for (int[] p : peaks) {
                     double d = Math.hypot(x - p[0], z - p[1]);
                     h = Math.max(h, p[2] * (1 - d / p[3]));
                 }
-                int top = (int) Math.round(h + Math.sin(x * 0.7) * 0.8 + Math.cos(z * 0.9) * 0.8);
-                if (top < 1) {
+                int top = TOP + (int) Math.round(h + Math.sin(x * 0.7) * 0.8 + Math.cos(z * 0.9) * 0.8);
+                if (top <= TOP) {
                     continue;
                 }
                 top = Math.min(top, MAX_Y);
-                for (int y = 1; y <= top; y++) {
-                    String b = ((x * 7 + y * 3 + z * 5) % 11 == 0) ? "andesite" : "stone";
-                    if (y == top) {
-                        int n = Math.floorMod(x * 31 + z * 17, 7);
-                        if (top >= 24) {
-                            b = "snow_block";
-                        } else if (top >= 16) {
-                            b = n < 4 ? "stone" : n < 6 ? "andesite" : "coarse_dirt";
-                        } else if (top >= 9) {
-                            b = n < 4 ? "grass_block[snowy=false]" : n < 6 ? "coarse_dirt" : "stone";
-                        } else {
-                            b = "grass_block[snowy=false]";
-                        }
-                    } else if (top >= 24 && y >= top - 2) {
-                        b = "snow_block";
-                    }
-                    set(x, y, z, b);
+                int rel = top - TOP;
+                for (int y = TOP + 1; y <= top; y++) {
+                    set(x, y, z, ((x * 7 + y * 3 + z * 5) % 11 == 0) ? "andesite" : "stone");
                 }
+                int n = Math.floorMod(x * 31 + z * 17, 7);
+                String cap;
+                if (rel >= 26) {
+                    cap = "snow_block";
+                    fill(x, top - 2, z, x, top - 1, z, "snow_block");
+                } else if (rel >= 16) {
+                    cap = n < 4 ? "stone" : n < 6 ? "andesite" : "coarse_dirt";
+                } else if (rel >= 8) {
+                    cap = n < 4 ? "grass_block[snowy=false]" : n < 6 ? "coarse_dirt" : "stone";
+                } else {
+                    cap = "grass_block[snowy=false]";
+                }
+                set(x, top, z, cap);
             }
         }
+    }
+
+    /** Escalier de pierre qui descend vers le sud sur la largeur x1..x2, du niveau hTop au niveau hLow. */
+    private void stairway(int x1, int x2, int zTop, int hTop, int hLow) {
+        int len = hTop - hLow;
+        for (int i = -1; i <= 18; i++) {
+            int z = zTop + i;
+            boolean onSlope = false;
+            for (int x = x1 - 1; x <= x2 + 1; x++) {
+                onSlope |= profile(x, z) != hLow;
+            }
+            if (i > len + 1 && !onSlope) {
+                break;
+            }
+            // Niveau du sol sous la marche, et niveau où l'on a les pieds
+            int base = i <= 0 ? hTop : Math.max(hLow, hTop - i);
+            int stand = i <= 0 ? hTop : (i <= len ? hTop - i + 1 : hLow);
+            for (int x = x1; x <= x2; x++) {
+                column(x, z, base);
+                if (i >= 1 && i <= len) {
+                    set(x, base + 1, z, st("stone_brick", "north"));
+                    set(x, base, z, "stone_bricks");
+                    ground[gIndex(x, z)] = base + 1;
+                } else {
+                    set(x, base, z, "stone_bricks");
+                }
+            }
+            for (int x : new int[]{x1 - 1, x2 + 1}) {
+                int th = groundAt(x, z);
+                int top = Math.max(stand, th);
+                fill(x, Math.min(stand, th) - 1, z, x, top, z, "stone_bricks");
+                air(x, top + 1, z, x, top + 4, z);
+                set(x, top + 1, z, "stone_brick_wall");
+                if (i % 4 == 0) {
+                    set(x, top + 2, z, STAND);
+                }
+                ground[gIndex(x, z)] = top;
+            }
+        }
+    }
+
+    private void stairways() {
+        // Haut ↔ milieu
+        stairway(20, 23, a1(21) - 1, TOP, MID);
+        stairway(70, 75, a1(72) - 1, TOP, MID);
+        // Milieu ↔ bas
+        stairway(38, 42, a2(40) - 1, MID, LOW);
+        stairway(140, 143, a2(141) - 1, MID, LOW);
     }
 
     private void estateWall() {
-        v.walls(0, 1, 0, 119, 3, 99, "stone_bricks");
-        for (int x = 0; x <= 119; x++) {
-            for (int z : new int[]{0, 99}) {
-                mossy(x, z);
-            }
+        for (int z = 0; z <= MAX_Z; z++) {
+            wallColumn(0, z);
+            wallColumn(MAX_X, z);
         }
-        for (int z = 0; z <= 99; z++) {
-            mossy(0, z);
-            mossy(119, z);
+        for (int x = 0; x <= MAX_X; x++) {
+            wallColumn(x, 0);
+            wallColumn(x, MAX_Z);
         }
-        v.walls(0, 4, 0, 119, 4, 99, "stone_brick_slab[type=bottom]");
-        // Portail sud
-        air(52, 1, 99, 57, 4, 99);
-        fill(52, 1, 99, 57, 3, 99, "iron_bars");
-        fill(51, 1, 99, 51, 5, 99, "stone_bricks");
-        fill(58, 1, 99, 58, 5, 99, "stone_bricks");
-        set(51, 6, 99, "lantern[hanging=false]");
-        set(58, 6, 99, "lantern[hanging=false]");
+        // Portail
+        air(36, 1, MAX_Z, 43, 5, MAX_Z);
+        fill(36, 1, MAX_Z, 43, 3, MAX_Z, "iron_bars");
+        fill(35, 1, MAX_Z, 35, 5, MAX_Z, "stone_bricks");
+        fill(44, 1, MAX_Z, 44, 5, MAX_Z, "stone_bricks");
+        set(35, 6, MAX_Z, STAND);
+        set(44, 6, MAX_Z, STAND);
     }
 
-    private void mossy(int x, int z) {
-        for (int y = 1; y <= 3; y++) {
+    private void wallColumn(int x, int z) {
+        int h = groundAt(x, z);
+        int maxAround = Math.max(Math.max(groundAt(x + 1, z), groundAt(x - 1, z)), Math.max(groundAt(x, z + 1), groundAt(x, z - 1)));
+        int top = Math.max(h, maxAround) + 3;
+        for (int y = h + 1; y <= top; y++) {
             int r = random.nextInt(10);
-            if (r == 0) {
-                set(x, y, z, "mossy_stone_bricks");
-            } else if (r == 1) {
-                set(x, y, z, "cracked_stone_bricks");
+            set(x, y, z, r == 0 ? "mossy_stone_bricks" : r == 1 ? "cracked_stone_bricks" : "stone_bricks");
+        }
+        set(x, top + 1, z, slab("stone_brick", false));
+    }
+
+    // ==================================================================
+    // BAS : entrée, poste de sécurité, parking, casona, vigne basse
+    // ==================================================================
+
+    private void lowerLevel() {
+        lowerVineyard();
+        // Route du portail jusqu'à l'escalier ouest
+        path(37, a2(40) + 10, 42, MAX_Z - 1, "gravel");
+        for (int z = 118; z <= 156; z += 8) {
+            lampPost(36, 1, z);
+            lampPost(43, 1, z + 4);
+        }
+        securityPost();
+        parking();
+        casona();
+        watchTower(164, 1, 120);
+        watchTower(166, 1, 146);
+        // Barrière levée de l'entrée
+        set(43, 1, 152, "red_concrete");
+        for (int y = 2; y <= 5; y++) {
+            set(43, y, 152, y % 2 == 0 ? "white_concrete" : "red_concrete");
+        }
+        set(43, 6, 152, "redstone_lamp[lit=false]");
+    }
+
+    private void securityPost() {
+        // Poste de sécurité x46..55 z145..154
+        shell(45, 144, 56, 155, 0, 5, "polished_andesite", "gray_concrete", "smooth_stone");
+        fill(44, 5, 143, 57, 5, 156, slab("smooth_stone", true));
+        windows(45, 144, 45, 155, 2, 3, 3, "glass_pane");
+        windows(45, 144, 56, 144, 2, 3, 3, "glass_pane");
+        door(45, 1, 149, "spruce", "west", "left");
+        // Mur d'écrans des caméras
+        for (int z = 146; z <= 153; z++) {
+            set(55, 2, z, (z % 3 == 0) ? "lime_stained_glass" : "light_blue_stained_glass");
+            set(55, 3, z, (z % 2 == 0) ? "light_blue_stained_glass" : "cyan_stained_glass");
+            set(55, 4, z, "black_concrete");
+        }
+        set(55, 1, 145, "black_concrete");
+        set(55, 1, 154, "black_concrete");
+        fill(54, 1, 146, 54, 1, 153, slab("smooth_quartz", true));
+        for (int z = 147; z <= 152; z += 2) {
+            set(53, 1, z, st("polished_blackstone", "west"));
+        }
+        set(54, 2, 148, "lever[face=floor,facing=west,powered=false]");
+        set(54, 2, 150, "black_candle[candles=1,lit=true]");
+        set(54, 2, 152, "light_weighted_pressure_plate[power=0]");
+        // Casiers, café, carte
+        fill(47, 1, 154, 52, 2, 154, "iron_trapdoor[facing=north,half=bottom,open=true]");
+        fill(47, 3, 154, 52, 3, 154, "polished_andesite");
+        fill(47, 1, 145, 49, 1, 145, "barrel[facing=south,open=false]");
+        set(48, 2, 145, "brewing_stand");
+        set(50, 1, 150, "cartography_table");
+        set(49, 1, 150, st("spruce", "west"));
+        rug(48, 147, 51, 152, 1, "gray", "black");
+        set(50, 1, 150, "cartography_table");
+        lights(46, 145, 55, 154, 4, 4);
+        camera(44, 4, 150, "west");
+        camera(57, 4, 150, "east");
+        // Guérite de l'autre côté de la route
+        shell(32, 148, 34, 151, 0, 4, "polished_andesite", "gray_concrete", "smooth_stone");
+        set(34, 2, 149, "glass_pane");
+        set(34, 2, 150, "glass_pane");
+        door(33, 1, 151, "spruce", "south", "left");
+        set(33, 3, 149, HANG);
+        camera(33, 4, 147, "north");
+    }
+
+    private void parking() {
+        for (int x = 4; x <= 30; x++) {
+            for (int z = 137; z <= 156; z++) {
+                set(x, 0, z, (x - 4) % 5 == 0 && z != 146 && z != 147 ? "white_concrete" : "gray_concrete");
             }
+        }
+        path(31, 145, 36, 148, "gray_concrete");
+        blockCar(6, 1, 138, "red");
+        blockCar(11, 1, 138, "black");
+        blockCar(21, 1, 139, "white");
+        blockCar(16, 1, 149, "blue");
+        blockCar(26, 1, 149, "black");
+        for (int x = 4; x <= 30; x += 13) {
+            lampPost(x, 1, 146);
         }
     }
 
-    /** Les vignes : rangs de piquets et de feuillage, avec des allées pour traverser. */
-    private void vineyard() {
-        for (int z : new int[]{3, 6, 9}) {
-            for (int x = 3; x <= 116; x++) {
-                boolean lane = (x >= 30 && x <= 31) || (x >= 59 && x <= 60) || (x >= 88 && x <= 89);
-                boolean well = z == 9 && x >= 20 && x <= 28;
-                if (lane || well) {
+    /** La casona : vieille maison de pierre du contremaître, devenue le fumoir. */
+    private void casona() {
+        // Corps principal x8..24 z118..128 : fumoir x9..19, vestibule x21..23
+        shell(8, 118, 24, 128, 0, 6, "cobblestone", "dark_oak_planks", "spruce_planks");
+        for (int x = 8; x <= 24; x++) {
+            for (int z = 118; z <= 128; z++) {
+                for (int y = 1; y <= 5; y++) {
+                    if (get(x, y, z).equals("cobblestone") && random.nextInt(4) == 0) {
+                        set(x, y, z, random.nextBoolean() ? "mossy_cobblestone" : "stone_bricks");
+                    }
+                }
+            }
+        }
+        fill(20, 1, 119, 20, 5, 127, "spruce_planks");
+        windows(8, 118, 8, 128, 2, 3, 4, "glass_pane");
+        windows(8, 118, 24, 118, 2, 3, 4, "glass_pane");
+        windows(24, 118, 24, 128, 2, 3, 4, "glass_pane");
+        for (int[] c : new int[][]{{8, 118}, {24, 118}, {8, 128}, {24, 128}, {20, 118}, {20, 128}}) {
+            fill(c[0], 1, c[1], c[0], 5, c[1], log(TRIM, 'y'));
+        }
+        fill(8, 6, 118, 24, 6, 118, log(TRIM, 'x'));
+        fill(8, 6, 128, 24, 6, 128, log(TRIM, 'x'));
+        shutters(8, 118, 24, 118, 2, "north");
+        shutters(24, 118, 24, 128, 2, "east");
+        // Toit et cheminée
+        gableRoof(7, 117, 25, 129, 6, "spruce", "spruce_planks", true, "cobblestone");
+        fill(13, 1, 128, 15, 4, 128, "bricks");
+        fill(14, 5, 128, 14, 13, 128, "bricks");
+        // Porche
+        fill(9, 0, 129, 23, 0, 133, "stone_bricks");
+        for (int x : new int[]{9, 14, 18, 23}) {
+            fill(x, 1, 133, x, 3, 133, log("stripped_dark_oak_log", 'y'));
+        }
+        fill(8, 4, 129, 24, 4, 134, slab("spruce", false));
+        set(10, 1, 131, st("spruce", "west"));
+        set(12, 1, 131, st("spruce", "east"));
+        smallTable(11, 1, 131);
+        set(16, 3, 131, HANG);
+        potted(22, 1, 132);
+        // Portes
+        doubleDoor(21, 1, 128, "spruce", "south");
+        door(20, 1, 123, "dark_oak", "west", "left");
+        // Vestibule
+        set(23, 1, 119, "barrel[facing=up,open=false]");
+        set(23, 2, 119, "potted_dead_bush");
+        set(23, 1, 122, "spruce_trapdoor[facing=west,half=bottom,open=true]");
+        set(22, 5, 123, HANG);
+        // Fumoir x9..19 z119..127
+        rug(10, 120, 18, 126, 1, "red", "brown");
+        fill(9, 1, 119, 9, 3, 127, "bookshelf");
+        fill(8, 1, 123, 9, 2, 123, "chiseled_bookshelf[facing=east]");
+        // Table de cartes
+        fill(13, 1, 122, 15, 1, 123, "dark_oak_planks");
+        fill(13, 2, 122, 15, 2, 123, "green_carpet");
+        set(12, 1, 122, st("spruce", "west"));
+        set(16, 1, 123, st("spruce", "east"));
+        set(14, 1, 121, st("spruce", "north"));
+        set(14, 1, 124, st("spruce", "south"));
+        fireplace(14, 1, 127, "north");
+        sofa(17, 125, 18, 125, 1, "south");
+        smallTable(18, 1, 122);
+        set(18, 2, 122, "flower_pot");
+        fill(11, 1, 119, 13, 2, 119, "chiseled_bookshelf[facing=south]");
+        set(19, 1, 119, "barrel[facing=up,open=false]");
+        set(19, 2, 119, "brewing_stand");
+        set(17, 1, 119, "skeleton_skull[rotation=8]");
+        set(10, 1, 119, "jukebox[has_record=false]");
+        painting(19, 2, 120, 19, 4, 122);
+        set(19, 1, 127, "potted_dead_bush");
+        lights(9, 119, 19, 127, 5, 5);
+        camera(25, 5, 124, "east");
+    }
+
+    private void lowerVineyard() {
+        int[] lanes = {74, 75, 100, 101, 126, 127, 152, 153};
+        for (int z = 117; z <= 156; z += 3) {
+            for (int x = 60; x <= 176; x++) {
+                boolean lane = false;
+                for (int l : lanes) {
+                    lane |= x == l;
+                }
+                boolean shed = x >= 100 && x <= 120 && z >= 125 && z <= 144;
+                boolean towers = x >= 160 && x <= 172 && ((z >= 116 && z <= 126) || (z >= 142 && z <= 152));
+                if (lane || shed || towers) {
                     continue;
                 }
-                set(x, 0, z, "coarse_dirt");
-                boolean post = x == 3 || x == 116 || x == 29 || x == 32 || x == 58 || x == 61 || x == 87 || x == 90
-                        || (z == 9 && (x == 19 || x == 29));
-                if (post) {
-                    fill(x, 1, z, x, 2, z, "stripped_oak_log[axis=y]");
-                } else {
-                    set(x, 1, z, "oak_fence");
-                    set(x, 2, z, random.nextInt(4) == 0 ? "flowering_azalea_leaves[persistent=true]" : "oak_leaves[persistent=true]");
-                }
+                vineAt(x, z, LOW, x == 60 || x == 176 || x == 73 || x == 76 || x == 99 || x == 102
+                        || x == 125 || x == 128 || x == 151 || x == 154);
             }
         }
-        // Le vieux puits (sortie secrète du fumoir)
-        fill(23, 1, 9, 25, 1, 11, "mossy_cobblestone");
-        set(24, 1, 10, "air");
-        fill(24, -1, 10, 24, 0, 10, "water[level=0]");
-        for (int[] c : new int[][]{{23, 9}, {25, 9}, {23, 11}, {25, 11}}) {
-            fill(c[0], 2, c[1], c[0], 3, c[1], "spruce_fence");
-        }
-        fill(23, 4, 9, 25, 4, 11, "spruce_slab[type=bottom]");
-        set(24, 3, 10, "chain[axis=y]");
-        set(24, 2, 10, HANG);
-        set(24, 0, 12, "cobblestone");
-        // Cabane à outils au bout des vignes
-        fill(108, 0, 12, 114, 0, 13, "coarse_dirt");
-    }
-
-    private void terrace() {
-        // Dallage
-        for (int x = 18; x <= 101; x++) {
-            for (int z = 13; z <= 21; z++) {
-                boolean border = x == 18 || x == 101 || z == 13;
-                set(x, 0, z, border ? "polished_granite" : ((x + z) % 2 == 0 ? "smooth_sandstone" : "cut_sandstone"));
-            }
-        }
-        // Pergola et table d'été devant le salon
-        for (int x : new int[]{22, 32, 42}) {
-            for (int z : new int[]{14, 20}) {
-                fill(x, 1, z, x, 3, z, "dark_oak_log[axis=y]");
-            }
-        }
-        fill(22, 4, 14, 42, 4, 14, "dark_oak_planks");
-        fill(22, 4, 20, 42, 4, 20, "dark_oak_planks");
-        for (int x = 22; x <= 42; x += 2) {
-            fill(x, 4, 15, x, 4, 19, "dark_oak_slab[type=bottom]");
-            if (random.nextInt(3) == 0) {
-                fill(x, 5, 15 + random.nextInt(3), x, 5, 17 + random.nextInt(3), "flowering_azalea_leaves[persistent=true]");
-            }
-        }
-        fill(27, 1, 17, 37, 1, 17, "dark_oak_slab[type=top]");
-        for (int x = 27; x <= 37; x += 2) {
-            set(x, 1, 16, stairs("spruce", "north"));
-            set(x, 1, 18, stairs("spruce", "south"));
-        }
-        set(26, 1, 17, stairs("spruce", "west"));
-        set(38, 1, 17, stairs("spruce", "east"));
-        for (int x : new int[]{27, 32, 37}) {
-            set(x, 3, 17, "chain[axis=y]");
-            set(x, 2, 17, HANG);
-        }
-        // Piscine
-        fill(66, -2, 14, 86, 0, 19, "smooth_quartz");
-        fill(67, -2, 15, 85, -2, 18, "light_blue_terracotta");
-        fill(67, -1, 15, 85, 0, 18, "water[level=0]");
-        for (int x = 68; x <= 84; x += 4) {
-            set(x, 1, 20, "white_carpet");
-            set(x + 1, 1, 20, "white_carpet");
-        }
-        set(65, 1, 14, "potted_azalea_bush");
-        set(87, 1, 14, "potted_azalea_bush");
-        // Pavillon de dégustation à l'est
-        fill(104, 0, 14, 114, 0, 19, "spruce_planks");
-        for (int x : new int[]{104, 114}) {
-            for (int z : new int[]{14, 19}) {
-                fill(x, 1, z, x, 3, z, "dark_oak_log[axis=y]");
-            }
-        }
-        fill(103, 4, 13, 115, 4, 20, "spruce_slab[type=bottom]");
-        fill(106, 1, 16, 112, 1, 17, "barrel[facing=up]");
-        set(109, 2, 16, "brewing_stand");
-        set(108, 2, 17, "brewing_stand");
-        set(109, 3, 17, HANG);
-        fill(105, 1, 19, 113, 1, 19, "barrel[facing=north]");
-        fill(105, 2, 19, 113, 2, 19, "barrel[facing=north]");
-        // Lanternes sur la terrasse
-        for (int x = 47; x <= 99; x += 13) {
-            lampPost(x, 13);
-        }
-        lampPost(19, 13);
-    }
-
-    private void forecourt() {
-        // Allée de gravier jusqu'au portail
-        fill(51, 0, 58, 58, 0, 98, "gravel");
-        // Accès au garage
-        fill(58, 0, 63, 93, 0, 66, "gravel");
-        fill(79, 0, 58, 93, 0, 62, "gravel");
-        // Fontaine
-        int cx = 54, cz = 76;
-        for (int dx = -8; dx <= 8; dx++) {
-            for (int dz = -8; dz <= 8; dz++) {
-                double d = Math.hypot(dx, dz);
-                int x = cx + dx, z = cz + dz;
-                if (d <= 3.5) {
-                    set(x, -1, z, "stone_bricks");
-                    set(x, 0, z, "water[level=0]");
-                } else if (d <= 4.5) {
-                    set(x, -1, z, "stone_bricks");
-                    set(x, 0, z, "stone_bricks");
-                    set(x, 1, z, "stone_brick_slab[type=bottom]");
-                } else if (d <= 8.2) {
-                    set(x, 0, z, "gravel");
-                }
-            }
-        }
-        fill(cx, 0, cz, cx, 2, cz, "chiseled_stone_bricks");
-        set(cx, 3, cz, "stone_brick_wall");
-        set(cx, 4, cz, "lantern[hanging=false]");
-        // Cyprès le long de l'allée
-        for (int z = 62; z <= 96; z += 5) {
-            if (z >= 66 && z <= 86) {
+        // Vignes sur les terrasses de la pente basse
+        for (int x = 46; x <= 176; x++) {
+            if (x >= 136 && x <= 147) {
                 continue;
             }
-            cypress(49, z, 7);
-            cypress(60, z, 7);
-        }
-        for (int z = 60; z <= 96; z += 9) {
-            lampPost(50, z + 2);
-            lampPost(59, z + 2);
-        }
-        olive(30, 72);
-        olive(18, 88);
-        olive(38, 90);
-        olive(76, 80);
-        olive(98, 76);
-        olive(104, 90);
-        // Portique d'entrée
-        fill(50, 0, 58, 57, 0, 60, "polished_andesite");
-        for (int x : new int[]{50, 57}) {
-            fill(x, 1, 60, x, 5, 60, "quartz_pillar[axis=y]");
-        }
-        fill(49, 6, 58, 58, 6, 61, "smooth_quartz_slab[type=bottom]");
-        set(53, 5, 59, HANG);
-        set(54, 5, 59, HANG);
-        set(51, 1, 61, "potted_azalea_bush");
-        set(56, 1, 61, "potted_azalea_bush");
-    }
-
-    private void sideGardens() {
-        for (int z = 24; z <= 96; z += 6) {
-            cypress(3, z, 6 + random.nextInt(2));
-            cypress(116, z, 6 + random.nextInt(2));
-        }
-        olive(11, 30);
-        olive(11, 48);
-        olive(108, 30);
-        olive(108, 48);
-        // Chemins depuis les portes du couloir
-        fill(6, 0, 38, 19, 0, 40, "dirt_path");
-        fill(6, 0, 14, 8, 0, 97, "dirt_path");
-        fill(100, 0, 38, 113, 0, 40, "dirt_path");
-        fill(111, 0, 14, 113, 0, 97, "dirt_path");
-        fill(9, 0, 95, 110, 0, 97, "dirt_path");
-        fill(9, 0, 14, 17, 0, 15, "dirt_path");
-        fill(102, 0, 14, 110, 0, 15, "dirt_path");
-        // Bancs
-        set(10, 1, 60, stairs("spruce", "west"));
-        set(10, 1, 61, stairs("spruce", "west"));
-        set(109, 1, 60, stairs("spruce", "east"));
-        set(109, 1, 61, stairs("spruce", "east"));
-        for (int z = 20; z <= 92; z += 12) {
-            lampPost(5, z);
-            lampPost(114, z);
-        }
-    }
-
-    // ------------------------------------------------------------------
-    // La maison
-    // ------------------------------------------------------------------
-
-    private void houseShell() {
-        fill(20, 0, 22, 99, 0, 57, "polished_andesite");
-        // Rez-de-chaussée
-        v.walls(20, 1, 22, 99, 6, 57, EXT);
-        fill(20, 7, 22, 99, 7, 57, CEIL);
-        // Étage (moitié nord)
-        v.walls(20, 8, 22, 99, 12, 41, EXT);
-        fill(20, 13, 22, 99, 13, 41, CEIL);
-        // Bandeau en bois entre les étages
-        fill(20, 7, 22, 99, 7, 22, "stripped_dark_oak_log[axis=x]");
-        fill(20, 7, 57, 99, 7, 57, "stripped_dark_oak_log[axis=x]");
-        fill(20, 7, 22, 20, 7, 57, "stripped_dark_oak_log[axis=z]");
-        fill(99, 7, 22, 99, 7, 57, "stripped_dark_oak_log[axis=z]");
-        fill(20, 13, 22, 99, 13, 22, "stripped_dark_oak_log[axis=x]");
-        fill(20, 13, 41, 99, 13, 41, "stripped_dark_oak_log[axis=x]");
-
-        // Murs intérieurs du rez-de-chaussée
-        fill(21, 1, 37, 98, 6, 37, INT);
-        fill(21, 1, 41, 98, 6, 41, INT);
-        for (int x : new int[]{45, 68, 84}) {
-            fill(x, 1, 23, x, 6, 36, INT);
-        }
-        for (int x : new int[]{34, 45, 62, 73}) {
-            fill(x, 1, 42, x, 6, 56, INT);
-        }
-        // Murs intérieurs de l'étage
-        fill(21, 8, 37, 98, 12, 37, INT);
-        for (int x : new int[]{41, 47, 68}) {
-            fill(x, 8, 23, x, 12, 36, INT);
-        }
-
-        // Le hall monte sur deux niveaux
-        fill(45, 8, 42, 45, 12, 57, EXT);
-        fill(62, 8, 42, 62, 12, 57, EXT);
-        fill(46, 8, 57, 61, 12, 57, EXT);
-        air(46, 7, 42, 61, 7, 56);
-        fill(45, 13, 42, 62, 13, 57, CEIL);
-        fill(46, 14, 43, 61, 14, 56, "smooth_stone_slab[type=bottom]");
-        fill(45, 14, 42, 45, 14, 57, EXT);
-        fill(62, 14, 42, 62, 14, 57, EXT);
-        fill(45, 14, 57, 62, 14, 57, EXT);
-
-        // Toits plats des ailes basses (au sud) avec parapet
-        fill(21, 8, 42, 44, 8, 56, "smooth_stone_slab[type=bottom]");
-        fill(63, 8, 42, 98, 8, 56, "smooth_stone_slab[type=bottom]");
-        fill(20, 8, 42, 20, 8, 57, EXT);
-        fill(99, 8, 42, 99, 8, 57, EXT);
-        fill(20, 8, 57, 44, 8, 57, EXT);
-        fill(63, 8, 57, 99, 8, 57, EXT);
-
-        // Grand toit de tuiles sur le corps principal
-        hipRoof(19, 21, 100, 42, 14, "brick");
-        fill(19, 13, 21, 100, 13, 21, "brick_slab[type=top]");
-        fill(19, 13, 21, 19, 13, 42, "brick_slab[type=top]");
-        fill(100, 13, 21, 100, 13, 42, "brick_slab[type=top]");
-
-        // Poutres d'angle en bois sombre
-        for (int x : new int[]{20, 45, 68, 84, 99}) {
-            fill(x, 1, 22, x, 12, 22, BEAM);
-        }
-        for (int x : new int[]{20, 34, 73, 99}) {
-            fill(x, 1, 57, x, 6, 57, BEAM);
-        }
-        for (int x : new int[]{45, 62}) {
-            fill(x, 1, 57, x, 13, 57, BEAM);
-        }
-        for (int z : new int[]{37, 41}) {
-            fill(20, 1, z, 20, 12, z, BEAM);
-            fill(99, 1, z, 99, 12, z, BEAM);
-        }
-
-        // Fenêtres
-        windowsX(22, 21, 98, 2, 4, 45, 68, 84);
-        windowsX(57, 21, 98, 2, 4, 34, 45, 62, 73);
-        windowsZ(20, 23, 56, 2, 4, 37, 41);
-        windowsZ(99, 23, 56, 2, 4, 37, 41);
-        windowsX(22, 21, 98, 9, 11, 41, 47, 68);
-        windowsX(41, 21, 44, 9, 11);
-        windowsX(41, 63, 98, 9, 11);
-        windowsZ(20, 23, 40, 9, 11, 37);
-        windowsZ(99, 23, 40, 9, 11, 37);
-        windowsX(57, 46, 61, 8, 11, 53, 54);
-        windowsZ(45, 42, 56, 9, 11);
-        windowsZ(62, 42, 56, 9, 11);
-        // Grande baie vitrée du salon sur la terrasse
-        fill(23, 1, 22, 43, 5, 22, "glass_pane");
-        fill(33, 1, 22, 33, 6, 22, BEAM);
-    }
-
-    private void groundFloor() {
-        // --- Sols ---
-        fill(21, 0, 23, 44, 0, 36, "dark_oak_planks");                 // salon
-        fill(46, 0, 23, 67, 0, 36, "spruce_planks");                   // salle à manger
-        for (int x = 69; x <= 83; x++) {                               // cuisine
-            for (int z = 23; z <= 36; z++) {
-                set(x, 0, z, (x + z) % 2 == 0 ? "white_terracotta" : "light_gray_terracotta");
+            int a2 = a2(x);
+            for (int z = a2 + 1; z < a2 + 14; z++) {
+                int h = groundAt(x, z);
+                if (h > LOW && h < MID && groundAt(x, z + 1) == h && groundAt(x, z - 1) == h && groundAt(x, z - 2) == h) {
+                    vineAt(x, z, h, x % 25 == 0);
+                }
             }
         }
-        fill(85, 0, 23, 98, 0, 36, "mangrove_planks");                 // bar
-        fill(21, 0, 38, 98, 0, 40, "terracotta");                      // couloir
-        fill(21, 1, 39, 98, 1, 39, "red_carpet");
-        fill(21, 0, 42, 33, 0, 56, "dark_oak_planks");                 // fumoir
-        fill(35, 0, 42, 44, 0, 56, "smooth_quartz");                   // salle de bain
-        for (int x = 46; x <= 61; x++) {                               // hall
-            for (int z = 42; z <= 56; z++) {
-                set(x, 0, z, (x + z) % 2 == 0 ? "polished_diorite" : "polished_deepslate");
-            }
-        }
-        fill(63, 0, 42, 72, 0, 56, "terracotta");                      // escalier de la cave
-        fill(74, 0, 42, 98, 0, 56, "polished_andesite");               // garage
-
-        // --- Portes et passages ---
-        door(53, 1, 57, "dark_oak", "south", "left");
-        door(54, 1, 57, "dark_oak", "south", "right");
-        air(48, 1, 41, 49, 3, 41);
-        air(58, 1, 41, 59, 3, 41);
-        air(32, 1, 37, 33, 3, 37);
-        air(56, 1, 37, 57, 3, 37);
-        air(75, 1, 37, 76, 3, 37);
-        air(91, 1, 37, 92, 3, 37);
-        door(27, 1, 41, "dark_oak", "north", "left");
-        door(39, 1, 41, "birch", "north", "left");
-        air(66, 1, 41, 68, 3, 41);
-        door(80, 1, 41, "spruce", "north", "left");
-        air(45, 1, 28, 45, 3, 30);
-        door(68, 1, 33, "spruce", "east", "left");
-        door(84, 1, 26, "spruce", "east", "left");
-        air(27, 1, 22, 28, 3, 22);
-        air(37, 1, 22, 38, 3, 22);
-        air(56, 1, 22, 57, 3, 22);
-        air(90, 1, 22, 91, 3, 22);
-        door(20, 1, 39, "spruce", "west", "left");
-        door(99, 1, 39, "spruce", "east", "left");
-        air(80, 1, 57, 90, 4, 57);
-        fill(79, 5, 57, 91, 5, 57, "stripped_dark_oak_log[axis=x]");
-
-        salon();
-        diningRoom();
-        kitchen();
-        bar();
-        smokingRoom();
-        bathroom();
-        hall();
-        cellarStairs();
-        garage();
-
-        // Couloir
-        lights(21, 38, 98, 40, 6, 6);
-        set(21, 1, 38, "potted_fern");
-        set(98, 1, 40, "potted_fern");
+        grapeShed();
+        path(100, 116, 101, 156, "dirt_path");
+        path(43, 115, 176, 116, "dirt_path");
     }
 
-    private void salon() {
-        // Cheminée
-        fill(21, 1, 28, 21, 4, 32, "bricks");
-        air(21, 1, 29, 21, 2, 31);
-        set(21, 1, 30, "campfire[lit=true,facing=east,signal_fire=false]");
-        set(21, 0, 30, "bricks");
-        fill(22, 1, 28, 24, 1, 32, "red_carpet");
-        // Canapés face au feu
-        for (int z = 28; z <= 32; z++) {
-            set(26, 1, z, stairs("dark_oak", "east"));
+    private void vineAt(int x, int z, int h, boolean post) {
+        set(x, h, z, "coarse_dirt");
+        if (post) {
+            fill(x, h + 1, z, x, h + 2, z, log("stripped_oak_log", 'y'));
+        } else {
+            set(x, h + 1, z, "oak_fence");
+            int r = random.nextInt(8);
+            set(x, h + 2, z, r == 0 ? "flowering_azalea_leaves[persistent=true]" : r == 1 ? "dark_oak_leaves[persistent=true]" : "oak_leaves[persistent=true]");
         }
-        set(23, 1, 26, stairs("spruce", "north"));
-        set(23, 1, 34, stairs("spruce", "south"));
-        // Billard
-        fill(35, 1, 27, 37, 1, 31, "dark_oak_planks");
-        fill(35, 2, 27, 37, 2, 31, "green_carpet");
-        chandelier(36, 29, 6, 3);
-        // Buffet et plantes
-        fill(39, 1, 36, 43, 1, 36, topStairs("spruce", "south"));
-        set(40, 2, 36, "potted_fern");
-        set(42, 2, 36, "potted_red_tulip");
-        set(21, 1, 23, "potted_azalea_bush");
-        set(44, 1, 23, "potted_azalea_bush");
-        set(30, 1, 23, "jukebox[has_record=false]");
-        lights(21, 23, 44, 36, 6, 6);
     }
 
-    private void diningRoom() {
-        fill(49, 1, 28, 64, 1, 30, "dark_oak_slab[type=top]");
-        for (int x = 49; x <= 64; x += 2) {
-            set(x, 1, 27, stairs("dark_oak", "north"));
-            set(x, 1, 31, stairs("dark_oak", "south"));
+    /** Cabane de vendange (pièce « vignoble ») au milieu de la vigne basse. */
+    private void grapeShed() {
+        flatten(100, 125, 120, 144, LOW);
+        shell(104, 128, 115, 137, 0, 6, "spruce_planks", "coarse_dirt", "spruce_planks");
+        for (int[] c : new int[][]{{104, 128}, {115, 128}, {104, 137}, {115, 137}, {109, 137}, {109, 128}}) {
+            fill(c[0], 1, c[1], c[0], 5, c[1], log("stripped_dark_oak_log", 'y'));
         }
-        set(47, 1, 29, stairs("dark_oak", "west"));
-        set(66, 1, 29, stairs("dark_oak", "east"));
-        for (int x : new int[]{52, 57, 62}) {
-            set(x, 2, 29, "white_candle[candles=3,lit=true]");
-            chandelier(x, 29, 6, 4);
-        }
-        fill(48, 1, 36, 53, 1, 36, topStairs("spruce", "south"));
-        fill(60, 1, 36, 66, 1, 36, topStairs("spruce", "south"));
-        set(50, 2, 36, "potted_fern");
-        set(63, 2, 36, "potted_fern");
-        set(46, 1, 23, "potted_azalea_bush");
-        set(67, 1, 23, "potted_azalea_bush");
-        lights(46, 23, 67, 26, 6, 7);
-        lights(46, 33, 67, 36, 6, 7);
-    }
-
-    private void kitchen() {
-        String[] counter = {"smoker[facing=south,lit=false]", "furnace[facing=south,lit=false]", "smoker[facing=south,lit=false]",
-                "polished_andesite", "polished_andesite", "polished_andesite", "water_cauldron[level=3]",
-                "barrel[facing=up,open=false]", "barrel[facing=up,open=false]", "barrel[facing=up,open=false]",
-                "polished_andesite", "crafting_table", "polished_andesite"};
-        for (int i = 0; i < counter.length; i++) {
-            set(70 + i, 1, 23, counter[i]);
-        }
-        fill(83, 1, 28, 83, 1, 35, "barrel[facing=west,open=false]");
-        fill(73, 1, 29, 79, 1, 30, "polished_andesite");
-        set(75, 2, 29, "decorated_pot");
-        set(77, 2, 30, "cake");
-        set(73, 1, 33, "cauldron");
-        set(73, 0, 33, "magma_block");
-        for (int x : new int[]{74, 78}) {
-            chandelier(x, 29, 6, 4);
-        }
-        lights(69, 23, 83, 36, 6, 6);
-    }
-
-    private void bar() {
-        fill(88, 1, 30, 95, 1, 30, "dark_oak_planks");
-        fill(95, 1, 25, 95, 1, 29, "dark_oak_planks");
-        fill(88, 2, 30, 95, 2, 30, "smooth_quartz_slab[type=bottom]");
-        fill(95, 2, 25, 95, 2, 29, "smooth_quartz_slab[type=bottom]");
-        set(90, 2, 30, "brewing_stand");
-        set(93, 2, 30, "brewing_stand");
-        for (int x = 88; x <= 94; x += 2) {
-            set(x, 1, 31, "dark_oak_fence");
-        }
-        for (int z = 24; z <= 29; z++) {
-            set(98, 1, z, "barrel[facing=west,open=false]");
-            set(98, 2, z, "barrel[facing=west,open=false]");
-        }
-        fill(98, 1, 31, 98, 3, 35, "bookshelf");
-        for (int[] t : new int[][]{{87, 34}, {92, 34}}) {
-            set(t[0], 1, t[1], "dark_oak_fence");
-            set(t[0], 2, t[1], "dark_oak_pressure_plate");
-            set(t[0] + 1, 1, t[1], stairs("spruce", "east"));
-            set(t[0] - 1, 1, t[1], stairs("spruce", "west"));
-        }
-        set(97, 1, 36, "jukebox[has_record=false]");
-        lights(85, 23, 98, 36, 6, 5);
-    }
-
-    private void smokingRoom() {
-        fill(24, 1, 44, 30, 1, 54, "red_carpet");
-        // Bibliothèque murale, dont le meuble à cigares qui cache le passage
-        fill(21, 1, 43, 21, 3, 55, "bookshelf");
-        set(21, 1, 50, "chiseled_bookshelf[facing=east]");
-        set(21, 2, 50, "chiseled_bookshelf[facing=east]");
-        // Table de cartes
-        fill(26, 1, 47, 28, 1, 49, "dark_oak_planks");
-        fill(26, 2, 47, 28, 2, 49, "green_carpet");
-        set(25, 1, 48, stairs("spruce", "west"));
-        set(29, 1, 48, stairs("spruce", "east"));
-        set(27, 1, 46, stairs("spruce", "north"));
-        set(27, 1, 50, stairs("spruce", "south"));
-        // Cheminée
-        fill(25, 1, 56, 29, 4, 56, "bricks");
-        air(26, 1, 56, 28, 2, 56);
-        set(27, 1, 56, "campfire[lit=true,facing=north,signal_fire=false]");
-        // Cave à cigares
-        fill(33, 1, 44, 33, 2, 46, "chiseled_bookshelf[facing=west]");
-        set(31, 1, 53, stairs("spruce", "east"));
-        set(31, 1, 54, stairs("spruce", "east"));
-        set(33, 1, 55, "potted_dead_bush");
-        lights(21, 42, 33, 56, 6, 6);
-    }
-
-    private void bathroom() {
-        fill(36, 1, 53, 40, 1, 56, "smooth_quartz");
-        fill(37, 1, 54, 39, 1, 55, "water_cauldron[level=3]");
-        fill(44, 1, 44, 44, 1, 48, "smooth_quartz");
-        set(44, 1, 45, "water_cauldron[level=3]");
-        set(44, 1, 47, "water_cauldron[level=3]");
-        // Le miroir sans tain : on voit le hall à travers
-        fill(45, 2, 45, 45, 4, 47, "light_blue_stained_glass");
-        set(35, 1, 42, "potted_fern");
-        set(35, 1, 56, "potted_fern");
-        fill(42, 1, 55, 43, 1, 55, "white_carpet");
-        lights(35, 42, 44, 56, 6, 5);
-    }
-
-    private void hall() {
-        // Escalier d'honneur vers la galerie
-        for (int i = 0; i <= 6; i++) {
-            int z = 48 - i;
-            if (i > 0) {
-                fill(52, 1, z, 55, i, z, "dark_oak_planks");
-            }
-            fill(52, 1 + i, z, 55, 1 + i, z, stairs("dark_oak", "north"));
-            fill(51, 1, z, 51, 1 + i, z, "dark_oak_planks");
-            fill(56, 1, z, 56, 1 + i, z, "dark_oak_planks");
-            set(51, 2 + i, z, "dark_oak_fence");
-            set(56, 2 + i, z, "dark_oak_fence");
-        }
-        // Colonnes
-        for (int[] c : new int[][]{{47, 43}, {60, 43}, {47, 55}, {60, 55}}) {
-            fill(c[0], 1, c[1], c[0], 12, c[1], "quartz_pillar[axis=y]");
-        }
-        // Tapis rouge de la porte à l'escalier
-        fill(53, 1, 49, 54, 1, 56, "red_carpet");
-        // Miroir doré
-        fill(62, 1, 48, 62, 5, 52, "gold_block");
-        fill(62, 2, 49, 62, 4, 51, "white_stained_glass");
-        // Lustres
-        for (int[] c : new int[][]{{49, 46}, {58, 46}, {49, 53}, {58, 53}}) {
-            chandelier(c[0], c[1], 12, 8);
-        }
-        set(46, 1, 56, "potted_azalea_bush");
-        set(61, 1, 56, "potted_azalea_bush");
-        set(46, 1, 42, "potted_fern");
-        set(61, 1, 42, "potted_fern");
-    }
-
-    private void cellarStairs() {
-        // La trémie au rez-de-chaussée, avec sa rambarde
-        fill(64, 1, 43, 71, 1, 43, "dark_oak_fence");
-        fill(64, 1, 47, 71, 1, 47, "dark_oak_fence");
-        fill(72, 1, 43, 72, 1, 47, "dark_oak_fence");
-        set(63, 1, 42, "barrel[facing=up,open=false]");
-        set(63, 1, 56, "barrel[facing=up,open=false]");
-        set(64, 1, 56, "barrel[facing=up,open=false]");
-        lights(63, 48, 72, 56, 6, 4);
-        set(67, 6, 45, HANG);
-    }
-
-    private void garage() {
-        // Établi
-        set(74, 1, 43, "crafting_table");
-        set(74, 1, 44, "smithing_table");
-        set(74, 1, 45, "anvil[facing=north]");
-        set(74, 1, 46, "barrel[facing=east,open=false]");
-        set(74, 1, 47, "grindstone[face=floor,facing=east]");
-        fill(74, 3, 43, 74, 4, 47, "chain[axis=y]");
-        // Voiture de collection (décor)
-        fill(93, 1, 44, 95, 1, 50, "black_concrete");
-        fill(93, 2, 46, 95, 2, 48, "black_stained_glass");
-        fill(93, 2, 44, 95, 2, 45, "blackstone_slab[type=bottom]");
-        fill(93, 2, 49, 95, 2, 50, "blackstone_slab[type=bottom]");
-        for (int[] w : new int[][]{{92, 45}, {96, 45}, {92, 49}, {96, 49}}) {
+        gableRoof(103, 127, 116, 138, 6, "dark_oak", "dark_oak_planks", false, "spruce_planks");
+        air(106, 1, 137, 108, 4, 137);
+        air(110, 1, 137, 113, 4, 137);
+        fill(105, 5, 137, 114, 5, 137, log("stripped_dark_oak_log", 'x'));
+        windows(104, 128, 104, 137, 2, 3, 3, "glass_pane");
+        windows(115, 128, 115, 137, 2, 3, 3, "glass_pane");
+        // Intérieur : caisses, compost, grappes, outils
+        fill(105, 1, 129, 107, 2, 130, "barrel[facing=up,open=false]");
+        fill(112, 1, 129, 114, 1, 130, "composter[level=8]");
+        fill(112, 1, 133, 114, 1, 134, "hay_block[axis=x]");
+        set(113, 2, 133, "hay_block[axis=z]");
+        fill(108, 1, 130, 110, 1, 131, "purple_concrete_powder");
+        set(109, 2, 130, "purple_concrete_powder");
+        set(105, 1, 133, "grindstone[face=floor,facing=east]");
+        set(105, 1, 134, "smithing_table");
+        set(105, 1, 135, "cauldron");
+        fill(106, 3, 129, 108, 3, 129, "chain[axis=x]");
+        painting(114, 2, 135, 114, 4, 136);
+        lights(105, 129, 114, 136, 5, 4);
+        // Petit tracteur devant
+        fill(108, 1, 140, 110, 1, 143, "green_concrete");
+        fill(108, 2, 142, 110, 2, 143, "green_concrete");
+        set(109, 3, 142, "iron_block");
+        for (int[] w : new int[][]{{107, 140}, {111, 140}, {107, 143}, {111, 143}}) {
             set(w[0], 1, w[1], "coal_block");
         }
-        // Place de la Ferrari et tache d'huile
-        set(86, 1, 50, "black_carpet");
-        fill(84, 0, 45, 89, 0, 52, "gray_concrete");
-        // Trappe du passage secret vers la cave
-        set(76, 1, 54, "iron_trapdoor[facing=north,half=bottom,open=false]");
-        fill(97, 1, 53, 98, 2, 56, "barrel[facing=up,open=false]");
-        lights(74, 42, 98, 56, 6, 6);
+        path(106, 138, 113, 139, "dirt_path");
+        lampPost(103, 1, 139);
+        lampPost(117, 1, 139);
+        camera(116, 5, 132, "east");
     }
 
-    private void upperFloor() {
-        // --- Sols ---
-        fill(21, 7, 38, 98, 7, 40, "spruce_planks");
-        fill(21, 8, 39, 98, 8, 39, "red_carpet");
-        fill(21, 7, 23, 40, 7, 36, "dark_oak_planks");
-        fill(42, 7, 23, 46, 7, 36, "stone_bricks");
-        fill(48, 7, 23, 67, 7, 36, "dark_oak_planks");
-        fill(69, 7, 23, 98, 7, 36, "spruce_planks");
+    private void watchTower(int x, int y, int z) {
+        for (int[] c : new int[][]{{0, 0}, {3, 0}, {0, 3}, {3, 3}}) {
+            fill(x + c[0], y, z + c[1], x + c[0], y + 9, z + c[1], log("spruce_log", 'y'));
+        }
+        fill(x, y + 6, z, x + 3, y + 6, z + 3, "spruce_planks");
+        for (int i = 1; i <= 2; i++) {
+            set(x + i, y + 7, z, "spruce_fence");
+            set(x + i, y + 7, z + 3, "spruce_fence");
+            set(x, y + 7, z + i, "spruce_fence");
+            set(x + 3, y + 7, z + i, "spruce_fence");
+        }
+        hipRoof(x - 1, z - 1, x + 4, z + 4, y + 10, "dark_oak", "dark_oak_planks");
+        fill(x + 1, y, z + 1, x + 1, y + 5, z + 1, "ladder[facing=south,waterlogged=false]");
+        set(x + 1, y + 6, z + 1, "spruce_trapdoor[facing=south,half=top,open=false]");
+        set(x + 2, y + 9, z + 2, HANG);
+        camera(x + 3, y + 5, z + 4, "south");
+    }
 
-        // --- Galerie au-dessus du hall ---
-        air(46, 8, 41, 61, 12, 41);
-        fill(46, 7, 41, 61, 7, 41, "dark_oak_planks");
-        fill(46, 8, 41, 51, 8, 41, "dark_oak_fence");
-        fill(56, 8, 41, 61, 8, 41, "dark_oak_fence");
-        air(52, 8, 39, 55, 8, 39);
-        fill(46, 8, 39, 61, 8, 39, "red_carpet");
+    // ==================================================================
+    // MILIEU : pavillon de dégustation, bodega, belvédère
+    // ==================================================================
 
-        // --- Portes ---
-        air(30, 8, 37, 31, 10, 37);
-        door(57, 8, 37, "dark_oak", "north", "left");
-        air(83, 8, 37, 84, 10, 37);
+    private void middleLevel() {
+        int y = MID;
+        // Route du milieu
+        path(8, 92, 172, 95, "gravel");
+        for (int x = 12; x <= 170; x += 14) {
+            if (x < 43 || x > 57) {
+                lampPost(x, y + 1, 96);
+            }
+        }
+        tastingPavilion();
+        bodega();
+        // Jardin entre le pavillon et la bodega, avec une fontaine
+        int cx = 49, cz = 74;
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                double d = Math.hypot(dx, dz);
+                if (d <= 2.5) {
+                    set(cx + dx, y - 1, cz + dz, "stone_bricks");
+                    set(cx + dx, y, cz + dz, "water[level=0]");
+                } else if (d <= 3.5) {
+                    set(cx + dx, y, cz + dz, "stone_bricks");
+                    set(cx + dx, y + 1, cz + dz, slab("stone_brick", false));
+                } else if (d <= 4.6) {
+                    set(cx + dx, y, cz + dz, "gravel");
+                }
+            }
+        }
+        fill(cx, y, cz, cx, y + 2, cz, "chiseled_stone_bricks");
+        set(cx, y + 3, cz, STAND);
+        path(49, 60, 49, 69, "gravel");
+        path(49, 79, 49, 91, "gravel");
+        path(39, 74, 44, 74, "gravel");
+        path(54, 74, 61, 74, "gravel");
+        path(49, 58, 72, 59, "gravel");
+        path(22, 55, 23, 61, "gravel");
+        path(24, 58, 49, 59, "gravel");
+        olive(43, y + 1, 64);
+        olive(55, y + 1, 66);
+        olive(43, y + 1, 85);
+        olive(55, y + 1, 85);
+        set(46, y + 1, 70, st("spruce", "west"));
+        set(46, y + 1, 78, st("spruce", "west"));
+        set(52, y + 1, 70, st("spruce", "east"));
+        set(52, y + 1, 78, st("spruce", "east"));
+        // Belvédère au bord de la pente
+        fill(44, y, 96, 56, y, 97, "smooth_stone");
+        for (int x = 44; x <= 56; x++) {
+            set(x, y + 1, 97, "stone_brick_wall");
+        }
+        set(44, y + 1, 96, "stone_brick_wall");
+        set(56, y + 1, 96, "stone_brick_wall");
+        set(47, y + 1, 96, st("spruce", "north"));
+        set(53, y + 1, 96, st("spruce", "north"));
+        set(50, y + 2, 97, STAND);
+        // Vigne haute à l'est
+        for (int z = 60; z <= 86; z += 3) {
+            for (int x = 128; x <= 172; x++) {
+                if (x == 150 || x == 151) {
+                    continue;
+                }
+                vineAt(x, z, MID, x == 128 || x == 172 || x == 149 || x == 152);
+            }
+        }
+        // Poste de garde du milieu
+        shell(122, 86, 126, 90, y, y + 4, "polished_andesite", "gray_concrete", "smooth_stone");
+        set(122, y + 2, 88, "glass_pane");
+        set(124, y + 2, 86, "glass_pane");
+        set(124, y + 2, 90, "glass_pane");
+        door(126, y + 1, 88, "spruce", "east", "left");
+        set(124, y + 3, 88, HANG);
+        set(123, y + 1, 87, st("polished_blackstone", "north"));
+        camera(124, y + 4, 91, "south");
+        // Cyprès au pied de la pente
+        for (int x : new int[]{10, 16, 28, 34, 58, 64, 84, 90}) {
+            cypress(x, y + 1, 58, 6);
+        }
+    }
 
+    /** Pavillon de dégustation : salle à manger, cuisine, cellier, bar, terrasse-belvédère. */
+    private void tastingPavilion() {
+        int y = MID;
+        String wall = "smooth_quartz";
+        // Aile nord x12..38 z62..76 et aile sud x12..27 z76..88
+        shell(12, 62, 38, 76, y, y + 6, wall, "spruce_planks", "dark_oak_planks");
+        shell(12, 76, 27, 88, y, y + 6, wall, "mangrove_planks", "dark_oak_planks");
+        fill(27, y + 1, 63, 27, y + 5, 75, wall);
+        // Toits plats débordants en bois sombre, jardinières dessus
+        fill(11, y + 6, 61, 39, y + 6, 77, slab("dark_oak", false));
+        fill(11, y + 6, 77, 28, y + 6, 89, slab("dark_oak", false));
+        for (int x = 14; x <= 36; x += 4) {
+            set(x, y + 7, 63, "potted_azalea_bush");
+        }
+        // Baies vitrées
+        windows(12, 62, 38, 62, y + 2, y + 4, 4, "glass_pane");
+        windows(12, 62, 12, 88, y + 2, y + 4, 4, "glass_pane");
+        windows(38, 62, 38, 76, y + 2, y + 4, 4, "glass_pane");
+        fill(27, y + 1, 78, 27, y + 4, 87, "glass_pane");
+        fill(13, y + 1, 88, 26, y + 4, 88, "glass_pane");
+        for (int[] c : new int[][]{{12, 62}, {27, 62}, {38, 62}, {12, 76}, {38, 76}, {12, 88}, {27, 88}, {27, 76}}) {
+            fill(c[0], y + 1, c[1], c[0], y + 5, c[1], log("stripped_dark_oak_log", 'y'));
+        }
+        // Portes
+        doubleDoor(19, y + 1, 62, "dark_oak", "north");
+        doubleDoor(19, y + 1, 88, "dark_oak", "south");
+        doubleDoor(24, y + 1, 76, "dark_oak", "south");
+        door(27, y + 1, 67, "spruce", "east", "left");
+        door(32, y + 1, 62, "spruce", "north", "left");
+        doubleDoor(27, y + 1, 82, "birch", "east");
+
+        // --- Salle à manger x13..26 z63..75 ---
+        rug(15, 66, 24, 72, y + 1, "red", "black");
+        table(16, 68, 23, 70, y + 1, "dark_oak", true);
+        for (int x : new int[]{17, 22}) {
+            chandelier(x, 69, y + 5, y + 3);
+        }
+        set(19, y + 2, 69, "white_candle[candles=3,lit=true]");
+        set(20, y + 2, 68, "decorated_pot");
+        set(20, y + 2, 70, "red_candle[candles=2,lit=true]");
+        wineWall(13, y + 1, 64, 13, y + 3, 74, "east");
+        fireplace(19, y + 1, 75, "north");
+        fill(22, y + 1, 63, 26, y + 1, 63, stTop("spruce", "south"));
+        set(23, y + 2, 63, "brewing_stand");
+        set(25, y + 2, 63, "potted_flowering_azalea_bush");
+        painting(26, y + 2, 66, 26, y + 4, 68);
+        painting(26, y + 2, 71, 26, y + 4, 73);
+        potted(14, y + 1, 63);
+        set(16, y + 1, 63, "barrel[facing=up,open=false]");
+        lights(13, 63, 26, 75, y + 5, 6);
+
+        // --- Cuisine x28..37 z63..70, cellier z72..75 ---
+        fill(28, y + 1, 71, 37, y + 5, 71, wall);
+        air(33, y + 1, 71, 33, y + 2, 71);
+        String[] counter = {"smoker[facing=south,lit=true]", "furnace[facing=south,lit=false]", "polished_andesite",
+                "water_cauldron[level=3]", "polished_andesite", "barrel[facing=up,open=false]", "crafting_table",
+                "polished_andesite", "smoker[facing=south,lit=false]", "polished_andesite"};
+        for (int i = 0; i < counter.length; i++) {
+            if (28 + i != 32) {
+                set(28 + i, y + 1, 63, counter[i]);
+                set(28 + i, y + 3, 63, "spruce_trapdoor[facing=south,half=top,open=false]");
+            }
+        }
+        fill(31, y + 1, 66, 35, y + 1, 67, "polished_andesite");
+        fill(31, y + 2, 66, 35, y + 2, 67, slab("smooth_quartz", false));
+        set(33, y + 3, 66, "cake");
+        set(31, y + 3, 67, "decorated_pot");
+        fill(37, y + 1, 64, 37, y + 1, 70, "barrel[facing=west,open=false]");
+        set(37, y + 2, 66, "potted_red_tulip");
+        set(29, y + 1, 70, "cauldron");
+        set(29, y, 70, "magma_block");
+        fill(31, y + 5, 67, 35, y + 5, 67, "chain[axis=x]");
+        set(33, y + 4, 66, HANG);
+        lights(28, 63, 37, 70, y + 5, 5);
+        // Cellier
+        wineWall(28, y + 1, 75, 37, y + 3, 75, "north");
+        fill(29, y + 1, 72, 30, y + 2, 73, "barrel[facing=up,open=false]");
+        set(36, y + 1, 72, "hay_block[axis=x]");
+        set(33, y + 5, 73, HANG);
+
+        // --- Bar x13..26 z77..87 ---
+        fill(15, y + 1, 79, 15, y + 1, 85, "dark_oak_planks");
+        fill(15, y + 1, 79, 21, y + 1, 79, "dark_oak_planks");
+        fill(15, y + 2, 79, 15, y + 2, 85, slab("smooth_quartz", false));
+        fill(16, y + 2, 79, 21, y + 2, 79, slab("smooth_quartz", false));
+        set(15, y + 3, 81, "brewing_stand");
+        set(18, y + 3, 79, "brewing_stand");
+        set(15, y + 3, 84, "white_candle[candles=3,lit=true]");
+        for (int z = 81; z <= 85; z += 2) {
+            set(16, y + 1, z, "dark_oak_fence");
+        }
+        for (int x = 17; x <= 21; x += 2) {
+            set(x, y + 1, 80, "dark_oak_fence");
+        }
+        wineWall(13, y + 1, 78, 13, y + 4, 87, "east");
+        fill(14, y + 1, 77, 21, y + 3, 77, "barrel[facing=south,open=false]");
+        for (int[] t : new int[][]{{20, 85}, {24, 85}, {24, 80}}) {
+            set(t[0], y + 1, t[1], "barrel[facing=up,open=false]");
+            set(t[0], y + 2, t[1], "white_candle[candles=1,lit=true]");
+            set(t[0] + 1, y + 1, t[1], st("dark_oak", "east"));
+            set(t[0] - 1, y + 1, t[1], st("dark_oak", "west"));
+        }
+        rug(18, 82, 25, 86, y + 1, "orange", "brown");
+        set(26, y + 1, 87, "jukebox[has_record=false]");
+        potted(26, y + 1, 78);
+        chandelier(19, 83, y + 5, y + 3);
+        lights(13, 77, 26, 87, y + 5, 5);
+
+        // --- Terrasse-belvédère du bar x28..38 z77..88 ---
+        fill(28, y, 77, 38, y, 88, "stripped_spruce_wood[axis=x]");
+        for (int x = 28; x <= 38; x++) {
+            set(x, y + 1, 88, "spruce_fence");
+        }
+        for (int z = 77; z <= 88; z++) {
+            set(38, y + 1, z, "spruce_fence");
+        }
+        set(38, y + 1, 84, "spruce_fence_gate[facing=east,open=false,in_wall=false,powered=false]");
+        for (int[] c : new int[][]{{29, 79}, {29, 87}, {37, 79}, {37, 87}}) {
+            fill(c[0], y + 1, c[1], c[0], y + 4, c[1], log("dark_oak_log", 'y'));
+        }
+        fill(29, y + 5, 79, 37, y + 5, 79, "dark_oak_planks");
+        fill(29, y + 5, 87, 37, y + 5, 87, "dark_oak_planks");
+        for (int x = 29; x <= 37; x += 2) {
+            fill(x, y + 5, 80, x, y + 5, 86, slab("dark_oak", false));
+            if (random.nextBoolean()) {
+                fill(x, y + 6, 80 + random.nextInt(3), x, y + 6, 83 + random.nextInt(3), "flowering_azalea_leaves[persistent=true]");
+            }
+        }
+        table(31, 83, 35, 83, y + 1, "spruce", true);
+        set(33, y + 4, 83, "chain[axis=y]");
+        set(33, y + 3, 83, HANG);
+        camera(39, y + 5, 70, "east");
+        camera(11, y + 5, 80, "west");
+    }
+
+    /** La bodega : salle de production, garage (quai de chargement), accueil, chai à barriques, silo. */
+    private void bodega() {
+        int y = MID;
+        String brick = "mud_bricks";
+        // Production x63..84 z60..74 (haute), garage x86..104 z60..76, accueil x63..74 z76..90, chai x76..104 z78..90
+        shell(62, 59, 85, 75, y, y + 11, brick, "polished_andesite", "spruce_planks");
+        shell(85, 59, 105, 77, y, y + 7, brick, "polished_andesite", "spruce_planks");
+        shell(62, 75, 75, 91, y, y + 6, brick, "polished_granite", "spruce_planks");
+        shell(75, 77, 105, 91, y, y + 6, brick, "spruce_planks", "dark_oak_planks");
+        fill(76, y + 1, 76, 84, y + 6, 76, brick);
+        // Piliers de brique
+        for (int x : new int[]{62, 68, 74, 80, 85}) {
+            fill(x, y + 1, 59, x, y + 10, 59, "bricks");
+        }
+        fill(62, y + 11, 59, 85, y + 11, 59, "bricks");
+        for (int x : new int[]{95, 105}) {
+            fill(x, y + 1, 59, x, y + 6, 59, "bricks");
+        }
+        for (int x : new int[]{62, 75, 90, 105}) {
+            fill(x, y + 1, 91, x, y + 5, 91, "bricks");
+        }
+        // Grandes fenêtres cintrées de la salle de production
+        for (int x = 64; x <= 82; x += 6) {
+            fill(x, y + 3, 59, x + 2, y + 8, 59, "glass_pane");
+            set(x, y + 9, 59, stTop("mud_brick", "east"));
+            set(x + 2, y + 9, 59, stTop("mud_brick", "west"));
+            set(x + 1, y + 9, 59, "glass_pane");
+        }
+        windows(62, 59, 62, 75, y + 3, y + 8, 5, "glass_pane");
+        windows(62, 75, 62, 91, y + 2, y + 4, 4, "glass_pane");
+        windows(75, 91, 105, 91, y + 2, y + 4, 5, "glass_pane");
+        windows(85, 59, 105, 59, y + 3, y + 5, 5, "glass_pane");
+        // Toits de cuivre
+        gableRoof(61, 58, 86, 75, y + 11, COPPER, COPPER, true, brick);
+        hipRoof(84, 58, 106, 78, y + 7, COPPER, COPPER);
+        hipRoof(61, 75, 76, 92, y + 6, COPPER, COPPER);
+        gableRoof(74, 77, 106, 92, y + 6, COPPER, COPPER, true, brick);
+        // Portes
+        doubleDoor(72, y + 1, 59, "spruce", "north");
+        doubleDoor(68, y + 1, 91, "spruce", "south");
+        door(68, y + 1, 75, "spruce", "south", "left");
+        door(75, y + 1, 84, "spruce", "east", "left");
+        door(85, y + 1, 66, "spruce", "east", "left");
+        air(105, y + 1, 63, 105, y + 5, 72);
+        fill(105, y + 6, 62, 105, y + 6, 73, log("stripped_dark_oak_log", 'z'));
+        air(90, y + 1, 77, 92, y + 3, 77);
+
+        // --- Production : cuves, pressoir, tapis, passerelle ---
+        for (int[] t : new int[][]{{65, 62}, {70, 62}, {75, 62}, {65, 68}, {70, 68}, {75, 68}}) {
+            vat(t[0], y + 1, t[1]);
+        }
+        fill(80, y + 1, 62, 83, y + 1, 65, "polished_andesite");
+        fill(80, y + 2, 62, 83, y + 2, 65, "purple_concrete_powder");
+        fill(81, y + 2, 63, 82, y + 2, 64, "hopper[facing=down,enabled=true]");
+        fill(81, y + 3, 63, 82, y + 4, 64, "piston[facing=down,extended=false]");
+        fill(80, y + 5, 62, 83, y + 5, 65, "iron_block");
+        fill(80, y + 1, 67, 80, y + 1, 71, "powered_rail[shape=north_south,powered=false,waterlogged=false]");
+        fill(81, y + 1, 69, 83, y + 2, 71, "barrel[facing=up,open=false]");
+        // Passerelle (accès par un escalier à l'est)
+        fill(63, y + 5, 73, 79, y + 5, 74, "iron_trapdoor[facing=north,half=top,open=false,powered=false,waterlogged=false]");
+        for (int x = 63; x <= 79; x++) {
+            set(x, y + 6, 72, "iron_bars");
+        }
+        for (int i = 0; i < 5; i++) {
+            fill(84 - i, y + 1 + i, 73, 84 - i, y + 1 + i, 74, st("polished_andesite", "west"));
+            if (i > 0) {
+                fill(84 - i, y + 1, 73, 84 - i, y + i, 74, "polished_andesite");
+            }
+        }
+        fill(63, y + 9, 65, 84, y + 9, 65, "chain[axis=x]");
+        fill(63, y + 9, 71, 84, y + 9, 71, "chain[axis=x]");
+        lights(63, 60, 84, 72, y + 10, 6);
+        camera(63, y + 8, 60, "south");
+        camera(84, y + 8, 60, "west");
+
+        // --- Garage x86..104 z60..76 ---
+        fill(93, y, 66, 100, y, 73, "gray_concrete");
+        fill(88, y + 1, 61, 90, y + 3, 66, "white_concrete");
+        fill(88, y + 1, 67, 90, y + 2, 69, "red_concrete");
+        fill(88, y + 2, 68, 90, y + 2, 68, "black_stained_glass");
+        for (int z : new int[]{62, 65, 68}) {
+            set(87, y + 1, z, "coal_block");
+            set(91, y + 1, z, "coal_block");
+        }
+        for (int x = 96; x <= 102; x += 3) {
+            fill(x, y + 1, 61, x + 1, y + 1, 62, slab("spruce", false));
+            fill(x, y + 2, 61, x + 1, y + 3, 62, "barrel[facing=up,open=false]");
+        }
+        fill(101, y + 1, 74, 102, y + 2, 75, "yellow_concrete");
+        set(101, y + 1, 73, "iron_bars");
+        set(102, y + 1, 73, "iron_bars");
+        set(86, y + 1, 72, "crafting_table");
+        set(86, y + 1, 73, "anvil[facing=north]");
+        set(86, y + 1, 74, "grindstone[face=floor,facing=east]");
+        set(86, y + 1, 75, "barrel[facing=east,open=false]");
+        fill(86, y + 3, 71, 86, y + 4, 75, "chain[axis=z]");
+        set(90, y + 1, 74, "iron_trapdoor[facing=north,half=bottom,open=false,powered=false,waterlogged=false]");
+        set(97, y + 1, 72, "black_carpet");
+        lights(86, 60, 104, 76, y + 6, 6);
+        camera(104, y + 6, 76, "west");
+        // Cour de chargement
+        path(106, 60, 121, 82, "gray_concrete");
+        for (int z = 62; z <= 72; z += 5) {
+            fill(106, y + 1, z, 107, y + 1, z, "yellow_concrete");
+        }
+
+        // --- Accueil x63..74 z76..90 ---
+        fill(65, y + 1, 84, 71, y + 1, 84, "dark_oak_planks");
+        fill(65, y + 2, 84, 71, y + 2, 84, slab("polished_andesite", false));
+        set(68, y + 1, 83, st("polished_blackstone", "south"));
+        wineWall(63, y + 1, 77, 63, y + 3, 89, "east");
+        rug(65, 86, 72, 89, y + 1, "light_gray", "gray");
+        potted(74, y + 1, 76);
+        potted(74, y + 1, 90);
+        painting(74, y + 2, 78, 74, y + 4, 80);
+        set(70, y + 2, 84, "brewing_stand");
+        lights(63, 76, 74, 90, y + 5, 5);
+
+        // --- Chai à barriques x76..104 z78..90 ---
+        for (int z = 80; z <= 89; z += 3) {
+            for (int x = 79; x <= 103; x++) {
+                if (x == 90 || x == 91) {
+                    continue;
+                }
+                fill(x, y + 1, z, x, y + 2, z, "barrel[facing=east,open=false]");
+            }
+        }
+        lights(76, 78, 104, 90, y + 5, 5);
+        camera(76, y + 5, 89, "east");
+
+        // --- Silo et cuves extérieures ---
+        silo(113, y + 1, 63);
+        for (int z : new int[]{72, 78}) {
+            vat(110, y + 1, z);
+            vat(116, y + 1, z);
+        }
+        camera(106, y + 7, 70, "east");
+    }
+
+    /** Cuve de fermentation (3x3, 5 de haut). */
+    private void vat(int x, int y, int z) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                boolean corner = dx != 0 && dz != 0;
+                fill(x + dx, y + (corner ? 1 : 0), z + dz, x + dx, y + 4, z + dz, corner ? "iron_block" : "smooth_stone");
+                if (corner) {
+                    set(x + dx, y, z + dz, "iron_bars");
+                }
+            }
+        }
+        set(x, y + 5, z, "iron_trapdoor[facing=north,half=bottom,open=false,powered=false,waterlogged=false]");
+        set(x, y + 2, z + 2, "lever[face=wall,facing=south,powered=false]");
+        set(x, y + 1, z + 1, "light_gray_concrete");
+    }
+
+    private void silo(int cx, int y, int cz) {
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                double d = Math.hypot(dx, dz);
+                if (d <= 3.3) {
+                    String wallMat = (dz + 3) % 2 == 0 ? "smooth_stone" : "iron_block";
+                    fill(cx + dx, y, cz + dz, cx + dx, y + 18, cz + dz, d >= 2.3 ? wallMat : "air");
+                    if (d < 2.3) {
+                        set(cx + dx, y + 18, cz + dz, "smooth_stone");
+                    }
+                    set(cx + dx, y + 19, cz + dz, d <= 2.5 ? "iron_block" : slab("smooth_stone", false));
+                }
+            }
+        }
+        set(cx, y + 20, cz, "lightning_rod[facing=up,powered=false,waterlogged=false]");
+        fill(cx - 4, y, cz, cx - 4, y + 18, cz, "ladder[facing=west,waterlogged=false]");
+    }
+
+    // ==================================================================
+    // HAUT : villa, cave, terrasse
+    // ==================================================================
+
+    private void upperLevel() {
+        int y = TOP;
+        terrace();
+        villa();
+        cellar();
+        // Jardin devant la villa et départ du grand escalier
+        path(69, 37, 76, a1(72) - 1, "gravel");
+        path(52, 41, 96, 42, "gravel");
+        for (int x : new int[]{54, 60, 66, 79, 90, 96}) {
+            cypress(x, y + 1, 39, 6);
+        }
+        olive(99, y + 1, 30);
+        olive(99, y + 1, 14);
+        // Vigne du plateau à l'est de la villa, coupée par une allée d'oliviers
+        for (int z = 4; z <= 37; z += 3) {
+            for (int x = 106; x <= 174; x++) {
+                if (x >= 136 && x <= 144) {
+                    continue;
+                }
+                vineAt(x, z, y, x == 106 || x == 174 || x == 135 || x == 145);
+            }
+        }
+        path(138, 2, 142, 40, "dirt_path");
+        path(100, 40, 174, 41, "dirt_path");
+        for (int z = 6; z <= 38; z += 8) {
+            olive(136, y + 1, z);
+            olive(144, y + 1, z);
+        }
+        for (int x = 110; x <= 170; x += 15) {
+            lampPost(x, y + 1, 42);
+        }
+        // Poste de garde devant la villa
+        shell(82, 37, 86, 41, y, y + 4, "polished_andesite", "gray_concrete", "smooth_stone");
+        set(82, y + 2, 39, "glass_pane");
+        set(84, y + 2, 41, "glass_pane");
+        door(86, y + 1, 39, "spruce", "east", "left");
+        set(84, y + 3, 39, HANG);
+        set(83, y + 1, 38, st("polished_blackstone", "south"));
+        camera(84, y + 4, 42, "south");
+        // Tour-belvédère au coin nord-ouest de la villa
+        shell(46, 5, 51, 10, y, y + 14, VILLA, "dark_oak_planks", "dark_oak_planks");
+        for (int yy = y + 3; yy <= y + 12; yy += 4) {
+            fill(46, yy, 7, 46, yy + 1, 8, "glass_pane");
+            fill(48, yy, 5, 49, yy + 1, 5, "glass_pane");
+        }
+        door(48, y + 1, 10, "spruce", "south", "left");
+        hipRoof(45, 4, 52, 11, y + 14, ROOF, ROOF);
+        set(48, y + 13, 7, HANG);
+        camera(45, y + 12, 9, "west");
+    }
+
+    private void villa() {
+        int y = TOP;
+        int up = y + 7;
+        // Rez-de-chaussée du corps principal x52..95 z12..27, salon x52..65 z22..36, hall x65..80 z24..36
+        shell(52, 12, 95, 27, y, up, VILLA, "spruce_planks", "spruce_planks");
+        shell(52, 22, 65, 36, y, up, VILLA, "dark_oak_planks", "spruce_planks");
+        shell(65, 24, 80, 36, y, up, VILLA, "polished_diorite", "spruce_planks");
+        // Étage x52..95 z12..27
+        shell(52, 12, 95, 27, up, up + 7, VILLA, "dark_oak_planks", "spruce_planks");
+        // Le hall monte sur deux niveaux à partir de z28
+        fill(65, up, 28, 65, up + 6, 36, VILLA);
+        fill(80, up, 28, 80, up + 6, 36, VILLA);
+        fill(65, up, 36, 80, up + 6, 36, VILLA);
+        air(66, up, 28, 79, up + 6, 35);
+        fill(65, up + 7, 27, 80, up + 7, 36, "spruce_planks");
+        for (int x = 66; x <= 79; x++) {
+            for (int z = 25; z <= 35; z++) {
+                set(x, y, z, (x + z) % 2 == 0 ? "polished_diorite" : "polished_deepslate");
+            }
+        }
+
+        // --- Murs intérieurs du rez-de-chaussée ---
+        fill(61, y + 1, 13, 61, up - 1, 21, VILLA);
+        fill(65, y + 1, 13, 65, up - 1, 23, VILLA);
+        fill(80, y + 1, 13, 80, up - 1, 26, VILLA);
+        // --- Murs de l'étage : chambres au nord (z13..22), couloir z24..26 ---
+        fill(53, up + 1, 23, 94, up + 6, 23, VILLA);
+        for (int x : new int[]{62, 67, 80}) {
+            fill(x, up + 1, 13, x, up + 6, 22, VILLA);
+        }
+        fill(66, up + 1, 27, 79, up + 1, 27, "dark_oak_fence");
+        air(66, up + 2, 27, 79, up + 6, 27);
+
+        // --- Poutres d'angle et bandeaux ---
+        for (int[] c : new int[][]{{52, 12}, {95, 12}, {95, 27}, {80, 27}}) {
+            fill(c[0], y + 1, c[1], c[0], up + 6, c[1], log(TRIM, 'y'));
+        }
+        for (int[] c : new int[][]{{52, 36}, {65, 36}, {52, 27}}) {
+            fill(c[0], y + 1, c[1], c[0], up - 1, c[1], log(TRIM, 'y'));
+        }
+        fill(80, y + 1, 36, 80, up + 6, 36, log(TRIM, 'y'));
+        fill(65, up, 36, 65, up + 6, 36, log(TRIM, 'y'));
+        fill(52, up, 12, 95, up, 12, log(TRIM, 'x'));
+        fill(80, up, 27, 95, up, 27, log(TRIM, 'x'));
+        fill(52, up, 36, 65, up, 36, log(TRIM, 'x'));
+        fill(52, y, 12, 95, y, 12, "polished_granite");
+
+        // --- Fenêtres et volets ---
+        windows(52, 12, 95, 12, y + 2, y + 4, 4, "glass_pane");
+        windows(52, 12, 95, 12, up + 2, up + 4, 4, "glass_pane");
+        windows(52, 12, 52, 22, y + 2, y + 4, 4, "glass_pane");
+        windows(52, 12, 52, 27, up + 2, up + 4, 4, "glass_pane");
+        windows(95, 12, 95, 27, y + 2, y + 4, 4, "glass_pane");
+        windows(95, 12, 95, 27, up + 2, up + 4, 4, "glass_pane");
+        windows(80, 27, 95, 27, y + 2, y + 4, 4, "glass_pane");
+        windows(52, 36, 65, 36, y + 2, y + 4, 4, "glass_pane");
+        windows(65, 36, 80, 36, up + 1, up + 4, 4, "glass_pane");
+        windows(65, 28, 65, 36, up + 2, up + 4, 3, "glass_pane");
+        windows(80, 28, 80, 36, up + 2, up + 4, 3, "glass_pane");
+        shutters(52, 12, 95, 12, y + 2, "north");
+        shutters(52, 12, 95, 12, up + 2, "north");
+        shutters(52, 36, 65, 36, y + 2, "south");
+        shutters(80, 27, 95, 27, y + 2, "south");
+        shutters(95, 12, 95, 27, y + 2, "east");
+        shutters(95, 12, 95, 27, up + 2, "east");
+        shutters(52, 12, 52, 27, up + 2, "west");
+        // Baie du salon sur la terrasse
+        fill(52, y + 1, 24, 52, y + 4, 34, "glass_pane");
+        doubleDoor(52, y + 1, 29, "dark_oak", "west");
+
+        // --- Toits ---
+        hipRoof(51, 11, 96, 28, up + 7, ROOF, ROOF);
+        hipRoof(51, 28, 65, 37, up, ROOF, ROOF);
+        hipRoof(64, 28, 81, 37, up + 7, ROOF, ROOF);
+        // Balcon de l'étage, au-dessus du billard
+        fill(81, up, 28, 94, up, 30, "dark_oak_planks");
+        for (int x = 81; x <= 94; x++) {
+            set(x, up + 1, 30, "dark_oak_fence");
+        }
+        set(81, up + 1, 29, "dark_oak_fence");
+        set(94, up + 1, 29, "dark_oak_fence");
+        set(81, up + 1, 28, "dark_oak_fence");
+        set(94, up + 1, 28, "dark_oak_fence");
+        doubleDoor(87, up + 1, 27, "dark_oak", "south");
+        set(83, up + 1, 28, "potted_flowering_azalea_bush");
+        set(92, up + 1, 28, "potted_flowering_azalea_bush");
+        set(90, up + 1, 29, st("spruce", "south"));
+        set(84, up + 1, 29, st("spruce", "south"));
+        // Portique d'entrée
+        fill(69, y, 37, 76, y, 40, "polished_andesite");
+        for (int x : new int[]{69, 76}) {
+            fill(x, y + 1, 40, x, y + 5, 40, "quartz_pillar[axis=y]");
+        }
+        fill(68, y + 6, 37, 77, y + 6, 41, slab("smooth_quartz", false));
+        set(72, y + 5, 38, HANG);
+        set(73, y + 5, 38, HANG);
+        set(70, y + 1, 41, "potted_flowering_azalea_bush");
+        set(75, y + 1, 41, "potted_flowering_azalea_bush");
+        doubleDoor(72, y + 1, 36, "dark_oak", "south");
+        camera(64, up - 1, 37, "south");
+        camera(96, up - 1, 20, "east");
+        camera(51, up + 4, 15, "west");
+
+        // --- Portes intérieures ---
+        door(61, y + 1, 17, "birch", "east", "left");
+        door(63, y + 1, 22, "spruce", "south", "left");
+        door(65, y + 1, 17, "spruce", "east", "left");
+        doubleDoor(65, y + 1, 30, "dark_oak", "east");
+        door(72, y + 1, 24, "spruce", "north", "left");
+        door(80, y + 1, 25, "spruce", "east", "left");
+        air(57, up + 1, 23, 58, up + 3, 23);
+        door(73, up + 1, 23, "dark_oak", "north", "left");
+        door(87, up + 1, 23, "dark_oak", "north", "left");
+        // Couloir de l'étage
+        fill(53, up, 24, 94, up, 26, "dark_oak_planks");
+        rug(53, 24, 94, 26, up + 1, "red", "black");
+        air(66, up + 1, 27, 67, up + 4, 27);
+
+        hall();
+        salon();
+        bathroom();
+        musicRoom();
+        billiardRoom();
         library();
         secretRoom();
         office();
         bedroom();
-        lights(21, 38, 98, 40, 12, 6);
+        lights(53, 24, 94, 26, up + 6, 7);
+    }
+
+    private void hall() {
+        int y = TOP;
+        int f = TOP - 7;
+        // Escalier vers la galerie, le long du mur ouest (x66..67), montant vers le nord
+        for (int i = 0; i < 7; i++) {
+            int z = 35 - i;
+            if (i > 0) {
+                fill(66, y + 1, z, 67, y + i, z, "dark_oak_planks");
+            }
+            fill(66, y + 1 + i, z, 67, y + 1 + i, z, st("dark_oak", "north"));
+            if (i > 0) {
+                // Limon côté hall ; la première marche reste libre pour monter
+                fill(68, y + 1, z, 68, y + i, z, "dark_oak_planks");
+                set(68, y + 1 + i, z, "dark_oak_slab[type=bottom]");
+                set(68, y + 2 + i, z, "dark_oak_fence");
+            }
+        }
+        fill(66, y + 7, 28, 67, y + 7, 28, "dark_oak_planks");
+        // Descente vers la cave (x78..79), en descendant vers le nord
+        fill(77, f - 1, 28, 80, y - 1, 36, "stone_bricks");
+        for (int i = 1; i <= 7; i++) {
+            int z = 36 - i;
+            fill(78, y - i, z, 79, y - i, z, st("stone_brick", "south"));
+            air(78, y - i + 1, z, 79, y, z);
+        }
+        for (int z = 29; z <= 34; z++) {
+            set(77, y + 1, z, "dark_oak_fence");
+        }
+        set(78, y + 1, 28, "dark_oak_fence");
+        set(79, y + 1, 28, "dark_oak_fence");
+        // Colonnes, lustres, tapis, miroir doré
+        for (int x : new int[]{70, 75}) {
+            fill(x, y + 1, 28, x, y + 13, 28, "quartz_pillar[axis=y]");
+        }
+        rug(71, 29, 74, 35, y + 1, "red", "yellow");
+        chandelier(72, 31, y + 13, y + 9);
+        chandelier(73, 31, y + 13, y + 9);
+        painting(66, y + 2, 25, 66, y + 4, 27);
+        fill(79, y + 2, 25, 79, y + 4, 27, "gold_block");
+        set(79, y + 3, 26, "white_stained_glass");
+        potted(69, y + 1, 35);
+        potted(76, y + 1, 35);
+        set(70, y + 1, 25, "barrel[facing=up,open=false]");
+        set(70, y + 2, 25, "potted_red_tulip");
+        set(75, y + 1, 25, "barrel[facing=up,open=false]");
+        set(75, y + 2, 25, "potted_allium");
+        lights(66, 25, 79, 27, y + 6, 4);
+    }
+
+    private void salon() {
+        int y = TOP;
+        // Salon x53..64 z23..35
+        rug(54, 25, 62, 33, y + 1, "white", "brown");
+        fireplace(58, y + 1, 23, "south");
+        sofa(56, 27, 60, 27, y + 1, "south");
+        set(55, y + 1, 29, st("spruce", "west"));
+        set(61, y + 1, 29, st("spruce", "east"));
+        smallTable(58, y + 1, 29);
+        set(58, y + 2, 29, "white_candle[candles=3,lit=true]");
+        // Table de jeu et piano
+        fill(54, y + 1, 32, 56, y + 1, 34, "dark_oak_planks");
+        fill(54, y + 2, 32, 56, y + 2, 34, "green_carpet");
+        fill(62, y + 1, 33, 64, y + 1, 33, "black_concrete");
+        fill(62, y + 2, 33, 64, y + 2, 33, slab("polished_blackstone", false));
+        set(63, y + 1, 34, st("dark_oak", "south"));
+        wineWall(64, y + 1, 24, 64, y + 3, 28, "west");
+        potted(53, y + 1, 23);
+        potted(53, y + 1, 35);
+        potted(64, y + 1, 35);
+        chandelier(58, 30, y + 6, y + 4);
+        lights(53, 23, 64, 35, y + 6, 6);
+    }
+
+    private void bathroom() {
+        int y = TOP;
+        // Salle de bain x53..60 z13..21
+        fill(53, y, 13, 60, y, 21, "smooth_quartz");
+        fill(54, y + 1, 14, 57, y + 1, 16, "smooth_quartz");
+        fill(55, y + 1, 15, 56, y + 1, 15, "water_cauldron[level=3]");
+        fill(53, y + 1, 19, 53, y + 1, 21, "smooth_quartz");
+        set(53, y + 1, 20, "water_cauldron[level=3]");
+        set(60, y + 1, 13, "potted_fern");
+        fill(58, y + 1, 20, 59, y + 1, 21, "white_carpet");
+        set(60, y + 1, 21, "barrel[facing=up,open=false]");
+        set(59, y + 1, 16, "white_candle[candles=4,lit=true]");
+        painting(60, y + 2, 13, 60, y + 4, 15);
+        lights(53, 13, 60, 21, y + 6, 4);
+        // Couloir x62..64 z13..21
+        rug(62, 13, 64, 21, y + 1, "red", "red");
+        set(62, y + 1, 13, "potted_azalea_bush");
+        set(64, y + 1, 13, "barrel[facing=up,open=false]");
+        lights(62, 13, 64, 21, y + 6, 4);
+    }
+
+    private void musicRoom() {
+        int y = TOP;
+        // Salon de musique x66..79 z13..23 (décor)
+        rug(68, 15, 77, 21, y + 1, "blue", "white");
+        fill(68, y + 1, 14, 70, y + 1, 14, "black_concrete");
+        fill(68, y + 2, 14, 70, y + 2, 14, slab("polished_blackstone", false));
+        set(69, y + 1, 15, st("dark_oak", "south"));
+        set(74, y + 1, 18, "note_block");
+        set(76, y + 1, 18, "jukebox[has_record=false]");
+        sofa(72, 21, 76, 21, y + 1, "south");
+        wineWall(79, y + 1, 14, 79, y + 3, 22, "west");
+        painting(66, y + 2, 18, 66, y + 4, 20);
+        potted(66, y + 1, 13);
+        chandelier(72, 18, y + 6, y + 4);
+        lights(66, 13, 79, 23, y + 6, 6);
+    }
+
+    private void billiardRoom() {
+        int y = TOP;
+        // Salle de billard x81..94 z13..26 (décor)
+        fill(85, y + 1, 17, 87, y + 1, 22, "dark_oak_planks");
+        fill(85, y + 2, 17, 87, y + 2, 22, "green_carpet");
+        chandelier(86, 19, y + 6, y + 4);
+        fill(94, y + 1, 14, 94, y + 3, 25, "bookshelf");
+        for (int z = 15; z <= 23; z += 4) {
+            set(81, y + 1, z, st("spruce", "west"));
+        }
+        set(90, y + 1, 25, "jukebox[has_record=false]");
+        smallTable(91, y + 1, 15);
+        set(90, y + 1, 15, st("dark_oak", "west"));
+        set(92, y + 1, 15, st("dark_oak", "east"));
+        painting(81, y + 2, 18, 81, y + 4, 20);
+        lights(81, 13, 94, 26, y + 6, 6);
     }
 
     private void library() {
-        // Mur de livres côté salle secrète : un des meubles est la porte
-        fill(41, 8, 23, 41, 11, 36, "bookshelf");
-        set(41, 8, 25, "chiseled_bookshelf[facing=west]");
-        set(41, 9, 25, "chiseled_bookshelf[facing=west]");
-        fill(21, 8, 23, 21, 11, 36, "bookshelf");
-        fill(24, 8, 27, 34, 10, 27, "bookshelf");
-        fill(24, 8, 32, 34, 10, 32, "bookshelf");
-        // Le tableau (cache une partie du code du coffre)
-        fill(23, 8, 37, 27, 11, 37, "stripped_dark_oak_wood[axis=y]");
-        fill(24, 9, 37, 26, 9, 37, "green_terracotta");
-        fill(24, 10, 37, 26, 10, 37, "light_blue_terracotta");
-        set(25, 10, 37, "white_terracotta");
-        // Coin lecture
-        set(37, 8, 29, stairs("spruce", "east"));
-        set(37, 8, 31, stairs("spruce", "east"));
-        set(38, 8, 30, "dark_oak_fence");
-        set(38, 9, 30, "dark_oak_pressure_plate");
-        set(36, 8, 34, "lectern[facing=south,has_book=false]");
-        set(23, 8, 30, "potted_fern");
-        lights(21, 23, 40, 36, 12, 5);
+        int y = TOP + 7;
+        // Bibliothèque x53..61 z13..22 ; le mur est (x62) est la porte secrète
+        fill(53, y + 1, 13, 53, y + 4, 22, "bookshelf");
+        fill(62, y + 1, 13, 62, y + 5, 22, "bookshelf");
+        fill(62, y + 1, 14, 62, y + 2, 14, "chiseled_bookshelf[facing=west]");
+        fill(55, y + 1, 16, 59, y + 3, 16, "bookshelf");
+        fill(55, y + 1, 19, 59, y + 3, 19, "bookshelf");
+        set(57, y + 1, 16, "chiseled_bookshelf[facing=south]");
+        painting(54, y + 2, 23, 56, y + 4, 23);
+        rug(54, 20, 60, 22, y + 1, "green", "brown");
+        set(60, y + 1, 17, "lectern[facing=west,has_book=false,powered=false]");
+        set(60, y + 1, 21, st("spruce", "east"));
+        set(54, y + 1, 21, st("spruce", "west"));
+        smallTable(57, y + 1, 21);
+        set(57, y + 2, 21, "candle[candles=3,lit=true]");
+        potted(61, y + 1, 22);
+        lights(53, 13, 61, 22, y + 6, 4);
     }
 
     private void secretRoom() {
-        fill(47, 8, 23, 47, 11, 36, "dark_oak_planks");
-        set(44, 8, 30, "lectern[facing=south,has_book=false]");
-        fill(42, 8, 28, 42, 10, 33, "chiseled_bookshelf[facing=east]");
-        fill(46, 8, 28, 46, 10, 33, "chiseled_bookshelf[facing=west]");
-        set(43, 8, 29, "white_candle[candles=2,lit=true]");
-        set(45, 8, 31, "white_candle[candles=1,lit=true]");
-        set(44, 12, 30, HANG);
-        set(44, 12, 24, "soul_lantern[hanging=true]");
-        set(44, 12, 35, "soul_lantern[hanging=true]");
-        for (int[] c : new int[][]{{42, 23}, {46, 23}, {42, 36}, {46, 36}}) {
-            set(c[0], 12, c[1], "cobweb");
+        int y = TOP + 7;
+        // Salle secrète x63..66 z13..22, entre la bibliothèque et le bureau
+        fill(63, y, 13, 66, y, 22, "stone_bricks");
+        fill(67, y + 1, 13, 67, y + 5, 22, "dark_oak_planks");
+        set(64, y + 1, 18, "lectern[facing=south,has_book=false,powered=false]");
+        fill(66, y + 1, 16, 66, y + 3, 20, "chiseled_bookshelf[facing=west]");
+        fill(63, y + 1, 16, 63, y + 2, 17, "barrel[facing=east,open=false]");
+        set(63, y + 3, 16, "candle[candles=3,lit=true]");
+        set(65, y + 1, 20, "white_candle[candles=2,lit=true]");
+        set(64, y + 6, 18, HANG);
+        set(65, y + 6, 14, "soul_lantern[hanging=true]");
+        set(64, y + 6, 22, "soul_lantern[hanging=true]");
+        for (int[] c : new int[][]{{63, 13}, {66, 13}, {63, 22}, {66, 22}}) {
+            set(c[0], y + 6, c[1], "cobweb");
         }
-        // Côté bureau : un panneau sculpté
-        fill(47, 8, 33, 47, 10, 35, "stripped_dark_oak_wood[axis=y]");
-        set(47, 9, 34, "chiseled_bookshelf[facing=east]");
+        // Côté bureau : panneau sculpté (porte secrète)
+        fill(67, y + 1, 20, 67, y + 3, 22, "stripped_dark_oak_wood[axis=y]");
+        fill(67, y + 1, 21, 67, y + 2, 21, "chiseled_bookshelf[facing=east]");
     }
 
     private void office() {
-        fill(51, 8, 25, 64, 8, 33, "red_carpet");
-        // Bureau du Parrain
-        fill(55, 8, 27, 59, 8, 27, "dark_oak_planks");
-        set(55, 9, 27, "lantern[hanging=false]");
-        set(59, 9, 27, "potted_dead_bush");
-        set(57, 8, 25, stairs("dark_oak", "north"));
-        set(57, 9, 24, "dark_oak_trapdoor[facing=south,half=bottom,open=true]");
-        set(56, 8, 29, stairs("spruce", "south"));
-        set(58, 8, 29, stairs("spruce", "south"));
-        // Coffre-fort dans l'angle
-        set(67, 8, 23, "vault[facing=west]");
-        set(67, 9, 23, "iron_block");
-        set(66, 9, 23, "iron_block");
-        set(66, 8, 23, "iron_block");
-        fill(67, 8, 25, 67, 10, 34, "bookshelf");
-        // Panneau côté salle secrète (la porte)
-        fill(48, 8, 23, 48, 10, 31, "bookshelf");
-        set(48, 8, 36, "potted_fern");
-        set(67, 8, 36, "potted_fern");
-        lights(48, 23, 67, 36, 12, 6);
+        int y = TOP + 7;
+        // Bureau du Parrain x68..79 z13..22
+        rug(69, 15, 78, 21, y + 1, "red", "black");
+        fill(72, y + 1, 16, 76, y + 1, 16, "dark_oak_planks");
+        set(72, y + 2, 16, STAND);
+        set(76, y + 2, 16, "potted_dead_bush");
+        set(74, y + 2, 16, "black_candle[candles=1,lit=true]");
+        set(74, y + 1, 14, st("dark_oak", "north"));
+        set(73, y + 1, 18, st("spruce", "south"));
+        set(75, y + 1, 18, st("spruce", "south"));
+        // Coffre-fort
+        set(79, y + 1, 13, "vault[facing=west]");
+        set(79, y + 2, 13, "iron_block");
+        set(78, y + 1, 13, "iron_block");
+        set(78, y + 2, 13, "iron_block");
+        fill(79, y + 1, 15, 79, y + 3, 21, "bookshelf");
+        fill(68, y + 1, 13, 68, y + 3, 18, "bookshelf");
+        set(68, y + 4, 16, "skeleton_skull[rotation=4]");
+        painting(76, y + 2, 23, 78, y + 4, 23);
+        potted(78, y + 1, 22);
+        smallTable(70, y + 1, 21);
+        set(70, y + 2, 21, "brewing_stand");
+        chandelier(74, 18, y + 6, y + 4);
+        lights(68, 13, 79, 22, y + 6, 6);
+        camera(79, y + 5, 22, "west");
     }
 
     private void bedroom() {
-        fill(80, 8, 25, 87, 8, 30, "white_carpet");
-        set(83, 8, 25, "red_bed[facing=north,part=head,occupied=false]");
-        set(83, 8, 26, "red_bed[facing=north,part=foot,occupied=false]");
-        set(84, 8, 25, "red_bed[facing=north,part=head,occupied=false]");
-        set(84, 8, 26, "red_bed[facing=north,part=foot,occupied=false]");
-        set(82, 8, 24, "barrel[facing=up,open=false]");
-        set(85, 8, 24, "barrel[facing=up,open=false]");
-        set(82, 9, 24, "lantern[hanging=false]");
-        set(85, 9, 24, "lantern[hanging=false]");
-        fill(70, 8, 23, 70, 10, 27, "spruce_planks");
-        fill(97, 8, 30, 98, 9, 35, "barrel[facing=up,open=false]");
-        set(69, 8, 36, "potted_azalea_bush");
-        lights(69, 23, 98, 36, 12, 7);
+        int y = TOP + 7;
+        // Chambre du Parrain x81..94 z13..22
+        rug(84, 14, 91, 20, y + 1, "white", "red");
+        for (int x : new int[]{87, 88}) {
+            set(x, y + 1, 14, "red_bed[facing=north,part=head,occupied=false]");
+            set(x, y + 1, 15, "red_bed[facing=north,part=foot,occupied=false]");
+        }
+        fill(86, y + 1, 13, 89, y + 3, 13, "dark_oak_planks");
+        set(85, y + 1, 14, "barrel[facing=up,open=false]");
+        set(90, y + 1, 14, "barrel[facing=up,open=false]");
+        set(85, y + 2, 14, STAND);
+        set(90, y + 2, 14, STAND);
+        fill(94, y + 1, 14, 94, y + 3, 17, "spruce_planks");
+        fill(94, y + 1, 19, 94, y + 3, 21, "barrel[facing=west,open=false]");
+        sofa(82, 20, 82, 21, y + 1, "west");
+        smallTable(83, y + 1, 18);
+        painting(81, y + 2, 14, 81, y + 4, 16);
+        potted(93, y + 1, 22);
+        lights(81, 13, 94, 22, y + 6, 6);
     }
 
-    // ------------------------------------------------------------------
-    // Sous-sol : cave et tunnels
-    // ------------------------------------------------------------------
-
-    private void underground() {
-        // Cave
-        fill(72, -8, 22, 99, -1, 48, "deepslate_tiles");
-        air(73, -6, 23, 98, -2, 47);
-        fill(73, -7, 23, 98, -7, 47, "polished_deepslate");
-        fill(73, -1, 23, 98, -1, 47, "dark_oak_planks");
-        for (int x : new int[]{79, 86, 92}) {
-            for (int z : new int[]{28, 35, 42}) {
-                fill(x, -6, z, x, -2, z, "stone_bricks");
-                set(x, -2, z, "chiseled_stone_bricks");
+    /** Cave de la villa x66..90 z13..26 (sol y=9), sous le salon de musique et le billard. */
+    private void cellar() {
+        int f = TOP - 7;
+        fill(65, f - 1, 12, 91, TOP - 1, 27, "deepslate_tiles");
+        air(66, f + 1, 13, 90, f + 5, 26);
+        fill(66, f, 13, 90, f, 26, "polished_deepslate");
+        fill(66, f + 6, 13, 90, f + 6, 26, "dark_oak_planks");
+        // Porte de la cave, au bas de l'escalier du hall
+        air(78, f + 1, 27, 79, f + 3, 28);
+        fill(78, f, 27, 79, f, 28, "stone_bricks");
+        // Piliers et arcs
+        for (int x : new int[]{72, 78, 84}) {
+            for (int z : new int[]{17, 22}) {
+                fill(x, f + 1, z, x, f + 5, z, "stone_bricks");
+                set(x + 1, f + 5, z, stTop("stone_brick", "west"));
+                set(x - 1, f + 5, z, stTop("stone_brick", "east"));
             }
         }
         // Tonneaux contre les murs
-        fill(74, -6, 23, 97, -4, 23, "barrel[facing=south,open=false]");
-        fill(98, -6, 25, 98, -4, 45, "barrel[facing=west,open=false]");
-        set(98, -6, 24, "barrel[facing=west,open=false]");
-        set(98, -5, 24, "candle[candles=3,lit=true]");
+        fill(67, f + 1, 13, 89, f + 3, 13, "barrel[facing=south,open=false]");
+        fill(66, f + 1, 14, 66, f + 3, 25, "barrel[facing=east,open=false]");
+        fill(90, f + 1, 22, 90, f + 3, 25, "barrel[facing=west,open=false]");
+        fill(90, f + 1, 15, 90, f + 3, 18, "barrel[facing=west,open=false]");
+        set(90, f + 1, 13, "barrel[facing=west,open=false]");
+        set(90, f + 2, 13, "candle[candles=3,lit=true]");
         // Rangs de fûts
-        for (int z : new int[]{31, 38}) {
-            for (int x = 75; x <= 96; x++) {
-                if ((x >= 84 && x <= 86) || x == 79 || x == 92) {
-                    continue;
-                }
-                fill(x, -6, z, x, -5, z, "barrel[facing=east,open=false]");
+        for (int x = 69; x <= 87; x++) {
+            if (x == 72 || x == 78 || x == 79 || x == 84) {
+                continue;
+            }
+            fill(x, f + 1, 19, x, f + 2, 19, "barrel[facing=north,open=false]");
+            set(x, f + 1, 24, "barrel[facing=north,open=false]");
+        }
+        // Table de dégustation et tableau électrique (coupure de courant)
+        table(68, 16, 70, 16, f + 1, "spruce", false);
+        set(69, f + 2, 16, "brewing_stand");
+        fill(66, f + 1, 20, 66, f + 3, 21, "iron_block");
+        set(67, f + 3, 20, "redstone_lamp[lit=false]");
+        set(67, f + 2, 21, "lever[face=wall,facing=east,powered=false]");
+        lights(66, 13, 90, 26, f + 5, 6);
+        camera(89, f + 5, 26, "north");
+    }
+
+    /** Terrasse et jardin : asado, piscine, pergola, bar de la piscine, grotte. */
+    private void terrace() {
+        int y = TOP;
+        for (int x = 8; x <= 50; x++) {
+            for (int z = 4; z <= 40; z++) {
+                boolean border = x == 8 || x == 50 || z == 4 || z == 40;
+                set(x, y, z, border ? "polished_granite" : ((x + z) % 2 == 0 ? "smooth_sandstone" : "cut_sandstone"));
             }
         }
-        // Table de dégustation
-        fill(80, -6, 44, 84, -6, 45, "spruce_planks");
-        set(81, -5, 44, "brewing_stand");
-        set(83, -5, 45, "candle[candles=2,lit=true]");
-        // Tableau électrique (coupure de courant)
-        set(72, -5, 25, "iron_block");
-        set(72, -5, 26, "redstone_lamp[lit=false]");
-        set(72, -5, 27, "iron_block");
-        set(73, -5, 26, "lever[face=wall,facing=east,powered=false]");
-        set(72, -4, 26, "iron_block");
-        // Fût secret qui mène au garage
-        set(96, -6, 48, "barrel[facing=north,open=false]");
-        set(96, -5, 48, "barrel[facing=north,open=false]");
-        lights(73, 23, 98, 47, -2, 6);
-
-        // Escalier de la cave
-        fill(63, -8, 43, 72, -1, 47, "stone_bricks");
-        for (int i = 1; i <= 7; i++) {
-            int x = 63 + i;
-            fill(x, -i, 44, x, -i, 46, stairs("stone_brick", "west"));
-            air(x, -i + 1, 44, x, 0, 46);
+        // Piscine
+        fill(20, y - 2, 7, 36, y, 16, "smooth_quartz");
+        fill(21, y - 2, 8, 35, y - 2, 15, "light_blue_terracotta");
+        fill(21, y - 1, 8, 35, y, 15, "water[level=0]");
+        for (int x = 22; x <= 34; x += 3) {
+            set(x, y + 1, 18, "white_carpet");
+            set(x, y + 1, 19, "white_carpet");
         }
-        air(71, -6, 44, 71, 0, 46);
-        air(72, -6, 44, 72, -4, 46);
-
-        // Tunnel cave → garage
-        fill(75, -8, 49, 97, -3, 55, "stone_bricks");
-        air(96, -6, 49, 96, -5, 54);
-        air(76, -6, 54, 96, -5, 54);
-        fill(76, -7, 54, 96, -7, 54, "cobblestone");
-        fill(96, -7, 49, 96, -7, 54, "cobblestone");
-        set(97, -5, 51, "shroomlight");
-        set(86, -5, 55, "shroomlight");
-        set(77, -5, 55, "shroomlight");
-        set(75, -6, 54, "chiseled_stone_bricks");
-
-        // Tunnel fumoir → puits
-        fill(22, -8, 9, 24, -3, 51, "stone_bricks");
-        air(23, -6, 10, 23, -5, 50);
-        fill(23, -7, 10, 23, -7, 50, "cobblestone");
-        for (int z = 14; z <= 46; z += 8) {
-            set(22, -5, z, "shroomlight");
+        // Asado : grils et longues tables sous la pergola
+        for (int z : new int[]{26, 30}) {
+            fill(10, y + 1, z, 12, y + 1, z, "bricks");
+            set(11, y + 1, z, "campfire[lit=true,facing=east,signal_fire=false,waterlogged=false]");
+            set(11, y + 2, z, "iron_bars");
         }
-        for (int z = 12; z <= 48; z += 3) {
-            if (random.nextInt(3) == 0) {
-                set(24, -6 + random.nextInt(2), z, "mossy_stone_bricks");
+        set(10, y + 1, 28, "barrel[facing=up,open=false]");
+        set(12, y + 1, 28, "smoker[facing=east,lit=true]");
+        table(18, 25, 30, 25, y + 1, "spruce", true);
+        table(18, 31, 30, 31, y + 1, "spruce", true);
+        for (int x = 18; x <= 30; x += 4) {
+            set(x, y + 2, 25, "white_candle[candles=2,lit=true]");
+            set(x, y + 2, 31, "red_candle[candles=2,lit=true]");
+        }
+        for (int x : new int[]{16, 24, 32}) {
+            for (int z : new int[]{22, 34}) {
+                fill(x, y + 1, z, x, y + 4, z, log("dark_oak_log", 'y'));
             }
+        }
+        fill(16, y + 5, 22, 32, y + 5, 22, "dark_oak_planks");
+        fill(16, y + 5, 34, 32, y + 5, 34, "dark_oak_planks");
+        for (int x = 16; x <= 32; x += 2) {
+            fill(x, y + 5, 23, x, y + 5, 33, slab("dark_oak", false));
+            set(x, y + 4, 28, "chain[axis=y]");
+            set(x, y + 3, 28, HANG);
+        }
+        for (int i = 0; i < 14; i++) {
+            set(16 + random.nextInt(17), y + 6, 23 + random.nextInt(11), "flowering_azalea_leaves[persistent=true]");
+        }
+        // Bar de la piscine (décor)
+        fill(40, y + 1, 8, 46, y + 1, 8, "dark_oak_planks");
+        fill(40, y + 2, 8, 46, y + 2, 8, slab("smooth_quartz", false));
+        set(42, y + 3, 8, "brewing_stand");
+        for (int x = 40; x <= 46; x += 2) {
+            set(x, y + 1, 10, "dark_oak_fence");
+        }
+        for (int[] c : new int[][]{{39, 6}, {45, 6}, {39, 11}, {45, 11}}) {
+            fill(c[0], y + 1, c[1], c[0], y + 3, c[1], log("dark_oak_log", 'y'));
+        }
+        fill(38, y + 4, 5, 45, y + 4, 12, slab("spruce", false));
+        set(43, y + 3, 9, HANG);
+        // Grotte (sortie du tunnel du fumoir)
+        fill(8, y + 1, 36, 15, y + 5, 40, "mossy_cobblestone");
+        air(10, y + 1, 36, 13, y + 3, 38);
+        set(11, y + 1, 38, "chiseled_stone_bricks");
+        set(12, y + 1, 38, "chiseled_stone_bricks");
+        set(11, y + 2, 38, "decorated_pot");
+        set(12, y + 2, 38, "candle[candles=4,lit=true]");
+        set(10, y + 1, 37, "candle[candles=2,lit=true]");
+        set(13, y + 1, 37, "moss_carpet");
+        set(11, y + 3, 37, "soul_lantern[hanging=true]");
+        for (int x = 8; x <= 15; x++) {
+            if (random.nextBoolean()) {
+                set(x, y + 6, 37 + random.nextInt(3), "azalea_leaves[persistent=true]");
+            }
+        }
+        for (int x = 9; x <= 37; x += 7) {
+            lampPost(x, y + 1, 5);
+        }
+        for (int x = 19; x <= 49; x += 10) {
+            lampPost(x, y + 1, 41);
+        }
+        olive(44, y + 1, 30);
+        olive(10, y + 1, 14);
+        olive(44, y + 1, 18);
+        camera(51, y + 6, 33, "west");
+    }
+
+    // ==================================================================
+    // Tunnels des passages secrets
+    // ==================================================================
+
+    /** Tunnel fait de segments droits : tous les murs d'abord, puis tous les vides. */
+    private void tunnel(int y, int[][] segments) {
+        for (int[] s : segments) {
+            fill(Math.min(s[0], s[2]) - 1, y - 1, Math.min(s[1], s[3]) - 1, Math.max(s[0], s[2]) + 1, y + 2, Math.max(s[1], s[3]) + 1, "stone_bricks");
+        }
+        for (int[] s : segments) {
+            air(s[0], y, s[1], s[2], y + 1, s[3]);
+            fill(s[0], y - 1, s[1], s[2], y - 1, s[3], "cobblestone");
         }
     }
 
-    // ------------------------------------------------------------------
+    private void tunnels() {
+        // Cave de la villa → garage de la bodega (tunnel des contrebandiers)
+        int f = TOP - 7;
+        tunnel(2, new int[][]{{100, 29, 100, 66}, {90, 66, 100, 66}});
+        tunnel(f + 1, new int[][]{{92, 20, 100, 20}});
+        for (int i = 1; i <= 8; i++) {
+            int z = 20 + i;
+            int top = f - i;
+            fill(99, top - 1, z, 101, top + 4, z, "stone_bricks");
+            set(100, top, z, st("stone_brick", "north"));
+            air(100, top + 1, z, 100, top + 3, z);
+        }
+        for (int z = 32; z <= 64; z += 8) {
+            set(101, 3, z, "shroomlight");
+        }
+        set(95, 3, 67, "shroomlight");
+        set(98, f + 2, 19, "shroomlight");
+        // Fût secret dans le mur est de la cave
+        fill(91, f + 1, 20, 91, f + 2, 20, "barrel[facing=west,open=false]");
+        // Fumoir de la casona → grotte de la terrasse (long tunnel sinueux)
+        int t = -4;
+        tunnel(t, new int[][]{{4, 123, 7, 123}, {4, 95, 4, 123}, {4, 95, 8, 95}, {8, 70, 8, 95}, {4, 70, 8, 70}, {4, 40, 4, 70}, {4, 40, 11, 40}});
+        for (int z = 44; z <= 120; z += 9) {
+            set(3, t + 1, z, "shroomlight");
+        }
+        set(9, t + 1, 82, "shroomlight");
+        set(12, t, 40, "chiseled_stone_bricks");
+        set(8, t, 123, "chiseled_stone_bricks");
+    }
+
+    // ==================================================================
     // Zones de jeu (arena.yml)
-    // ------------------------------------------------------------------
+    // ==================================================================
 
     private void layout() {
-        rooms.put("hall", new int[]{46, 1, 42, 61, 12, 56});
-        rooms.put("salon", new int[]{21, 1, 23, 44, 6, 36});
-        rooms.put("salle-a-manger", new int[]{46, 1, 23, 67, 6, 36});
-        rooms.put("cuisine", new int[]{69, 1, 23, 83, 6, 36});
-        rooms.put("bar", new int[]{85, 1, 23, 98, 6, 36});
-        rooms.put("cave", new int[]{73, -6, 23, 98, -2, 47});
-        rooms.put("bureau", new int[]{48, 8, 23, 67, 12, 36});
-        rooms.put("bibliotheque", new int[]{21, 8, 23, 40, 12, 36});
-        rooms.put("fumoir", new int[]{21, 1, 42, 33, 6, 56});
-        rooms.put("terrasse", new int[]{1, 1, 1, 118, 10, 21});
-        rooms.put("garage", new int[]{74, 1, 42, 98, 6, 56});
-        rooms.put("salle-de-bain", new int[]{35, 1, 42, 44, 6, 56});
+        int t = TOP + 1, u = TOP + 8, m = MID + 1, l = LOW + 1;
+        rooms.put("hall", new int[]{66, t, 25, 79, t + 5, 35});
+        rooms.put("salon", new int[]{53, t, 23, 64, t + 5, 35});
+        rooms.put("salle-a-manger", new int[]{13, m, 63, 26, m + 4, 75});
+        rooms.put("cuisine", new int[]{28, m, 63, 37, m + 4, 70});
+        rooms.put("bar", new int[]{13, m, 77, 26, m + 4, 87});
+        rooms.put("cave", new int[]{66, TOP - 6, 13, 90, TOP - 2, 26});
+        rooms.put("bureau", new int[]{68, u, 13, 79, u + 5, 22});
+        rooms.put("bibliotheque", new int[]{53, u, 13, 61, u + 5, 22});
+        rooms.put("fumoir", new int[]{9, l, 119, 19, l + 4, 127});
+        rooms.put("terrasse", new int[]{6, t, 2, 50, t + 9, 41});
+        rooms.put("garage", new int[]{86, m, 60, 104, m + 6, 76});
+        rooms.put("salle-de-bain", new int[]{53, t, 13, 60, t + 5, 21});
+        rooms.put("vignoble", new int[]{105, l, 129, 114, l + 4, 136});
+        rooms.put("production", new int[]{63, m, 60, 84, m + 9, 74});
+        rooms.put("securite", new int[]{46, l, 145, 55, l + 3, 154});
+        rooms.put("chambre", new int[]{81, u, 13, 94, u + 5, 22});
 
-        points.put("lobby", new double[]{54.5, 1, 92.5, 180});
-        points.put("accueil", new double[]{30.5, 1, 33.5, 180});
-        points.put("hall", new double[]{53.5, 1, 53.5, 180});
-        points.put("voiture", new double[]{86.5, 1, 48.5, 180});
-        points.put("coffre", new double[]{67.5, 8, 23.5, -90});
-        points.put("registre", new double[]{44.5, 8, 30.5, 180});
-        points.put("code-tableau", new double[]{25.5, 8, 35.5, 0});
-        points.put("code-cave", new double[]{97.5, -6, 24.5, -90});
-        points.put("code-voiture", new double[]{88.5, 1, 48.5, 90});
+        points.put("lobby", new double[]{39.5, l, 140.5, 180});
+        points.put("accueil", new double[]{58.5, t, 31.5, 180});
+        points.put("hall", new double[]{72.5, t, 33.5, 180});
+        points.put("voiture", new double[]{97.5, m, 70.5, 180});
+        points.put("coffre", new double[]{79.5, u, 13.5, -90});
+        points.put("registre", new double[]{64.5, u, 18.5, 180});
+        points.put("code-tableau", new double[]{55.5, u, 22.5, 0});
+        points.put("code-cave", new double[]{89.5, TOP - 6, 14.5, -90});
+        points.put("code-voiture", new double[]{99.5, m, 70.5, 90});
 
         passages.put("bibliotheque-bureau", new PassageSpec(
-                new int[]{42, 8, 23, 46, 12, 36},
-                new double[]{40.5, 8, 25.5, -90}, new double[]{48.5, 8, 34.5, 90},
-                new double[]{44.5, 8, 25.5, 0}, new double[]{44.5, 8, 34.5, 180}));
+                new int[]{63, u, 13, 66, u + 5, 22},
+                new double[]{61.5, u, 14.5, -90}, new double[]{68.5, u, 21.5, 90},
+                new double[]{64.5, u, 13.5, 0}, new double[]{65.5, u, 22.5, 180}));
         passages.put("cave-garage", new PassageSpec(
-                new int[]{76, -6, 49, 96, -5, 54},
-                new double[]{96.5, -6, 46.5, 0}, new double[]{76.5, 1, 54.5, 0},
-                new double[]{96.5, -6, 51.5, 0}, new double[]{76.5, -6, 54.5, -90}));
+                new int[]{90, 2, 29, 100, 3, 66},
+                new double[]{90.5, TOP - 6, 20.5, -90}, new double[]{90.5, m, 74.5, 0},
+                new double[]{95.5, TOP - 6, 20.5, -90}, new double[]{90.5, 2, 66.5, 90}));
         passages.put("fumoir-terrasse", new PassageSpec(
-                new int[]{22, -6, 10, 24, -5, 50},
-                new double[]{22.5, 1, 50.5, 90}, new double[]{24.5, 1, 12.5, 180},
-                new double[]{23.5, -6, 49.5, 180}, new double[]{23.5, -6, 10.5, 0}));
+                new int[]{4, -4, 40, 11, -3, 123},
+                new double[]{10.5, l, 123.5, 90}, new double[]{11.5, t, 35.5, 180},
+                new double[]{6.5, -4, 123.5, 90}, new double[]{11.5, -4, 40.5, 0}));
+    }
+
+    /** Distances à vol d'oiseau entre les lieux des events obligatoires (pour vérifier le plan). */
+    public List<String> travelReport() {
+        List<String> out = new ArrayList<>();
+        String[] keys = {"salon", "salle-a-manger", "cave", "fumoir", "hall"};
+        for (int i = 0; i + 1 < keys.length; i++) {
+            int[] a = rooms.get(keys[i]);
+            int[] b = rooms.get(keys[i + 1]);
+            double d = Math.hypot((a[0] + a[3]) / 2.0 - (b[0] + b[3]) / 2.0, (a[2] + a[5]) / 2.0 - (b[2] + b[5]) / 2.0);
+            out.add(keys[i] + " -> " + keys[i + 1] + " : " + Math.round(d) + " blocs");
+        }
+        return out;
     }
 }
