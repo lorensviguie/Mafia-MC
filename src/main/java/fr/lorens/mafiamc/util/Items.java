@@ -20,6 +20,7 @@ public final class Items {
     public static final String POISON_ASSIETTE = "poison-assiette";
     public static final String PISTOLET = "pistolet";
     public static final String PIEGE = "piege";
+    public static final String CLES_FERRARI = "cles-ferrari";
     public static final String CORDE = "corde";
     public static final String PASSE_PARTOUT = "passe-partout";
     public static final String CLE_CAVE = "cle-cave";
@@ -54,6 +55,8 @@ public final class Items {
                     "Dans la cave : clic droit pour couper le courant.", "Pendant la coupure : clic droit sur un joueur.");
             case PIEGE -> item(id, Material.REDSTONE, "Explosif",
                     "Au garage, pendant l'entrée ou le plat.", "Clic droit pour piéger la Ferrari.");
+            case CLES_FERRARI -> item(id, Material.TRIPWIRE_HOOK, "Clés de la Ferrari",
+                    "Clic droit sur un invité : il doit aller", "déplacer la Ferrari piégée… et elle explose.");
             case CORDE -> item(id, Material.STRING, "Corde",
                     "Dans un passage secret, seul avec ta cible :", "clic droit sur un joueur pour l'étrangler.");
             case PASSE_PARTOUT -> item(id, Material.GOLDEN_HOE, "Passe-partout",

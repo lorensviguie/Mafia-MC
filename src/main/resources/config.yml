@@ -94,6 +94,8 @@ sanctions:
 
 # Aides visuelles.
 guidage:
+  # Cache les pseudos au-dessus de la tête des joueurs pendant la partie.
+  cacher-pseudos: true
   # Faisceau de particules au-dessus de la pièce de la mission.
   faisceau: true
   # Distance max (blocs) à laquelle on voit les marqueurs des passages secrets.
@@ -121,7 +123,8 @@ roles:
   chauffeur:
     fenetre-debut: 180
     fenetre-fin: 660
-    mission-parrain: 90
+    # Temps laissé à l'invité qui reçoit les clés pour aller déplacer la Ferrari.
+    mission-cible: 90
   agent:
     fenetre-debut: 660
     fenetre-fin: 810

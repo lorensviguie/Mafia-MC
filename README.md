@@ -178,7 +178,7 @@ sinon l'action est annulée et pourra être retentée.
 | Femme du Parrain | Fiole de poison | Au bar, entrée ou plat : empoisonne un verre, puis un toast à la famille a lieu 30 s plus tard |
 | Cuisinier | Poison du chef | En cuisine, juste avant le plat (5:00 à 7:00) : la victime meurt au service du plat |
 | Neveu | Pistolet | Dans la cave, après l'apéritif : coupure de courant de 20 s, puis clic droit sur un joueur de la même pièce |
-| Chauffeur | Explosif | Au garage, entrée ou plat : piège la Ferrari, le Parrain reçoit la mission de la déplacer |
+| Garagiste | Explosif, puis clés | Au garage, entrée ou plat : piège la Ferrari, puis donne les clés à un invité (clic droit) qui doit aller la déplacer… et explose |
 | Garde du corps | Corde, Passe-partout | Étrangle dans un passage secret ; ouvre les passages à tous pendant 1 min (une fois) |
 | Soldat | Clé de la cave | Ouvre la cave à tous pendant 30 s (recharge 2 min) |
 | Agent infiltré | Insigne | Au bureau, au dessert : descente de police, tout le monde au hall, il arrête un joueur |
@@ -224,7 +224,7 @@ Clic droit sur le Marchand pour ouvrir sa boutique (fermée pendant les events) 
 | Objet | Prix | Effet |
 |---|---|---|
 | Revolver | 10 | 1 balle, sur un joueur à moins de 8 blocs et en vue. Le tir s'entend partout, le tireur brille 30 s |
-| Deuxième usage | 7 | Recharge un pouvoir à usage unique déjà utilisé (Femme, Cuisinier, Neveu, Chauffeur, Garde, Médecin, Agent, Jardinier) |
+| Deuxième usage | 7 | Recharge un pouvoir à usage unique déjà utilisé (Femme, Cuisinier, Neveu, Garagiste, Garde, Médecin, Agent, Jardinier) |
 | Lampe torche | 3 | La même que celles cachées dans la villa (2 max) |
 | Gilet pare-balles | 4 | Survit à une balle (revolver ou pistolet du Neveu) |
 | Pot-de-vin | 3 | Efface un avertissement de mission ratée |
