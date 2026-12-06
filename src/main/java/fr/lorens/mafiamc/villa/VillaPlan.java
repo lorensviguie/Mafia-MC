@@ -2159,6 +2159,8 @@ public final class VillaPlan {
         points.put("lobby", new double[]{39.5, l, 140.5, 180});
         points.put("accueil", new double[]{58.5, t, 31.5, 180});
         points.put("hall", new double[]{72.5, t, 33.5, 180});
+        // Le Marchand, au fond de l'allée du chai à barriques (bodega), tourné vers l'entrée
+        points.put("marchand", new double[]{91.0, m, 88.5, 180});
         points.put("voiture", new double[]{97.5, m, 70.5, 180});
         points.put("coffre", new double[]{79.5, u, 13.5, -90});
         points.put("registre", new double[]{64.5, u, 18.5, 180});

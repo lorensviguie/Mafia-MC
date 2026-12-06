@@ -1,6 +1,8 @@
 package fr.lorens.mafiamc.listener;
 
 import fr.lorens.mafiamc.config.ConfigMenu;
+import fr.lorens.mafiamc.config.MerchantConfigMenu;
+import fr.lorens.mafiamc.shop.ShopMenu;
 import fr.lorens.mafiamc.game.Game;
 import fr.lorens.mafiamc.game.TargetMenu;
 import fr.lorens.mafiamc.model.GamePlayer;
@@ -76,6 +78,22 @@ public class GameListener implements Listener {
         }
     }
 
+    /** Clic droit sur le Marchand : sa boutique. */
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onMerchant(PlayerInteractEntityEvent event) {
+        if (!game.merchant().is(event.getRightClicked())) {
+            return;
+        }
+        event.setCancelled(true);
+        if (event.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
+        GamePlayer gp = active(event.getPlayer());
+        if (gp != null) {
+            game.merchant().open(gp);
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteractEntity(PlayerInteractEntityEvent event) {
         if (event.getHand() != EquipmentSlot.HAND) {
@@ -112,6 +130,20 @@ public class GameListener implements Listener {
             }
             return;
         }
+        if (event.getView().getTopInventory().getHolder() instanceof ShopMenu shop) {
+            event.setCancelled(true);
+            if (event.getClickedInventory() == event.getView().getTopInventory()) {
+                shop.click(event.getSlot());
+            }
+            return;
+        }
+        if (event.getView().getTopInventory().getHolder() instanceof MerchantConfigMenu merchantConfig) {
+            event.setCancelled(true);
+            if (event.getClickedInventory() == event.getView().getTopInventory() && event.getWhoClicked() instanceof Player p) {
+                merchantConfig.click(p, event.getSlot(), event.getClick());
+            }
+            return;
+        }
         if (event.getView().getTopInventory().getHolder() instanceof TargetMenu menu) {
             event.setCancelled(true);
             if (event.getClickedInventory() == event.getView().getTopInventory()) {
@@ -128,6 +160,8 @@ public class GameListener implements Listener {
     public void onMenuDrag(InventoryDragEvent event) {
         if (event.getView().getTopInventory().getHolder() instanceof TargetMenu
                 || event.getView().getTopInventory().getHolder() instanceof ConfigMenu
+                || event.getView().getTopInventory().getHolder() instanceof MerchantConfigMenu
+                || event.getView().getTopInventory().getHolder() instanceof ShopMenu
                 || (event.getWhoClicked() instanceof Player p && game.running() && game.get(p) != null)) {
             event.setCancelled(true);
         }

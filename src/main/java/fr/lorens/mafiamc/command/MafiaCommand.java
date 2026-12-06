@@ -207,8 +207,9 @@ public class MafiaCommand implements TabExecutor {
                 Msg.send(p, "<green>Pièce " + room.key() + " enregistrée.");
             }
             case "point" -> {
-                if (args.length < 2 || !Arrays.asList(Arena.POINTS).contains(args[1])) {
-                    Msg.send(p, "<red>Points : " + String.join(", ", Arena.POINTS));
+                if (args.length < 2 || !(Arrays.asList(Arena.POINTS).contains(args[1])
+                        || Arrays.asList(Arena.OPTIONAL_POINTS).contains(args[1]))) {
+                    Msg.send(p, "<red>Points : " + String.join(", ", Arena.POINTS) + ", " + String.join(", ", Arena.OPTIONAL_POINTS));
                     return;
                 }
                 arena.setPoint(args[1], here);
@@ -319,7 +320,10 @@ public class MafiaCommand implements TabExecutor {
             } else if (args.length == 3) {
                 switch (args[1].toLowerCase(Locale.ROOT)) {
                     case "piece" -> options.addAll(roomKeys());
-                    case "point" -> options.addAll(List.of(Arena.POINTS));
+                    case "point" -> {
+                        options.addAll(List.of(Arena.POINTS));
+                        options.addAll(List.of(Arena.OPTIONAL_POINTS));
+                    }
                     case "passage" -> options.addAll(List.of(Arena.PASSAGES));
                     case "villa" -> options.add("confirmer");
                     case "decor", "cadavre" -> options.add("retirer");

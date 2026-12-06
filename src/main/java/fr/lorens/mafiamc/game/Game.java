@@ -5,6 +5,7 @@ import fr.lorens.mafiamc.ambiance.Ambiance;
 import fr.lorens.mafiamc.arena.Arena;
 import fr.lorens.mafiamc.hud.Hud;
 import fr.lorens.mafiamc.night.Night;
+import fr.lorens.mafiamc.shop.Merchant;
 import fr.lorens.mafiamc.pack.Corpses;
 import fr.lorens.mafiamc.pack.Glyphs;
 import fr.lorens.mafiamc.model.Camp;
@@ -94,6 +95,7 @@ public class Game {
     private Hud hud;
     private final Set<GameLog.Kill> photographed = new java.util.HashSet<>();
     private final Night night = new Night(this);
+    private final Merchant merchant = new Merchant(this);
     private final Corpses corpses = new Corpses();
     private final Ambiance ambiance = new Ambiance(this);
 
@@ -112,6 +114,7 @@ public class Game {
     public FileConfiguration cfg() { return plugin.getConfig(); }
     public Powers powers() { return powers; }
     public Night night() { return night; }
+    public Merchant merchant() { return merchant; }
     public Ambiance ambiance() { return ambiance; }
     public Set<GameLog.Kill> photographed() { return photographed; }
     public State state() { return state; }
@@ -246,6 +249,7 @@ public class Game {
 
         distributeKnowledge();
         spawnCar();
+        merchant.spawn();
 
         bossBar = BossBar.bossBar(Component.text("Le Repas de la Mafia"), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
         Location welcome = arena.point("accueil");
@@ -255,9 +259,11 @@ public class Game {
             p.teleport(welcome);
             p.showBossBar(bossBar);
             giveRoleItems(gp);
+            merchant.giveStartingGold(gp);
             revealRole(gp);
         }
         broadcast("<gold>Accueil des invités.</gold> Le Parrain vous reçoit pour le dîner. Bonne soirée…");
+        merchant.announce();
         log.add(0, "Accueil des invités : " + players.size() + " convives à table.");
 
         hud = new Hud(this);
@@ -678,11 +684,13 @@ public class Game {
             if (m.room() != Room.HALL) {
                 p.sendActionBar(Msg.mm("<green>Présent : " + m.label()));
                 p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.4f, 1.6f);
+                merchant.reward(gp, true);
             }
             return;
         }
         Msg.send(p, "<green>Mission réussie : " + m.label() + ".");
         p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.2f);
+        merchant.reward(gp, false);
         if (!ancientKeyFound && random.nextDouble() < cfg().getDouble("missions.chance-cle-ancienne")) {
             giveAncientKey(gp, "en faisant une mission");
         }
@@ -918,7 +926,7 @@ public class Game {
             return true;
         }
         if (room == Room.CAVE) {
-            return caveOpenUntil > second || gp.role() == Role.SOLDAT;
+            return caveOpenUntil > second || gp.role() == Role.SOLDAT || gp.caveAccessUntil() > second;
         }
         if (room == Room.FUMOIR) {
             return fumoirOpenUntil > second;
@@ -1159,6 +1167,7 @@ public class Game {
             hud = null;
         }
         corpses.clear();
+        merchant.remove();
         if (car != null) {
             car.remove();
             car = null;

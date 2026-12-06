@@ -31,6 +31,9 @@ public final class Items {
     public static final String SECATEUR = "secateur";
     public static final String TALKIE = "talkie";
     public static final String APPAREIL_PHOTO = "appareil-photo";
+    // Objets du Marchand
+    public static final String REVOLVER = "revolver";
+    public static final String PASSE_CAVE = "passe-cave";
 
     private static NamespacedKey key;
 
@@ -73,6 +76,10 @@ public final class Items {
                     "Au poste de sécurité : clic droit", "pour voir où est le Parrain sur les caméras.");
             case APPAREIL_PHOTO -> item(id, Material.SPYGLASS, "Appareil photo",
                     "Clic droit près d'un mort récent", "pour photographier la scène du crime.");
+            case REVOLVER -> item(id, Material.IRON_NUGGET, "Revolver du Marchand",
+                    "Une seule balle. Clic droit sur un joueur proche.", "Le coup de feu s'entend dans toute la villa.");
+            case PASSE_CAVE -> item(id, Material.TRIPWIRE_HOOK, "Passe pour la cave",
+                    "Clic droit : la porte de la cave s'ouvre", "pour toi seul pendant quelques instants.");
             default -> throw new IllegalArgumentException(id);
         };
     }
@@ -82,11 +89,11 @@ public final class Items {
         return switch (id) {
             case POISON_VERRE -> "poison_vial";
             case POISON_ASSIETTE -> "chef_poison";
-            case PISTOLET -> "pistol";
+            case PISTOLET, REVOLVER -> "pistol";
             case PIEGE -> "explosive";
             case CORDE -> "rope";
             case PASSE_PARTOUT -> "passkey";
-            case CLE_CAVE -> "cellar_key";
+            case CLE_CAVE, PASSE_CAVE -> "cellar_key";
             case INSIGNE -> "badge";
             case CARNET -> "notebook";
             case CLE_ANCIENNE -> "antique_key";

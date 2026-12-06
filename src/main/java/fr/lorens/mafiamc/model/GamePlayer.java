@@ -3,7 +3,9 @@ package fr.lorens.mafiamc.model;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
+import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -41,6 +43,14 @@ public class GamePlayer {
     private long lastKeyUseMillis;
     private boolean readRegister;
     private final Set<String> codeParts = new LinkedHashSet<>();
+
+    // Marchand
+    private int gold;
+    private final Map<String, Integer> purchases = new HashMap<>();
+    /** Usages en plus du pouvoir (achetés au Marchand), pour les rôles qui comptent leurs morts. */
+    private int bonusUses;
+    private boolean vest;
+    private int caveAccessUntil;
 
     public GamePlayer(UUID uuid, String name, Role role) {
         this.uuid = uuid;
@@ -93,4 +103,17 @@ public class GamePlayer {
     public boolean readRegister() { return readRegister; }
     public void readRegister(boolean v) { this.readRegister = v; }
     public Set<String> codeParts() { return codeParts; }
+
+    public void removeWarning() { if (warnings > 0) warnings--; }
+
+    public int gold() { return gold; }
+    public void addGold(int v) { gold = Math.max(0, gold + v); }
+    public int purchases(String id) { return purchases.getOrDefault(id, 0); }
+    public void addPurchase(String id) { purchases.merge(id, 1, Integer::sum); }
+    public int bonusUses() { return bonusUses; }
+    public void addBonusUse() { bonusUses++; }
+    public boolean vest() { return vest; }
+    public void vest(boolean v) { this.vest = v; }
+    public int caveAccessUntil() { return caveAccessUntil; }
+    public void caveAccessUntil(int v) { this.caveAccessUntil = v; }
 }

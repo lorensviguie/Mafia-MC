@@ -401,6 +401,9 @@ public class Hud {
             int max = game.t("sanctions.expulsion-a");
             String color = gp.warnings() == 0 ? "green" : "red";
             l.add("<gray>Avertissements : <" + color + ">" + gp.warnings() + (max > 0 ? "/" + max : ""));
+            if (game.merchant().enabled()) {
+                l.add("<gray>Or : <gold>" + gp.gold() + (gp.vest() ? " <gray>• <white>gilet" : ""));
+            }
             String power = powerLine(gp);
             if (power != null) {
                 l.add(power);
@@ -427,7 +430,7 @@ public class Hud {
             case INSPECTEUR -> "<gray>Appels : <white>" + gp.calls() + "/2 <gray>(bureau)";
             case MEDECIN -> gp.powerUsed() ? "<gray>Antidote : donné" : "<green>Antidote : prêt";
             case VEILLEUR -> "<gray>Caméras : <white>" + game.cfg().getString("roles.veilleur.piece", "securite");
-            case JARDINIER -> gp.kills() > 0 ? "<gray>Sécateur : utilisé" : "<green>Sécateur : prêt <gray>(vignes)";
+            case JARDINIER -> gp.kills() >= 1 + gp.bonusUses() ? "<gray>Sécateur : utilisé" : "<green>Sécateur : prêt <gray>(vignes)";
             case PAPARAZZI -> "<gray>Photos : <white>" + gp.photos() + "/" + game.t("roles.paparazzi.photos");
             case CAMBRIOLEUR -> "<gray>Code : <white>" + gp.codeParts().size() + "/3"
                     + (game.safeOpened() ? " <green>coffre ouvert" : "");

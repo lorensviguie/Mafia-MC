@@ -37,6 +37,7 @@ public class ConfigMenu implements InventoryHolder {
     private static final int INFO_SLOT = 45;
     private static final int START_SLOT = 49;
     private static final int CLOSE_SLOT = 53;
+    private static final int MERCHANT_SLOT = 52;
 
     private record Setting(String path, Material icon, String label, String unit, boolean bool, int step, int min, int max) {
     }
@@ -143,6 +144,9 @@ public class ConfigMenu implements InventoryHolder {
                 ? item(Material.EMERALD_BLOCK, "<green><b>Lancer la soirée", "<gray>Avec les joueurs inscrits (/mafia join).")
                 : item(Material.REDSTONE_BLOCK, "<red>Une partie est en cours", "<gray>Les réglages s'appliqueront à la prochaine."));
         inventory.setItem(CLOSE_SLOT, item(Material.BARRIER, "<red>Fermer"));
+        inventory.setItem(MERCHANT_SLOT, item(Material.EMERALD, "<gold>Le Marchand et l'or",
+                cfg().getBoolean("marchand.actif", true) ? "<green>✔ Activé" : "<red>✘ Désactivé",
+                "<gray>Or gagné, prix et limites de la boutique.", "", "<yellow>Clic : ouvrir"));
     }
 
     private ItemStack roleItem(Role role, boolean manual) {
@@ -243,6 +247,9 @@ public class ConfigMenu implements InventoryHolder {
             return;
         } else if (slot == CLOSE_SLOT) {
             who.closeInventory();
+            return;
+        } else if (slot == MERCHANT_SLOT) {
+            who.openInventory(new MerchantConfigMenu(plugin, game).getInventory());
             return;
         } else {
             return;
