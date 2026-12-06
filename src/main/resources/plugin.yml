@@ -1,0 +1,14 @@
+name: MafiaMC
+version: '${version}'
+main: fr.lorens.mafiamc.MafiaPlugin
+api-version: '1.21'
+description: Le Repas de la Mafia, mini-jeu à rôles cachés.
+author: Lorens
+commands:
+  mafia:
+    description: Commandes du Repas de la Mafia
+    usage: /mafia help
+permissions:
+  mafia.admin:
+    description: Lancer, arrêter et configurer les parties
+    default: op

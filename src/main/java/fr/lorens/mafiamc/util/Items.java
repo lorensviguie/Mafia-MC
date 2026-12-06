@@ -1,0 +1,83 @@
+package fr.lorens.mafiamc.util;
+
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
+
+import java.util.Arrays;
+
+/** Objets de rôle, reconnus grâce à une étiquette cachée. */
+public final class Items {
+
+    public static final String POISON_VERRE = "poison-verre";
+    public static final String POISON_ASSIETTE = "poison-assiette";
+    public static final String PISTOLET = "pistolet";
+    public static final String PIEGE = "piege";
+    public static final String CORDE = "corde";
+    public static final String PASSE_PARTOUT = "passe-partout";
+    public static final String CLE_CAVE = "cle-cave";
+    public static final String INSIGNE = "insigne";
+    public static final String CARNET = "carnet";
+    public static final String CLE_ANCIENNE = "cle-ancienne";
+
+    private static NamespacedKey key;
+
+    private Items() {
+    }
+
+    public static void init(Plugin plugin) {
+        key = new NamespacedKey(plugin, "objet");
+    }
+
+    public static ItemStack create(String id) {
+        return switch (id) {
+            case POISON_VERRE -> item(id, Material.GLASS_BOTTLE, "Fiole de poison",
+                    "Au bar, pendant l'entrée ou le plat.", "Clic droit pour empoisonner un verre.");
+            case POISON_ASSIETTE -> item(id, Material.BOWL, "Poison du chef",
+                    "En cuisine, avant le plat principal.", "Clic droit pour empoisonner une assiette.");
+            case PISTOLET -> item(id, Material.IRON_NUGGET, "Pistolet",
+                    "Dans la cave : clic droit pour couper le courant.", "Pendant la coupure : clic droit sur un joueur.");
+            case PIEGE -> item(id, Material.REDSTONE, "Explosif",
+                    "Au garage, pendant l'entrée ou le plat.", "Clic droit pour piéger la Ferrari.");
+            case CORDE -> item(id, Material.STRING, "Corde",
+                    "Dans un passage secret, seul avec ta cible :", "clic droit sur un joueur pour l'étrangler.");
+            case PASSE_PARTOUT -> item(id, Material.GOLDEN_HOE, "Passe-partout",
+                    "Clic droit : ouvre les passages secrets", "pour tout le monde (une fois).");
+            case CLE_CAVE -> item(id, Material.TRIPWIRE_HOOK, "Clé de la cave",
+                    "Clic droit : ouvre la cave pour tout le monde", "pendant quelques instants.");
+            case INSIGNE -> item(id, Material.GOLD_NUGGET, "Insigne de police",
+                    "Au bureau, pendant le dessert, seul :", "clic droit pour lancer la descente de police.");
+            case CARNET -> item(id, Material.BOOK, "Carnet de l'inspecteur",
+                    "Au bureau, seul : clic droit", "pour téléphoner au commissariat.");
+            case CLE_ANCIENNE -> item(id, Material.TRIAL_KEY, "Clé ancienne",
+                    "Ouvre les passages secrets.", "Clic droit près d'une entrée cachée.");
+            default -> throw new IllegalArgumentException(id);
+        };
+    }
+
+    public static String idOf(ItemStack stack) {
+        if (stack == null || !stack.hasItemMeta()) {
+            return null;
+        }
+        return stack.getItemMeta().getPersistentDataContainer().get(key, PersistentDataType.STRING);
+    }
+
+    private static ItemStack item(String id, Material material, String name, String... lore) {
+        ItemStack stack = new ItemStack(material);
+        ItemMeta meta = stack.getItemMeta();
+        meta.displayName(Component.text(name, NamedTextColor.GOLD).decoration(TextDecoration.ITALIC, false));
+        meta.lore(Arrays.stream(lore)
+                .map(l -> (Component) Component.text(l, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false))
+                .toList());
+        meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, id);
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+}

@@ -1,0 +1,189 @@
+package fr.lorens.mafiamc.listener;
+
+import fr.lorens.mafiamc.game.Game;
+import fr.lorens.mafiamc.game.TargetMenu;
+import fr.lorens.mafiamc.model.GamePlayer;
+import fr.lorens.mafiamc.model.Room;
+import fr.lorens.mafiamc.util.Items;
+import fr.lorens.mafiamc.util.Msg;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import org.bukkit.Location;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.vehicle.VehicleDamageEvent;
+import org.bukkit.event.vehicle.VehicleDestroyEvent;
+import org.bukkit.event.vehicle.VehicleEnterEvent;
+import org.bukkit.inventory.EquipmentSlot;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+public class GameListener implements Listener {
+
+    private final Game game;
+    private final Map<UUID, Long> lockMessages = new HashMap<>();
+
+    public GameListener(Game game) {
+        this.game = game;
+    }
+
+    private GamePlayer active(Player p) {
+        if (!game.running()) {
+            return null;
+        }
+        GamePlayer gp = game.get(p);
+        return gp != null && gp.isAlive() ? gp : null;
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInteract(PlayerInteractEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
+        if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
+            return;
+        }
+        GamePlayer gp = active(event.getPlayer());
+        if (gp == null) {
+            return;
+        }
+        if (game.powers().interactWorld(gp)) {
+            event.setCancelled(true);
+            return;
+        }
+        String item = Items.idOf(event.getItem());
+        if (item != null) {
+            event.setCancelled(true);
+            game.powers().useItem(gp, item);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onInteractEntity(PlayerInteractEntityEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || !(event.getRightClicked() instanceof Player target)) {
+            return;
+        }
+        GamePlayer gp = active(event.getPlayer());
+        GamePlayer victim = game.get(target);
+        if (gp == null || victim == null) {
+            return;
+        }
+        String item = Items.idOf(event.getPlayer().getInventory().getItemInMainHand());
+        if (item != null) {
+            event.setCancelled(true);
+            game.powers().useOnPlayer(gp, item, victim);
+        }
+    }
+
+    @EventHandler
+    public void onMenuClick(InventoryClickEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof TargetMenu menu) {
+            event.setCancelled(true);
+            if (event.getClickedInventory() == event.getView().getTopInventory()) {
+                menu.click(event.getSlot());
+            }
+            return;
+        }
+        if (event.getWhoClicked() instanceof Player p && game.running() && game.get(p) != null) {
+            event.setCancelled(true); // les objets de rôle restent en place
+        }
+    }
+
+    @EventHandler
+    public void onMenuDrag(InventoryDragEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof TargetMenu
+                || (event.getWhoClicked() instanceof Player p && game.running() && game.get(p) != null)) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Pièces fermées à clé (cave, fumoir). */
+    @EventHandler(ignoreCancelled = true)
+    public void onMove(PlayerMoveEvent event) {
+        Location from = event.getFrom();
+        Location to = event.getTo();
+        if (from.getBlockX() == to.getBlockX() && from.getBlockY() == to.getBlockY() && from.getBlockZ() == to.getBlockZ()) {
+            return;
+        }
+        GamePlayer gp = active(event.getPlayer());
+        if (gp == null) {
+            return;
+        }
+        Room target = game.arena().roomAt(to);
+        if (target == null || target == game.arena().roomAt(from) || game.canEnter(gp, target)) {
+            return;
+        }
+        event.setTo(from);
+        long now = System.currentTimeMillis();
+        Long last = lockMessages.get(gp.uuid());
+        if (last == null || now - last > 3000) {
+            lockMessages.put(gp.uuid(), now);
+            Msg.send(event.getPlayer(), "<gray>La porte de " + target.displayName() + " est fermée à clé.");
+        }
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onCarEnter(VehicleEnterEvent event) {
+        if (game.car() == null || !event.getVehicle().equals(game.car()) || !(event.getEntered() instanceof Player p)) {
+            return;
+        }
+        GamePlayer gp = active(p);
+        if (gp == null) {
+            event.setCancelled(true);
+            return;
+        }
+        game.onCarEnter(gp);
+        if (!gp.isAlive()) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onCarDamage(VehicleDamageEvent event) {
+        if (game.car() != null && event.getVehicle().equals(game.car())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void onCarDestroy(VehicleDestroyEvent event) {
+        if (game.car() != null && event.getVehicle().equals(game.car())) {
+            event.setCancelled(true);
+        }
+    }
+
+    /** Les fantômes ne parlent qu'entre eux. */
+    @EventHandler
+    public void onChat(AsyncChatEvent event) {
+        if (!game.running()) {
+            return;
+        }
+        GamePlayer sender = game.get(event.getPlayer());
+        if (sender == null || sender.isAlive()) {
+            return;
+        }
+        event.viewers().removeIf(audience -> audience instanceof Player p
+                && game.get(p) != null && game.get(p).isAlive());
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        game.onQuit(event.getPlayer());
+    }
+
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        game.onJoin(event.getPlayer());
+    }
+}
