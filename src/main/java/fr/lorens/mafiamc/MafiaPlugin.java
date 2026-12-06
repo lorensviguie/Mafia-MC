@@ -9,6 +9,7 @@ import fr.lorens.mafiamc.lobby.Lobby;
 import fr.lorens.mafiamc.lobby.LobbyListener;
 import fr.lorens.mafiamc.pack.ResourcePack;
 import fr.lorens.mafiamc.util.Items;
+import fr.lorens.mafiamc.voice.Voice;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -18,6 +19,7 @@ public final class MafiaPlugin extends JavaPlugin {
     private ResourcePack pack;
     private Lobby lobby;
     private fr.lorens.mafiamc.stats.Stats stats;
+    private Voice voice;
 
     @Override
     public void onEnable() {
@@ -42,6 +44,8 @@ public final class MafiaPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new ProtectionListener(game, lobby), this);
         getServer().getPluginManager().registerEvents(new LobbyListener(lobby), this);
         lobby.start();
+        voice = new Voice(this, game);
+        voice.start();
 
         if (!arena.missing().isEmpty()) {
             getLogger().warning("La villa n'est pas encore configurée. Utilise /mafia admin (voir README).");
@@ -58,12 +62,20 @@ public final class MafiaPlugin extends JavaPlugin {
         return stats;
     }
 
+    /** Le chat vocal de proximité (Simple Voice Chat), null pendant le démarrage du plugin. */
+    public Voice voice() {
+        return voice;
+    }
+
     public ResourcePack resourcePack() {
         return pack;
     }
 
     @Override
     public void onDisable() {
+        if (voice != null) {
+            voice.stop();
+        }
         if (game != null) {
             game.stop();
         }

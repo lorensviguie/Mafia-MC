@@ -118,6 +118,16 @@ sanctions:
   # Après chaque event obligatoire, annoncer à tous la liste des absents.
   annoncer-absents: true
 
+# Prison du sous-sol (à l'ouest de la cave, 4 cellules posées par /mafia admin villa).
+prison:
+  active: true
+  # Nombre d'avertissements qui envoie en prison (remplace la lenteur).
+  avertissements: 2
+  # Temps passé en cellule (secondes). Pas de mission ni de rassemblement à rater pendant ce temps.
+  duree: 60
+  # Avertissements gardés à la sortie.
+  retour-a: 1
+
 # Aides visuelles.
 guidage:
   # Cache les pseudos au-dessus de la tête des joueurs pendant la partie.
@@ -236,14 +246,16 @@ marchand:
   or-de-depart: 0
   # Le Marchand ferme boutique pendant les events obligatoires.
   ferme-pendant-events: true
-  # Objets en vente : prix en or et nombre d'achats max par joueur (0 = objet retiré de la boutique).
+  # Objets en vente : prix en or, nombre d'achats max par joueur (0 = objet retiré de la boutique)
+  # et stock pour toute la partie, tous joueurs confondus (0 = illimité).
   objets:
-    revolver: {prix: 10, max: 1}
-    deuxieme-usage: {prix: 7, max: 1}
-    lampe-torche: {prix: 3, max: 2}
-    gilet: {prix: 4, max: 1}
-    pot-de-vin: {prix: 3, max: 1}
-    passe-cave: {prix: 2, max: 1}
+    revolver: {prix: 10, max: 1, stock: 2}
+    deuxieme-usage: {prix: 7, max: 1, stock: 0}
+    lampe-torche: {prix: 3, max: 2, stock: 0}
+    gilet: {prix: 4, max: 1, stock: 0}
+    pot-de-vin: {prix: 3, max: 1, stock: 0}
+    passe-cave: {prix: 2, max: 1, stock: 0}
+    telephone: {prix: 5, max: 1, stock: 1}
   revolver:
     # Qui peut acheter le revolver : tous, traitres-police (pas la Mafia ni les neutres) ou tueurs (rôles qui tuent déjà).
     acheteurs: tous
@@ -253,6 +265,11 @@ marchand:
     brillance-tireur: 30
   passe-cave:
     duree: 30
+  # Téléphone de la villa : au bureau, seul, on passe un appel anonyme et on écrit une rumeur dans le chat,
+  # que tout le monde reçoit sans savoir qui l'a envoyée.
+  telephone:
+    temps-pour-ecrire: 30
+    longueur-max: 120
 
 # Réponses par défaut aux questions ouvertes du game design.
 regles:
@@ -312,6 +329,22 @@ resource-pack:
   # Pour héberger le pack ailleurs (ex. lien direct vers le zip) : le serveur web n'est alors pas démarré.
   url-publique: ""
 
+# Chat vocal de proximité. Il faut le plugin Simple Voice Chat sur le serveur (dossier plugins)
+# et le mod Simple Voice Chat chez chaque joueur (Fabric). Sans le plugin, tout ceci est ignoré.
+vocal:
+  actif: true
+  # Distance (en blocs) à laquelle les vivants s'entendent. Garde max_voice_distance de
+  # plugins/voicechat/voicechat-server.properties au moins aussi grand.
+  distance: 20
+  # Pendant la coupure de courant, on n'entend plus que les invités tout proches.
+  distance-coupure: 6
+  # Quand un joueur chuchote (touche du mod).
+  distance-chuchotement: 4
+  # Les morts et les arrêtés ne parlent qu'entre eux, partout dans la villa. Ici : entendent-ils les vivants ?
+  morts-entendent-vivants: true
+  # Message aux joueurs qui n'ont pas le mod, avec le lien de téléchargement.
+  rappel-sans-mod: true
+
 # Ambiance de la soirée (musiques et bruits du resource pack, particules, orage).
 ambiance:
   # Musiques (lounge à l'apéritif, valse au dîner, tension au départ et pendant la coupure) et sons des events.
@@ -324,3 +357,39 @@ ambiance:
   particules: true
   # Un orage éclate au service du dessert (pluie, éclairs au loin, sans dégâts).
   orage: true
+
+# Caméras de sécurité : clic droit sur le mur d'écrans du poste de sécurité (entrée), ouvert à tous.
+# 7 caméras (portail, parking, grand escalier, hall, terrasse, jardin du pavillon, chai). Les étages, la cave,
+# le fumoir, la cuisine, le bar, la salle à manger, les vignes et les passages secrets n'en ont pas.
+# Les écrans sont noirs pendant la coupure de courant du Neveu.
+cameras:
+  active: true
+  # Temps de visionnage d'une caméra (s). On revient plus tôt en s'accroupissant.
+  duree: 15
+  # Chaque caméra balaye de gauche à droite : amplitude (degrés de chaque côté) et durée d'un aller-retour (s).
+  # Ce qui sort du champ est un angle mort.
+  balayage: 35
+  periode: 12
+
+# Météo de la soirée, tirée au hasard à chaque partie. Elle ne change la vue que dehors, et seulement la nuit.
+#  - orage : pluie et tonnerre, chaque éclair illumine tout dehors un court instant ;
+#  - brouillard : dehors, on ne voit que ce qui est éclairé (lampadaires, lampes torches) ;
+#  - pleine-lune : dehors, on voit loin, comme en plein jour.
+# Quand la météo est active, elle remplace l'orage du dessert (ambiance.orage).
+meteo:
+  active: true
+  # Pour imposer une météo : orage, brouillard ou pleine-lune. Vide = au hasard.
+  forcee: ""
+  # Chances relatives de chaque météo (0 = jamais).
+  chances:
+    orage: 1
+    brouillard: 1
+    pleine-lune: 1
+  orage:
+    # Temps entre deux éclairs (s), et durée de l'éclat (s).
+    eclair-min: 15
+    eclair-max: 35
+    flash: 2
+  brouillard:
+    # Nappes de brume autour des joueurs dehors.
+    particules: true

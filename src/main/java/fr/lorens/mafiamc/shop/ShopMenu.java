@@ -21,7 +21,7 @@ import java.util.Map;
 /** La boutique du Marchand : un objet par case, clic pour acheter. */
 public class ShopMenu implements InventoryHolder {
 
-    private static final int[] SLOTS = {10, 11, 12, 14, 15, 16};
+    private static final int[] SLOTS = {10, 11, 12, 13, 14, 15, 16};
     private static final int GOLD_SLOT = 22;
 
     private final Merchant merchant;
@@ -70,6 +70,9 @@ public class ShopMenu implements InventoryHolder {
         lore.add("");
         lore.add("<white>Prix : <gold>" + merchant.price(o) + " or");
         lore.add("<gray>Acheté : " + bought + "/" + merchant.max(o));
+        if (merchant.stock(o) > 0) {
+            lore.add("<gray>Stock de la soirée : <white>" + merchant.left(o) + "/" + merchant.stock(o));
+        }
         lore.add("");
         lore.add(why == null ? "<green>Clic : acheter" : "<red>" + why);
         ItemStack stack = item(why == null ? o.icon() : Material.GRAY_DYE,

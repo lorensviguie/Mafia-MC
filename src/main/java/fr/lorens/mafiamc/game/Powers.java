@@ -59,6 +59,7 @@ public class Powers {
             case Items.APPAREIL_PHOTO -> takePhoto(gp);
             case Items.REVOLVER -> Msg.send(p, "<gray>Clic droit sur un joueur proche, en vue, pour tirer ta balle.");
             case Items.PASSE_CAVE -> game.merchant().useCavePass(gp);
+            case Items.JETON_TELEPHONE -> anonymousCall(gp);
             case Items.SECATEUR -> Msg.send(p, "<gray>Dans les vignes, sans témoin : clic droit sur un invité qui n'a pas de lampe.");
             case Items.ROSE -> Msg.send(p, "<gray>Approche-toi de ton âme sœur et fais un clic droit sur elle avec la rose.");
             case Items.VERRE_TOAST -> game.raiseToast(gp);
@@ -251,6 +252,18 @@ public class Powers {
             game.arrest(target, agent);
         });
         agent.player().openInventory(menu.getInventory());
+    }
+
+    /** Téléphone de la villa (acheté au Marchand) : appel anonyme depuis le bureau, puis la rumeur s'écrit dans le chat. */
+    private void anonymousCall(GamePlayer gp) {
+        if (game.merchant().awaitingRumor(gp)) {
+            Msg.send(gp.player(), "<gray>Le téléphone est décroché : écris ta rumeur dans le chat.");
+            return;
+        }
+        if (!inRoomAlone(gp, Room.BUREAU)) {
+            return;
+        }
+        channel(gp, "Appel anonyme", () -> game.merchant().startRumor(gp));
     }
 
     private void phoneCall(GamePlayer gp) {

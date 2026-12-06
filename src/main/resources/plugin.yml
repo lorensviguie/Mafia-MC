@@ -4,6 +4,8 @@ main: fr.lorens.mafiamc.MafiaPlugin
 api-version: '1.21'
 description: Le Repas de la Mafia, mini-jeu à rôles cachés.
 author: Lorens
+# Simple Voice Chat (facultatif) : chat vocal de proximité.
+softdepend: [voicechat]
 commands:
   mafia:
     description: Commandes du Repas de la Mafia

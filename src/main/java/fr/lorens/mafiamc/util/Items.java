@@ -40,6 +40,7 @@ public final class Items {
     public static final String VERRE_TOAST = "verre-toast";
     public static final String DERNIERE_BALLE = "derniere-balle";
     public static final String INDICE = "indice";
+    public static final String JETON_TELEPHONE = "jeton-telephone";
 
     private static NamespacedKey key;
 
@@ -94,6 +95,8 @@ public final class Items {
                     "Dans le hall, au départ de la soirée :", "clic droit pour porter le toast.");
             case DERNIERE_BALLE -> item(id, Material.IRON_NUGGET, "Dernière balle",
                     "Pendant le toast final, dans le hall :", "clic droit sur le Parrain. Une seule balle pour tous les Traîtres.");
+            case JETON_TELEPHONE -> item(id, Material.CLOCK, "Jeton de téléphone",
+                    "Au bureau, seul : clic droit pour un appel anonyme,", "puis écris ta rumeur dans le chat.");
             default -> throw new IllegalArgumentException(id);
         };
     }
