@@ -497,10 +497,22 @@ public class Game {
             servePlates();
         }
         // Missions solo, toutes les X secondes tant que la soirée n'est pas finie
-        int interval = t("missions.intervalle");
-        if (second < t("deroule.depart") && second % interval == 30) {
+        int interval = Math.max(1, t("missions.intervalle"));
+        int first = t("missions.premiere");
+        if (second >= first && second < t("deroule.depart") && (second - first) % interval == 0 && !gatheringSoon()) {
             assignMissions();
         }
+    }
+
+    /** Vrai si un event obligatoire commence bientôt : inutile de donner une mission qu'il remplacera. */
+    private boolean gatheringSoon() {
+        int margin = t("missions.pas-avant-event");
+        for (TimedEvent e : schedule) {
+            if (e.room() != null && e.second() > second && e.second() - second < margin) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void startEvent(TimedEvent e) {

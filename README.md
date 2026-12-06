@@ -187,7 +187,7 @@ Autres choix faits pour combler le game design :
   Les passages secrets permettent d'y entrer quand même.
 - La partie de cartes donne la **clé ancienne** au premier joueur qui entre au fumoir. Une mission réussie
   a aussi 10 % de chance de la donner, tant que personne ne l'a trouvée.
-- Une mission solo est donnée toutes les 90 s ; il faut rester 3 s dans la pièce. On a 60 s pour rejoindre un event obligatoire.
+- Une mission solo est donnée à 1:00 puis toutes les 2:30 (environ 4 par partie, 2 min pour la faire), jamais juste avant un event obligatoire ; il faut rester 3 s dans la pièce. On a 60 s pour rejoindre un event obligatoire.
 - Les morts sont annoncées à tous (nom et pièce, sans la cause), la cause est révélée à la fin.
 - Le Cambrioleur doit être dans le hall à 15:00 pour repartir avec le butin.
 - Un joueur qui se déconnecte compte comme parti ; si c'est le Parrain, les Traîtres gagnent.
