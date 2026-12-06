@@ -193,6 +193,7 @@ et s'enregistre dans `plugins/MafiaMC/arena.yml`.
 - `/mafia stop` (admin) : arrête tout, sans écran de fin.
 - `/mafia role` : rouvrir sa fiche de rôle.
 - `/mafia indic <joueur>` : l'Inspecteur envoie ses soupçons à l'Agent infiltré.
+- `/mafia classement` : le classement entre les soirées (points, victoires, meurtres, titre préféré).
 
 Les pouvoirs passent par un objet de rôle dans l'inventaire (clic droit). Les actions qui tuent,
 sabotent ou volent se « canalisent » quelques secondes : il faut rester seul dans la pièce,
@@ -216,11 +217,24 @@ sinon l'action est annulée et pourra être retentée.
 | Veilleur de nuit (Mafia) | Talkie-walkie, lampe torche | Au poste de sécurité : les caméras montrent la pièce où se trouve le Parrain (recharge 1 min) |
 | Jardinier (Traîtres) | Sécateur | Dans les vignes, personne à moins de 12 blocs, cible sans lampe : clic droit sur elle |
 | Paparazzi (Neutre) | Appareil photo | Photographier un mort de moins de 45 s (à moins de 8 blocs) ; gagne s'il a sa photo et survit |
+| Amant (Neutre) | Rose rouge | Une âme sœur tirée au hasard (qui ne le sait pas) ; une fois, offre-lui la rose (clic droit) : elle échappe à la prochaine mort. Gagne si elle survit |
 
-Composition : Police (Agent + Inspecteur) à partir de 7 joueurs, Cambrioleur à partir de 9,
+Composition : Police (Agent + Inspecteur) à partir de 7 joueurs, Cambrioleur à partir de 9, Amant à partir de 13,
 Traîtres = 25 % des joueurs (au moins 2). Au-delà des rôles prévus, la Mafia reçoit des Soldats
 et les Traîtres des Complices (sans pouvoir de mort). À 12 joueurs on retrouve exactement
 le récap : 6 Mafia, 3 Traîtres, 2 Police, 1 Cambrioleur.
+
+### Indices, toast final et titres
+
+- **Indices sur les cadavres** : clic droit sur un corps pour le fouiller (une fois par corps). On trouve
+  un verre (poison), une douille (balle), une clé calcinée (Ferrari), un bout de corde (étranglement)
+  ou des feuilles de vigne (sécateur). L'indice dit comment, jamais qui.
+- **Toast final** : au départ, le Parrain reçoit le verre du toast et doit le lever (clic droit) dans le hall
+  avant la fin, sinon la Mafia perd. Les Traîtres vivants reçoivent une seule balle pour eux tous :
+  pendant les 15 s qui suivent le toast, ils peuvent tirer sur quelqu'un du hall. S'ils tuent le Parrain, ils gagnent.
+- **Titres et classement** : à la fin, des titres sont décernés (Empoisonneur, Gâchette facile, Meilleur menteur,
+  Régicide, Don intouchable, Fin limier, Fouineur, Cœur fidèle, Première victime) et les points sont gardés
+  dans `stats.yml` (victoire 3, meurtre 1, survie 1, titre 1). Le titre préféré s'affiche à l'arrivée à table.
 
 ## La nuit
 

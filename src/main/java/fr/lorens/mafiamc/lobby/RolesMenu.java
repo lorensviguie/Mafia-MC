@@ -96,6 +96,7 @@ public class RolesMenu implements InventoryHolder {
             case INSPECTEUR -> Material.BOOK;
             case CAMBRIOLEUR -> Material.IRON_DOOR;
             case PAPARAZZI -> Material.SPYGLASS;
+            case AMANT -> Material.POPPY;
         };
     }
 

@@ -52,6 +52,12 @@ public class GamePlayer {
     private boolean vest;
     private int caveAccessUntil;
 
+    // Amant, indices, toast final
+    private UUID soulmate;
+    private boolean roseShield;
+    private final Set<UUID> searchedBodies = new java.util.HashSet<>();
+    private int cluesFound;
+
     public GamePlayer(UUID uuid, String name, Role role) {
         this.uuid = uuid;
         this.name = name;
@@ -116,4 +122,15 @@ public class GamePlayer {
     public void vest(boolean v) { this.vest = v; }
     public int caveAccessUntil() { return caveAccessUntil; }
     public void caveAccessUntil(int v) { this.caveAccessUntil = v; }
+
+    /** L'âme sœur de l'Amant (null pour les autres rôles). */
+    public UUID soulmate() { return soulmate; }
+    public void soulmate(UUID v) { this.soulmate = v; }
+    /** Protégé(e) par la rose de l'Amant contre la prochaine mort. */
+    public boolean roseShield() { return roseShield; }
+    public void roseShield(boolean v) { this.roseShield = v; }
+    /** Corps déjà fouillés par ce joueur (un seul indice par corps). */
+    public Set<UUID> searchedBodies() { return searchedBodies; }
+    public int cluesFound() { return cluesFound; }
+    public void addClue() { cluesFound++; }
 }

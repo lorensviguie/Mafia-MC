@@ -35,6 +35,11 @@ public final class Items {
     // Objets du Marchand
     public static final String REVOLVER = "revolver";
     public static final String PASSE_CAVE = "passe-cave";
+    // Amant, toast final, indices
+    public static final String ROSE = "rose";
+    public static final String VERRE_TOAST = "verre-toast";
+    public static final String DERNIERE_BALLE = "derniere-balle";
+    public static final String INDICE = "indice";
 
     private static NamespacedKey key;
 
@@ -83,6 +88,12 @@ public final class Items {
                     "Une seule balle. Clic droit sur un joueur proche.", "Le coup de feu s'entend dans toute la villa.");
             case PASSE_CAVE -> item(id, Material.TRIPWIRE_HOOK, "Passe pour la cave",
                     "Clic droit : la porte de la cave s'ouvre", "pour toi seul pendant quelques instants.");
+            case ROSE -> item(id, Material.POPPY, "Rose rouge",
+                    "Clic droit sur ton âme sœur : elle échappera", "à la prochaine mort (une fois).");
+            case VERRE_TOAST -> item(id, Material.HONEY_BOTTLE, "Verre du toast final",
+                    "Dans le hall, au départ de la soirée :", "clic droit pour porter le toast.");
+            case DERNIERE_BALLE -> item(id, Material.IRON_NUGGET, "Dernière balle",
+                    "Pendant le toast final, dans le hall :", "clic droit sur le Parrain. Une seule balle pour tous les Traîtres.");
             default -> throw new IllegalArgumentException(id);
         };
     }
@@ -92,7 +103,7 @@ public final class Items {
         return switch (id) {
             case POISON_VERRE -> "poison_vial";
             case POISON_ASSIETTE -> "chef_poison";
-            case PISTOLET, REVOLVER -> "pistol";
+            case PISTOLET, REVOLVER, DERNIERE_BALLE -> "pistol";
             case PIEGE -> "explosive";
             case CORDE -> "rope";
             case PASSE_PARTOUT -> "passkey";
@@ -102,6 +113,11 @@ public final class Items {
             case CLE_ANCIENNE -> "antique_key";
             default -> null;
         };
+    }
+
+    /** Un indice trouvé sur un cadavre (objet souvenir, sans pouvoir). */
+    public static ItemStack clue(Material material, String name, String... lore) {
+        return item(INDICE, material, name, lore);
     }
 
     public static String idOf(ItemStack stack) {

@@ -34,7 +34,9 @@ public enum Role {
     CAMBRIOLEUR(Camp.NEUTRE, "le Cambrioleur",
             "Trouve les 3 parties du code, ouvre le coffre du bureau et sois encore là au départ de la soirée."),
     PAPARAZZI(Camp.NEUTRE, "le Paparazzi",
-            "Photographie la scène d'un meurtre juste après qu'il a eu lieu, et sois encore en vie à la fin.");
+            "Photographie la scène d'un meurtre juste après qu'il a eu lieu, et sois encore en vie à la fin."),
+    AMANT(Camp.NEUTRE, "l'Amant",
+            "Ton âme sœur est tirée au hasard parmi les invités : tu gagnes si elle survit à la soirée. Une fois, offre-lui ta rose (clic droit sur elle) : elle échappera à la prochaine mort.");
 
     private final Camp camp;
     private final String displayName;

@@ -452,6 +452,12 @@ public class Hud {
             case VEILLEUR -> "<gray>Caméras : <white>" + game.cfg().getString("roles.veilleur.piece", "securite");
             case JARDINIER -> gp.kills() >= 1 + gp.bonusUses() ? "<gray>Sécateur : utilisé" : "<green>Sécateur : prêt <gray>(vignes)";
             case PAPARAZZI -> "<gray>Photos : <white>" + gp.photos() + "/" + game.t("roles.paparazzi.photos");
+            case AMANT -> {
+                GamePlayer mate = gp.soulmate() == null ? null : game.get(gp.soulmate());
+                yield mate == null ? null : "<light_purple>❤ " + mate.name() + " <gray>: "
+                        + (mate.status() == GamePlayer.Status.DEAD || mate.status() == GamePlayer.Status.LEFT ? "<red>perdu(e)"
+                        : gp.powerUsed() ? "<green>en vie, rose offerte" : "<green>en vie");
+            }
             case CAMBRIOLEUR -> "<gray>Code : <white>" + gp.codeParts().size() + "/3"
                     + (game.safeOpened() ? " <green>coffre ouvert" : "");
             default -> null;

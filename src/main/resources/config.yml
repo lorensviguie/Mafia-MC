@@ -14,6 +14,8 @@ joueurs:
   neutre-a-partir-de: 9
   # À partir de ce nombre de joueurs, le Paparazzi (second neutre) est ajouté.
   paparazzi-a-partir-de: 14
+  # À partir de ce nombre de joueurs, l'Amant (neutre) est ajouté : il gagne si son âme sœur, tirée au hasard, survit.
+  amant-a-partir-de: 13
   # Nombre de Traîtres = arrondi(joueurs * ratio), au moins 2.
   ratio-traitres: 0.25
 
@@ -196,6 +198,7 @@ composition:
     agent: 1
     inspecteur: 1
     cambrioleur: 1
+    amant: 0
 
 # La soirée se passe de nuit.
 nuit:
@@ -264,6 +267,33 @@ regles:
   annoncer-les-morts: true
   # Le Cambrioleur doit être au hall d'entrée à la fin pour "repartir" avec le butin.
   cambrioleur-doit-etre-au-hall: true
+
+# Indices sur les cadavres : clic droit sur un corps pour le fouiller (une fois par corps et par joueur).
+# On trouve un verre (poison), une douille (balle), une clé (Ferrari piégée),
+# un bout de corde (étranglement) ou des feuilles de vigne (sécateur).
+indices:
+  actifs: true
+
+# Toast final : au départ de la soirée, le Parrain doit lever son verre dans la pièce du départ (le hall).
+# Les Traîtres encore en vie reçoivent alors UNE balle pour eux tous : leur dernière chance.
+toast-final:
+  actif: true
+  # Sans toast avant la fin (deroule.fin), la Mafia perd.
+  obligatoire: true
+  # Après le toast, la soirée se termine au bout de ce nombre de secondes.
+  duree: 15
+  # Distance max du tir de la dernière balle (blocs), cible en vue.
+  portee: 10
+  # Le Parrain brille pendant le toast (sinon, il faut le voir lever son verre).
+  reveler-parrain: false
+
+# Classement entre les parties (fichier stats.yml, /mafia classement) et titres de fin de soirée.
+classement:
+  points:
+    victoire: 3
+    meurtre: 1
+    survie: 1
+    titre: 1
 
 # Temps d'affichage de l'écran de fin avant le retour au lobby.
 fin-retour-lobby: 30

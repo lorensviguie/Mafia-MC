@@ -40,7 +40,7 @@ public final class RoleSheet {
         pages.add(Msg.mm("<dark_gray>  ✦ FICHE DE RÔLE ✦\n\n"
                 + "<black>Ce soir, tu es\n<" + c + "><b>" + Game.capitalize(role.displayName()) + "</b>\n\n"
                 + "<black>Camp : <" + c + "><b>" + Game.capitalize(camp.displayName()) + "</b>\n\n"
-                + "<dark_gray>Ton objectif :\n<black>" + Game.capitalize(game.objective(camp))));
+                + "<dark_gray>Ton objectif :\n<black>" + Game.capitalize(game.objective(gp))));
 
         // 2. Ton pouvoir
         StringBuilder power = new StringBuilder("<" + c + "><b>TON RÔLE</b>\n\n<black>" + role.description());
@@ -65,6 +65,10 @@ public final class RoleSheet {
                             .append(other.role().displayName()).append("\n");
                 }
             }
+        }
+        if (gp.soulmate() != null && game.get(gp.soulmate()) != null) {
+            knows.append("\n<dark_purple>Ton âme sœur :</dark_purple>\n<black><b>").append(game.get(gp.soulmate()).name())
+                    .append("</b>\n<dark_gray>Elle ne le sait pas. Tu ignores son rôle.\n");
         }
         if (role == Role.CONSIGLIERE) {
             knows.append("\n<dark_gray>À chaque plat servi, tu découvres un mafieux de plus.");

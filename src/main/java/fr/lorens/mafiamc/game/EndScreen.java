@@ -35,9 +35,14 @@ public final class EndScreen {
         }
         boolean mafiaNeedsKills = game.cfg().getBoolean("regles.mafia-doit-tuer-tous-les-traitres");
 
+        boolean toastMissing = status == GamePlayer.Status.ALIVE && game.cfg().getBoolean("toast-final.actif", true)
+                && game.cfg().getBoolean("toast-final.obligatoire", true) && !game.toastRaised();
+
         switch (status) {
             case ALIVE -> {
-                if (!mafiaNeedsKills || traitorsAllDead) {
+                if (toastMissing) {
+                    lines.add("La Mafia perd : le Parrain n'a pas porté le toast final dans " + game.toastRoom().displayName() + ".");
+                } else if (!mafiaNeedsKills || traitorsAllDead) {
                     winners.add(Camp.MAFIA);
                     lines.add(traitorsAllDead
                             ? "La Mafia gagne avec une <b>victoire totale</b> : le Parrain est sain et sauf et tous les Traîtres sont morts."
@@ -92,6 +97,24 @@ public final class EndScreen {
                 lines.add("Le Paparazzi perd : " + (paparazzi.isAlive() ? "pas assez de photos (" + paparazzi.photos() + "/" + needed + ")." : "il n'a pas survécu."));
             }
         }
+        for (GamePlayer lover : game.players()) {
+            if (lover.role() != Role.AMANT) {
+                continue;
+            }
+            GamePlayer mate = lover.soulmate() == null ? null : game.get(lover.soulmate());
+            boolean survived = mate != null && (mate.status() == GamePlayer.Status.ALIVE || mate.status() == GamePlayer.Status.ARRESTED);
+            if (survived) {
+                if (!winners.contains(Camp.NEUTRE)) {
+                    winners.add(Camp.NEUTRE);
+                }
+                if (!neutralWinners.contains(Role.AMANT)) {
+                    neutralWinners.add(Role.AMANT);
+                }
+                lines.add("L'Amant gagne : son âme sœur, " + mate.name() + ", a survécu.");
+            } else {
+                lines.add("L'Amant perd : son âme sœur" + (mate == null ? "" : ", " + mate.name() + ",") + " n'a pas survécu.");
+            }
+        }
         return new Result(winners, String.join("\n", lines), neutralWinners);
     }
 
@@ -132,6 +155,22 @@ public final class EndScreen {
         for (String line : result.summary().split("\n")) {
             out.add(" <gray>" + line);
         }
+        java.util.Map<java.util.UUID, List<String>> titles = Titles.award(game, result);
+        if (!titles.isEmpty()) {
+            out.add("");
+            out.add("<yellow><b>Les titres de la soirée</b>");
+            for (var e : titles.entrySet()) {
+                GamePlayer gp = game.get(e.getKey());
+                if (gp != null) {
+                    out.add(" <light_purple>" + String.join(", ", e.getValue().stream().map(t -> "« " + t + " »").toList())
+                            + "</light_purple> <gray>:</gray> <white>" + gp.name());
+                }
+            }
+        }
+        if (game.plugin().stats() != null) {
+            game.plugin().stats().record(game, result, titles);
+            out.add(" <dark_gray>Classement général : /mafia classement");
+        }
         out.add("<dark_gray>═══════════════════════════════");
 
         for (GamePlayer gp : game.players()) {
@@ -142,15 +181,20 @@ public final class EndScreen {
             for (String line : out) {
                 Msg.raw(p, line);
             }
-            boolean won = gp.camp() == Camp.NEUTRE
-                    ? result.neutralWinners().contains(gp.role())
-                    : result.winners().contains(gp.camp());
+            boolean won = won(gp, result);
             p.showTitle(Title.title(
                     Msg.mm(won ? "<gold>Victoire !" : "<red>Défaite"),
                     Msg.mm("<gray>Gagnants : " + winners)));
             p.playSound(p.getLocation(), won ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_VILLAGER_NO, 1f, 1f);
         }
         game.plugin().getLogger().info("Partie terminée. Gagnants : " + winners);
+    }
+
+    /** Vrai si ce joueur a gagné (son camp, ou son propre objectif pour un neutre). */
+    public static boolean won(GamePlayer gp, Result result) {
+        return gp.camp() == Camp.NEUTRE
+                ? result.neutralWinners().contains(gp.role())
+                : result.winners().contains(gp.camp());
     }
 
     private static String statusText(GamePlayer gp) {
