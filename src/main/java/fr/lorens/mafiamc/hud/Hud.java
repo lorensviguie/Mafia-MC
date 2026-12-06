@@ -425,6 +425,10 @@ public class Hud {
             case AGENT -> window(gp, "roles.agent", "bureau");
             case GARDE -> gp.powerUsed() ? "<gray>Passe-partout : utilisé" : "<green>Passe-partout : prêt";
             case INSPECTEUR -> "<gray>Appels : <white>" + gp.calls() + "/2 <gray>(bureau)";
+            case MEDECIN -> gp.powerUsed() ? "<gray>Antidote : donné" : "<green>Antidote : prêt";
+            case VEILLEUR -> "<gray>Caméras : <white>" + game.cfg().getString("roles.veilleur.piece", "securite");
+            case JARDINIER -> gp.kills() > 0 ? "<gray>Sécateur : utilisé" : "<green>Sécateur : prêt <gray>(vignes)";
+            case PAPARAZZI -> "<gray>Photos : <white>" + gp.photos() + "/" + game.t("roles.paparazzi.photos");
             case CAMBRIOLEUR -> "<gray>Code : <white>" + gp.codeParts().size() + "/3"
                     + (game.safeOpened() ? " <green>coffre ouvert" : "");
             default -> null;

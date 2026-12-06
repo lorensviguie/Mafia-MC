@@ -12,6 +12,8 @@ joueurs:
   police-a-partir-de: 7
   # À partir de ce nombre de joueurs, le Cambrioleur (neutre) est ajouté.
   neutre-a-partir-de: 9
+  # À partir de ce nombre de joueurs, le Paparazzi (second neutre) est ajouté.
+  paparazzi-a-partir-de: 14
   # Nombre de Traîtres = arrondi(joueurs * ratio), au moins 2.
   ratio-traitres: 0.25
 
@@ -132,6 +134,60 @@ roles:
   soldat:
     cave-ouverte: 30
     recharge: 120
+  veilleur:
+    # Pièce des écrans de surveillance (bureau si elle n'existe pas sur la carte).
+    piece: securite
+    recharge: 60
+  jardinier:
+    piece: vignoble
+    fenetre-debut: 180
+    fenetre-fin: 810
+    # Personne d'autre ne doit être à moins de ce nombre de blocs.
+    rayon-temoins: 12
+  paparazzi:
+    photos: 1
+    # La photo doit être prise moins de X secondes après le meurtre, à moins de Y blocs.
+    delai-photo: 45
+    distance-photo: 8
+
+# Composition de la table (se règle aussi avec /mafia config).
+composition:
+  # auto : selon le nombre de joueurs, en sautant les rôles désactivés.
+  # manuel : le nombre exact de chaque rôle (le total doit égaler le nombre de joueurs).
+  mode: auto
+  actifs: {}
+  manuel:
+    parrain: 1
+    femme: 1
+    garde: 1
+    cuisinier: 1
+    consigliere: 1
+    soldat: 1
+    neveu: 1
+    comptable: 1
+    chauffeur: 1
+    agent: 1
+    inspecteur: 1
+    cambrioleur: 1
+
+# La soirée se passe de nuit.
+nuit:
+  active: true
+  # Heure Minecraft au début (12300 = coucher du soleil) et à la fin (18000 = minuit).
+  heure-debut: 12300
+  heure-fin: 18000
+  # Dehors (ces pièces, ou à ciel ouvert hors des pièces), sans lumière on ne voit presque rien.
+  pieces-exterieures: [terrasse, vignoble]
+  # Lumière des blocs en dessous de laquelle il fait noir (0 à 15).
+  seuil-lumiere: 7
+  # Nombre de lampes torches cachées au hasard parmi les cachettes de arena.yml.
+  lampes-torches: 4
+  # Blocs considérés comme des luminaires (éteints pendant la coupure du Neveu).
+  blocs-lumineux: [LIGHT, LANTERN, SOUL_LANTERN, GLOWSTONE, SEA_LANTERN, SHROOMLIGHT, REDSTONE_LAMP,
+    TORCH, WALL_TORCH, SOUL_TORCH, SOUL_WALL_TORCH, END_ROD, JACK_O_LANTERN, CANDLE, WHITE_CANDLE,
+    CAMPFIRE, SOUL_CAMPFIRE, OCHRE_FROGLIGHT, VERDANT_FROGLIGHT, PEARLESCENT_FROGLIGHT]
+  # Marge (blocs) autour de la villa pour chercher les luminaires.
+  marge-scan: 16
 
 # Réponses par défaut aux questions ouvertes du game design.
 regles:

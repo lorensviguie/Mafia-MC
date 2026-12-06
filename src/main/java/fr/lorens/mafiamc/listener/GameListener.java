@@ -1,5 +1,6 @@
 package fr.lorens.mafiamc.listener;
 
+import fr.lorens.mafiamc.config.ConfigMenu;
 import fr.lorens.mafiamc.game.Game;
 import fr.lorens.mafiamc.game.TargetMenu;
 import fr.lorens.mafiamc.model.GamePlayer;
@@ -88,6 +89,13 @@ public class GameListener implements Listener {
 
     @EventHandler
     public void onMenuClick(InventoryClickEvent event) {
+        if (event.getView().getTopInventory().getHolder() instanceof ConfigMenu config) {
+            event.setCancelled(true);
+            if (event.getClickedInventory() == event.getView().getTopInventory() && event.getWhoClicked() instanceof Player p) {
+                config.click(p, event.getSlot(), event.getClick());
+            }
+            return;
+        }
         if (event.getView().getTopInventory().getHolder() instanceof TargetMenu menu) {
             event.setCancelled(true);
             if (event.getClickedInventory() == event.getView().getTopInventory()) {
@@ -103,6 +111,7 @@ public class GameListener implements Listener {
     @EventHandler
     public void onMenuDrag(InventoryDragEvent event) {
         if (event.getView().getTopInventory().getHolder() instanceof TargetMenu
+                || event.getView().getTopInventory().getHolder() instanceof ConfigMenu
                 || (event.getWhoClicked() instanceof Player p && game.running() && game.get(p) != null)) {
             event.setCancelled(true);
         }

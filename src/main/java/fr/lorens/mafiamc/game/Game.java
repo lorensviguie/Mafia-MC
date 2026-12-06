@@ -3,6 +3,7 @@ package fr.lorens.mafiamc.game;
 import fr.lorens.mafiamc.MafiaPlugin;
 import fr.lorens.mafiamc.arena.Arena;
 import fr.lorens.mafiamc.hud.Hud;
+import fr.lorens.mafiamc.night.Night;
 import fr.lorens.mafiamc.pack.Corpses;
 import fr.lorens.mafiamc.pack.Glyphs;
 import fr.lorens.mafiamc.model.Camp;
@@ -90,6 +91,8 @@ public class Game {
     private int gatheringDeadline;
     private final List<String> absentees = new ArrayList<>();
     private Hud hud;
+    private final Set<GameLog.Kill> photographed = new java.util.HashSet<>();
+    private final Night night = new Night(this);
     private final Corpses corpses = new Corpses();
 
     public Game(MafiaPlugin plugin, Arena arena) {
@@ -106,6 +109,8 @@ public class Game {
     public Arena arena() { return arena; }
     public FileConfiguration cfg() { return plugin.getConfig(); }
     public Powers powers() { return powers; }
+    public Night night() { return night; }
+    public Set<GameLog.Kill> photographed() { return photographed; }
     public State state() { return state; }
     public boolean running() { return state == State.RUNNING; }
     public int second() { return second; }
@@ -221,6 +226,10 @@ public class Game {
         }
 
         List<Role> roles = RoleAssigner.composition(online.size(), cfg());
+        if (roles.size() != online.size()) {
+            return "La composition manuelle compte " + roles.size() + " rôles pour " + online.size()
+                    + " joueurs. Ajuste-la avec /mafia config.";
+        }
         Collections.shuffle(roles, random);
         Collections.shuffle(online, random);
         players.clear();
@@ -251,6 +260,7 @@ public class Game {
         hud = new Hud(this);
         hud.start();
         hud.secondTick();
+        night.start();
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         return null;
     }
@@ -273,6 +283,7 @@ public class Game {
         policeFailed = false;
         descentAgent = null;
         channels.clear();
+        photographed.clear();
         schedule = buildSchedule();
         missionPool = MissionPool.load(cfg(), plugin.getLogger());
         activeGathering = null;
@@ -326,6 +337,13 @@ public class Game {
             case SOLDAT -> inv.addItem(Items.create(Items.CLE_CAVE));
             case AGENT -> inv.addItem(Items.create(Items.INSIGNE));
             case INSPECTEUR -> inv.addItem(Items.create(Items.CARNET));
+            case MEDECIN -> inv.addItem(Items.create(Items.ANTIDOTE));
+            case JARDINIER -> inv.addItem(Items.create(Items.SECATEUR));
+            case VEILLEUR -> {
+                inv.addItem(Items.create(Items.TALKIE));
+                inv.addItem(Items.create(Items.LAMPE_TORCHE));
+            }
+            case PAPARAZZI -> inv.addItem(Items.create(Items.APPAREIL_PHOTO));
             default -> {
             }
         }
@@ -762,6 +780,9 @@ public class Game {
         for (GamePlayer gp : alive()) {
             if (gp.poisonedGlass()) {
                 gp.poisonedGlass(false);
+                if (saveWithAntidote(gp, "ton verre")) {
+                    continue;
+                }
                 kill(gp, get(gp.poisonedBy()), "empoisonné(e) pendant " + toast,
                         "a bu un verre empoisonné pendant " + toast);
             }
@@ -772,10 +793,30 @@ public class Game {
         for (GamePlayer gp : alive()) {
             if (gp.poisonedPlate()) {
                 gp.poisonedPlate(false);
+                if (saveWithAntidote(gp, "ton assiette")) {
+                    continue;
+                }
                 kill(gp, get(gp.poisonedBy()), "assiette empoisonnée au plat principal",
                         "a mangé une assiette empoisonnée au plat principal");
             }
         }
+    }
+
+    /** L'antidote du Médecin sauve du poison, une fois. */
+    private boolean saveWithAntidote(GamePlayer gp, String what) {
+        if (!gp.antidote()) {
+            return false;
+        }
+        gp.antidote(false);
+        Player p = gp.player();
+        p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 8 * 20, 0, false, false, true));
+        Msg.send(p, "<dark_green>Il y avait du poison dans " + what + "…</dark_green> mais l'antidote qu'on t'a donné t'a sauvé.");
+        GamePlayer medic = byRole(Role.MEDECIN);
+        if (medic != null && medic.player() != null) {
+            Msg.send(medic.player(), "<green>Ton antidote vient de sauver " + gp.name() + " d'un empoisonnement.");
+        }
+        log.add(second, "L'antidote du Médecin sauve <b>" + gp.name() + "</b> du poison.");
+        return true;
     }
 
     private void tickSpecial() {
@@ -826,6 +867,7 @@ public class Game {
             bossBar.progress(Math.max(0f, Math.min(1f, left / (float) end)));
         }
         hud.secondTick();
+        night.secondTick();
     }
 
     private void consigliereReveal() {
@@ -964,7 +1006,8 @@ public class Game {
         if (killer != null) {
             killer.addKill();
         }
-        log.kill(second, victim.uuid(), killer == null ? null : killer.uuid(), cause);
+        log.kill(second, victim.uuid(), killer == null ? null : killer.uuid(), cause,
+                victim.player() == null ? null : victim.player().getLocation());
         String who = killer == null ? "" : " (" + killer.role().displayName() + ", " + killer.name() + ")";
         log.add(second, "<b>" + victim.name() + "</b>, " + victim.role().displayName() + ", " + recap + who + ".");
         Player p = victim.player();
@@ -1011,6 +1054,12 @@ public class Game {
     }
 
     private void makeGhost(Player p) {
+        // La lampe torche reste sur place : un autre invité pourra la ramasser.
+        for (var stack : p.getInventory().getContents()) {
+            if (stack != null && Items.LAMPE_TORCHE.equals(Items.idOf(stack))) {
+                p.getWorld().dropItemNaturally(p.getLocation(), stack);
+            }
+        }
         p.getInventory().clear();
         p.setGlowing(false);
         for (PotionEffect effect : p.getActivePotionEffects()) {
@@ -1085,6 +1134,7 @@ public class Game {
         }
         if (hud != null) {
             hud.stop();
+            night.stop();
             hud = null;
         }
         corpses.clear();

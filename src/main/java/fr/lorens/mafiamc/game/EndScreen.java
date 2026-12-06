@@ -17,11 +17,12 @@ public final class EndScreen {
     private EndScreen() {
     }
 
-    public record Result(List<Camp> winners, String summary) {
+    public record Result(List<Camp> winners, String summary, List<Role> neutralWinners) {
     }
 
     public static Result compute(Game game) {
         List<Camp> winners = new ArrayList<>();
+        List<Role> neutralWinners = new ArrayList<>();
         List<String> lines = new ArrayList<>();
         GamePlayer parrain = game.byRole(Role.PARRAIN);
         GamePlayer.Status status = parrain == null ? GamePlayer.Status.DEAD : parrain.status();
@@ -72,12 +73,26 @@ public final class EndScreen {
             boolean hallOk = !game.cfg().getBoolean("regles.cambrioleur-doit-etre-au-hall") || game.inHall(burglar);
             if (game.safeOpened() && burglar.isAlive() && hallOk) {
                 winners.add(Camp.NEUTRE);
+                neutralWinners.add(Role.CAMBRIOLEUR);
                 lines.add("Le Cambrioleur gagne : il repart avec le contenu du coffre.");
             } else {
                 lines.add("Le Cambrioleur perd : il ne repart pas avec le butin.");
             }
         }
-        return new Result(winners, String.join("\n", lines));
+        GamePlayer paparazzi = game.byRole(Role.PAPARAZZI);
+        if (paparazzi != null) {
+            int needed = game.t("roles.paparazzi.photos");
+            if (paparazzi.isAlive() && paparazzi.photos() >= needed) {
+                if (!winners.contains(Camp.NEUTRE)) {
+                    winners.add(Camp.NEUTRE);
+                }
+                neutralWinners.add(Role.PAPARAZZI);
+                lines.add("Le Paparazzi gagne : il repart avec la photo du crime.");
+            } else {
+                lines.add("Le Paparazzi perd : " + (paparazzi.isAlive() ? "pas assez de photos (" + paparazzi.photos() + "/" + needed + ")." : "il n'a pas survécu."));
+            }
+        }
+        return new Result(winners, String.join("\n", lines), neutralWinners);
     }
 
     public static void reveal(Game game) {
@@ -127,7 +142,9 @@ public final class EndScreen {
             for (String line : out) {
                 Msg.raw(p, line);
             }
-            boolean won = result.winners().contains(gp.camp());
+            boolean won = gp.camp() == Camp.NEUTRE
+                    ? result.neutralWinners().contains(gp.role())
+                    : result.winners().contains(gp.camp());
             p.showTitle(Title.title(
                     Msg.mm(won ? "<gold>Victoire !" : "<red>Défaite"),
                     Msg.mm("<gray>Gagnants : " + winners)));
