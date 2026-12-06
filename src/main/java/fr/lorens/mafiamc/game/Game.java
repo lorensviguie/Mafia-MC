@@ -94,7 +94,7 @@ public class Game {
     private final List<String> absentees = new ArrayList<>();
     private Hud hud;
     private final Set<GameLog.Kill> photographed = new java.util.HashSet<>();
-    private final Night night = new Night(this);
+    private final Night night;
     private final Merchant merchant = new Merchant(this);
     private final Corpses corpses = new Corpses();
     private final Ambiance ambiance = new Ambiance(this);
@@ -102,6 +102,7 @@ public class Game {
     public Game(MafiaPlugin plugin, Arena arena) {
         this.plugin = plugin;
         this.arena = arena;
+        this.night = new Night(this);
         this.powers = new Powers(this);
     }
 
