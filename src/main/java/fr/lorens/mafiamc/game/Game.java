@@ -86,6 +86,11 @@ public class Game {
     private UUID descentAgent;
     private int descentDeadline;
 
+    // Toast final du Parrain dans le hall
+    private boolean toastRaised;
+    private int toastEndAt;
+    private boolean lastBulletFired;
+
     private final Map<UUID, ActionChannel> channels = new HashMap<>();
 
     // Déroulé et missions
@@ -204,7 +209,9 @@ public class Game {
             if (l != null && !arena.near(p.getLocation(), l, 40)) {
                 p.teleport(l);
             }
-            broadcastLobby("<yellow>" + p.getName() + "</yellow> s'installe à table (" + lobby.size() + "/" + t("joueurs.maximum") + ").");
+            String title = plugin.stats() == null ? null : plugin.stats().favoriteTitle(p.getUniqueId());
+            broadcastLobby("<yellow>" + p.getName() + "</yellow>" + (title == null ? "" : " <light_purple>« " + title + " »</light_purple>")
+                    + " s'installe à table (" + lobby.size() + "/" + t("joueurs.maximum") + ").");
         }
         if (plugin.lobbyRoom() != null) {
             plugin.lobbyRoom().refresh(p);
@@ -347,6 +354,9 @@ public class Game {
         cardsBonusGiven = false;
         policeFailed = false;
         descentAgent = null;
+        toastRaised = false;
+        toastEndAt = 0;
+        lastBulletFired = false;
         channels.clear();
         photographed.clear();
         schedule = buildSchedule();
@@ -377,6 +387,21 @@ public class Game {
         if (parrain != null && femme != null) {
             parrain.known().add(femme.uuid());
             femme.known().add(parrain.uuid());
+        }
+        // L'Amant : une âme sœur tirée au hasard parmi les autres invités (elle ne le sait pas).
+        for (GamePlayer lover : players.values()) {
+            if (lover.role() != Role.AMANT) {
+                continue;
+            }
+            List<GamePlayer> others = new ArrayList<>();
+            for (GamePlayer gp : players.values()) {
+                if (gp != lover && gp.role() != Role.AMANT) {
+                    others.add(gp);
+                }
+            }
+            if (!others.isEmpty()) {
+                lover.soulmate(others.get(random.nextInt(others.size())).uuid());
+            }
         }
         GamePlayer comptable = byRole(Role.COMPTABLE);
         if (comptable != null) {
@@ -409,6 +434,7 @@ public class Game {
                 inv.addItem(Items.create(Items.LAMPE_TORCHE));
             }
             case PAPARAZZI -> inv.addItem(Items.create(Items.APPAREIL_PHOTO));
+            case AMANT -> inv.addItem(Items.create(Items.ROSE));
             default -> {
             }
         }
@@ -430,7 +456,12 @@ public class Game {
         Msg.raw(p, "<dark_gray>――――――――――――――――――――――");
         Msg.raw(p, "<gray>Tu es <" + color + "><b>" + r.displayName() + "</b></" + color + ">, camp <" + color + ">" + gp.camp().displayName() + "</" + color + ">.");
         Msg.raw(p, "<white>" + r.description());
-        Msg.raw(p, "<gray>Objectif : <white>" + objective(gp.camp()));
+        Msg.raw(p, "<gray>Objectif : <white>" + objective(gp));
+        GamePlayer soulmate = gp.soulmate() == null ? null : players.get(gp.soulmate());
+        if (soulmate != null) {
+            Msg.raw(p, "<light_purple>❤ Ton âme sœur :</light_purple> <yellow>" + soulmate.name()
+                    + "</yellow> <gray>(elle ne le sait pas, et tu ne connais pas son rôle).");
+        }
         if (!gp.known().isEmpty()) {
             Msg.raw(p, "<gray>Tu connais :");
             for (UUID uuid : gp.known()) {
@@ -462,7 +493,20 @@ public class Game {
                     : "garder le Parrain vivant et libre jusqu'au départ de la soirée.";
             case TRAITRES -> "tuer le Parrain avant la fin de la soirée.";
             case POLICE -> "arrêter le Parrain pendant la descente de police.";
-            case NEUTRE -> "ouvrir le coffre-fort et repartir avec le butin.";
+            case NEUTRE -> "chacun son objectif secret : ouvrir le coffre, photographier un crime ou sauver son âme sœur.";
+        };
+    }
+
+    /** L'objectif d'un joueur : celui de son camp, ou le sien pour les neutres. */
+    public String objective(GamePlayer gp) {
+        return switch (gp.role()) {
+            case CAMBRIOLEUR -> "ouvrir le coffre-fort et repartir avec le butin.";
+            case PAPARAZZI -> "photographier un meurtre et survivre.";
+            case AMANT -> {
+                GamePlayer mate = gp.soulmate() == null ? null : players.get(gp.soulmate());
+                yield "que ton âme sœur" + (mate == null ? "" : ", " + mate.name() + ",") + " survive à la soirée.";
+            }
+            default -> objective(gp.camp());
         };
     }
 
@@ -494,7 +538,7 @@ public class Game {
         weather.secondTick();
         cameras.secondTick();
         updateHud();
-        if (second >= t("deroule.fin")) {
+        if (toastEndAt > 0 ? second >= toastEndAt : second >= t("deroule.fin")) {
             end();
         }
     }
@@ -630,6 +674,9 @@ public class Game {
                 if (e.room() != null) {
                     int deadline = e.key().equals("depart") ? t("deroule.fin") : second + t("deroule.rassemblement");
                     startGathering(e, deadline);
+                    if (e.key().equals("depart")) {
+                        prepareFinalToast();
+                    }
                 }
             }
         }
@@ -1097,6 +1144,10 @@ public class Game {
         if (!victim.isAlive()) {
             return;
         }
+        if (victim.roseShield() && !cause.startsWith("expulsé")) {
+            saveWithRose(victim, killer, cause);
+            return;
+        }
         cameras.leave(victim.uuid(), null); // revient devant les écrans : le corps tombe là
         victim.status(GamePlayer.Status.DEAD);
         if (killer != null) {
@@ -1115,6 +1166,9 @@ public class Game {
         if (p != null && !expelled) {
             corpses.spawn(p.getLocation(), victim.uuid(),
                     announce ? "<dark_red>" + Glyphs.skull() + " " + victim.name() : null, blood);
+            if (cfg().getBoolean("indices.actifs", true)) {
+                corpses.makeSearchable(p.getLocation(), victim.uuid());
+            }
             ambiance.death(p, announce, blood);
         }
         if (p != null) {
@@ -1125,6 +1179,194 @@ public class Game {
         if (announce) {
             broadcast("<dark_red>" + Glyphs.skull() + " " + victim.name() + "</dark_red> a été retrouvé mort"
                     + (room == null ? "." : " dans " + room.displayName() + "."));
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Amant : la rose
+    // ------------------------------------------------------------------
+
+    /** La rose de l'Amant évite une mort, une fois. L'arme du tueur est quand même utilisée. */
+    private void saveWithRose(GamePlayer victim, GamePlayer killer, String cause) {
+        victim.roseShield(false);
+        if (killer != null) {
+            killer.addKill();
+        }
+        Player p = victim.player();
+        if (p != null) {
+            p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 8 * 20, 0, false, false, true));
+            p.showTitle(Title.title(Msg.mm("<light_purple>❤"), Msg.mm("<gray>Tu as frôlé la mort… la rose t'a protégé(e)")));
+            Msg.send(p, "<light_purple>Tu as frôlé la mort</light_purple> <gray>(" + cause + ")</gray>… mais la rose qu'on t'a offerte t'a protégé(e).");
+        }
+        if (killer != null && killer.player() != null) {
+            Msg.send(killer.player(), "<red>Ta cible a survécu, comme protégée par quelqu'un…");
+        }
+        for (GamePlayer lover : players.values()) {
+            if (lover.role() == Role.AMANT && victim.uuid().equals(lover.soulmate()) && lover.player() != null) {
+                Msg.send(lover.player(), "<light_purple>❤ Ta rose vient de sauver " + victim.name() + ".");
+            }
+        }
+        log.add(second, "La rose de l'Amant sauve <b>" + victim.name() + "</b> (" + cause + ")"
+                + (killer == null ? "." : ", visé(e) par " + killer.name() + "."));
+    }
+
+    // ------------------------------------------------------------------
+    // Indices sur les cadavres
+    // ------------------------------------------------------------------
+
+    /** Un invité fouille un corps : il trouve un indice sur la façon dont la victime est morte. */
+    public void searchBody(GamePlayer gp, UUID victimId) {
+        Player p = gp.player();
+        GamePlayer victim = players.get(victimId);
+        if (p == null || victim == null || victim == gp) {
+            return;
+        }
+        if (!gp.searchedBodies().add(victimId)) {
+            Msg.send(p, "<gray>Tu as déjà fouillé le corps de " + victim.name() + ".");
+            return;
+        }
+        GameLog.Kill kill = null;
+        for (GameLog.Kill k : log.kills()) {
+            if (k.victim().equals(victimId)) {
+                kill = k;
+            }
+        }
+        Clue clue = Clue.fromCause(kill == null ? null : kill.cause());
+        gp.addClue();
+        p.getInventory().addItem(Items.clue(clue.material(), clue.itemName(),
+                "Trouvé sur le corps de " + victim.name() + ".", clue.hint(), clue.meaning()));
+        p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.8f, 0.8f);
+        p.sendActionBar(Msg.mm("<gold>Indice : <white>" + clue.itemName()));
+        Msg.send(p, "<gold>Tu fouilles le corps de " + victim.name() + "</gold> et trouves <yellow>" + clue.shortName()
+                + "</yellow>. <gray>" + clue.meaning());
+        log.add(second, gp.name() + " fouille le corps de " + victim.name() + " et trouve " + clue.shortName() + ".");
+    }
+
+    // ------------------------------------------------------------------
+    // Toast final : le Parrain trinque dans le hall, dernière chance des Traîtres
+    // ------------------------------------------------------------------
+
+    public boolean toastRaised() { return toastRaised; }
+
+    /** La pièce du toast final : celle du départ (le hall). */
+    public Room toastRoom() {
+        for (TimedEvent e : schedule) {
+            if (e.key().equals("depart") && e.room() != null) {
+                return e.room();
+            }
+        }
+        return Room.HALL;
+    }
+
+    private boolean finalToastEnabled() {
+        return cfg().getBoolean("toast-final.actif", true);
+    }
+
+    /** Au départ : le Parrain reçoit le verre du toast, les Traîtres vivants la dernière balle. */
+    private void prepareFinalToast() {
+        GamePlayer parrain = byRole(Role.PARRAIN);
+        if (!finalToastEnabled() || parrain == null || !parrain.isAlive() || parrain.player() == null) {
+            return;
+        }
+        String room = toastRoom().displayName();
+        parrain.player().getInventory().addItem(Items.create(Items.VERRE_TOAST));
+        Msg.send(parrain.player(), "<gold><b>À toi de porter le toast final !</b></gold> Dans " + room
+                + ", fais un clic droit avec ton verre avant " + Msg.time(t("deroule.fin")) + "."
+                + (cfg().getBoolean("toast-final.obligatoire", true) ? " <red>Sans toast, la Mafia perd." : ""));
+        for (GamePlayer t : byCamp(Camp.TRAITRES)) {
+            if (t.isAlive() && t.player() != null) {
+                t.player().getInventory().addItem(Items.create(Items.DERNIERE_BALLE));
+                Msg.send(t.player(), "<red><b>Dernière chance :</b></red> quand le Parrain lèvera son verre dans " + room
+                        + ", vous aurez " + t("toast-final.duree") + " s pour l'abattre. <gray>Une seule balle pour tous les Traîtres : ne vous trompez pas de cible.");
+            }
+        }
+        broadcast("<gold>Le Parrain va porter le toast final dans " + room + ".</gold> <gray>Tout le monde y est attendu.");
+    }
+
+    /** Le Parrain lève son verre : la soirée se termine après la dernière chance des Traîtres. */
+    public void raiseToast(GamePlayer gp) {
+        Player p = gp.player();
+        if (gp.role() != Role.PARRAIN || toastRaised || p == null) {
+            return;
+        }
+        if (second < t("deroule.depart")) {
+            Msg.send(p, "<gray>Le toast final se porte au départ de la soirée.");
+            return;
+        }
+        Room room = toastRoom();
+        if (arena.roomAt(p.getLocation()) != room) {
+            Msg.send(p, "<red>Le toast se porte dans " + room.displayName() + ".");
+            return;
+        }
+        toastRaised = true;
+        int window = Math.max(3, t("toast-final.duree"));
+        toastEndAt = second + window;
+        p.getInventory().removeItem(Items.create(Items.VERRE_TOAST));
+        ambiance.toast();
+        playAll(Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
+        p.getWorld().spawnParticle(org.bukkit.Particle.NOTE, p.getLocation().add(0, 2.3, 0), 12, 0.4, 0.3, 0.4, 1);
+        p.getWorld().spawnParticle(org.bukkit.Particle.HAPPY_VILLAGER, p.getLocation().add(0, 1.2, 0), 25, 0.5, 0.6, 0.5, 0);
+        boolean reveal = cfg().getBoolean("toast-final.reveler-parrain", false);
+        if (reveal) {
+            p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, window * 20, 0, false, false, true));
+        }
+        for (GamePlayer other : players.values()) {
+            Player o = other.player();
+            if (o != null) {
+                o.showTitle(Title.title(Msg.mm("<gold>« À la famille ! »"),
+                        Msg.mm(reveal ? "<yellow>Don " + gp.name() + " lève son verre" : "<gray>Le Parrain lève son verre…"),
+                        Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(500))));
+            }
+        }
+        broadcast("<gold><b>Toast final !</b></gold> Le Parrain lève son verre dans " + room.displayName()
+                + ". <red>La soirée se termine dans " + window + " s.");
+        log.add(second, "Le Parrain (" + gp.name() + ") porte le toast final dans " + room.displayName() + ".");
+    }
+
+    /** Un Traître tire la dernière balle pendant le toast final. */
+    public void fireLastBullet(GamePlayer gp, GamePlayer target) {
+        Player p = gp.player();
+        if (p == null || gp.camp() != Camp.TRAITRES) {
+            return;
+        }
+        if (lastBulletFired) {
+            Msg.send(p, "<red>La dernière balle a déjà été tirée.");
+            return;
+        }
+        if (!toastRaised) {
+            Msg.send(p, "<gray>Attends que le Parrain lève son verre.");
+            return;
+        }
+        Room room = toastRoom();
+        Player victim = target.player();
+        double range = cfg().getDouble("toast-final.portee", 10);
+        if (victim == null || arena.roomAt(p.getLocation()) != room || arena.roomAt(victim.getLocation()) != room) {
+            Msg.send(p, "<red>Toi et ta cible devez être dans " + room.displayName() + ".");
+            return;
+        }
+        if (victim.getLocation().distance(p.getLocation()) > range || !p.hasLineOfSight(victim)) {
+            Msg.send(p, "<red>Trop loin : ta cible doit être à moins de " + (int) range + " blocs, en vue.");
+            return;
+        }
+        lastBulletFired = true;
+        for (GamePlayer t : byCamp(Camp.TRAITRES)) {
+            if (t.player() != null) {
+                t.player().getInventory().removeItem(Items.create(Items.DERNIERE_BALLE));
+            }
+        }
+        playAll(Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1f, 0.5f);
+        p.getWorld().spawnParticle(org.bukkit.Particle.SMOKE, p.getEyeLocation().add(p.getLocation().getDirection().multiply(0.6)),
+                12, 0.05, 0.05, 0.05, 0.02);
+        p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 30 * 20, 0, false, false, true));
+        broadcast("<dark_red>Un coup de feu interrompt le toast !");
+        if (merchant.stopBullet(target)) {
+            log.add(second, gp.name() + " (" + gp.role().displayName() + ") tire la dernière balle sur " + target.name()
+                    + ", sauvé(e) par son gilet.");
+            return;
+        }
+        kill(target, gp, "abattu(e) d'une balle pendant le toast final", "est abattu(e) d'une balle pendant le toast final");
+        if (target.role() == Role.PARRAIN && !target.isAlive()) {
+            toastEndAt = Math.min(toastEndAt, second + 3);
         }
     }
 

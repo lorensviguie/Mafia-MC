@@ -61,6 +61,9 @@ public class Powers {
             case Items.PASSE_CAVE -> game.merchant().useCavePass(gp);
             case Items.JETON_TELEPHONE -> anonymousCall(gp);
             case Items.SECATEUR -> Msg.send(p, "<gray>Dans les vignes, sans témoin : clic droit sur un invité qui n'a pas de lampe.");
+            case Items.ROSE -> Msg.send(p, "<gray>Approche-toi de ton âme sœur et fais un clic droit sur elle avec la rose.");
+            case Items.VERRE_TOAST -> game.raiseToast(gp);
+            case Items.DERNIERE_BALLE -> Msg.send(p, "<gray>Pendant le toast final : clic droit sur le Parrain.");
             default -> {
             }
         }
@@ -426,6 +429,14 @@ public class Powers {
             shootRevolver(gp, target);
             return;
         }
+        if (Items.DERNIERE_BALLE.equals(item)) {
+            game.fireLastBullet(gp, target);
+            return;
+        }
+        if (Items.ROSE.equals(item) && gp.role() == Role.AMANT) {
+            giveRose(gp, target);
+            return;
+        }
         if (Items.SECATEUR.equals(item) && gp.role() == Role.JARDINIER) {
             prune(gp, target);
             return;
@@ -482,6 +493,29 @@ public class Powers {
         if (gp.role() == Role.NEVEU || gp.role() == Role.JARDINIER || gp.role() == Role.GARDE) {
             gp.addBonusUse(); // ce meurtre au revolver ne consomme pas l'arme de son rôle
         }
+    }
+
+    /** L'Amant offre sa rose à son âme sœur : elle échappera à la prochaine mort. */
+    private void giveRose(GamePlayer gp, GamePlayer target) {
+        Player p = gp.player();
+        if (gp.powerUsed()) {
+            return;
+        }
+        if (!target.uuid().equals(gp.soulmate())) {
+            Msg.send(p, "<gray>Cette rose est pour ton âme sœur, pas pour " + target.name() + ".");
+            return;
+        }
+        gp.powerUsed(true);
+        target.roseShield(true);
+        p.getInventory().removeItem(Items.create(Items.ROSE));
+        Player t = target.player();
+        if (t != null) {
+            Msg.send(t, "<light_purple>Un invité te glisse discrètement une rose rouge…</light_purple> <gray>Tu te sens protégé(e).");
+            t.playSound(t.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1.6f);
+            t.getWorld().spawnParticle(org.bukkit.Particle.HEART, t.getLocation().add(0, 2.1, 0), 3, 0.3, 0.2, 0.3, 0);
+        }
+        Msg.send(p, "<light_purple>❤ Tu offres ta rose à " + target.name() + "</light_purple> : elle échappera à la prochaine mort.");
+        game.log().add(game.second(), "L'Amant (" + gp.name() + ") offre sa rose à " + target.name() + ".");
     }
 
     private void prune(GamePlayer gp, GamePlayer target) {

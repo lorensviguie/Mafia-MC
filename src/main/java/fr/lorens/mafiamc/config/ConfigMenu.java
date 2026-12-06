@@ -33,7 +33,8 @@ import java.util.Map;
  */
 public class ConfigMenu implements InventoryHolder {
 
-    private static final int MODE_SLOT = 17;
+    /** Fin de la 3e ligne : les rôles prennent les cases d'avant. */
+    private static final int MODE_SLOT = 26;
     private static final int INFO_SLOT = 45;
     private static final int START_SLOT = 49;
     private static final int CLOSE_SLOT = 53;
@@ -87,6 +88,7 @@ public class ConfigMenu implements InventoryHolder {
         ICONS.put(Role.INSPECTEUR, Material.BOOK);
         ICONS.put(Role.CAMBRIOLEUR, Material.FLINT);
         ICONS.put(Role.PAPARAZZI, Material.SPYGLASS);
+        ICONS.put(Role.AMANT, Material.POPPY);
     }
 
     private final MafiaPlugin plugin;
@@ -128,7 +130,7 @@ public class ConfigMenu implements InventoryHolder {
                 "",
                 "<yellow>Clic : changer de mode"));
         ItemStack pane = item(Material.GRAY_STAINED_GLASS_PANE, " ");
-        for (int i = 18; i < 27; i++) {
+        for (int i = roles.length; i < MODE_SLOT; i++) {
             inventory.setItem(i, pane);
         }
         for (Map.Entry<Integer, Setting> e : SETTINGS.entrySet()) {

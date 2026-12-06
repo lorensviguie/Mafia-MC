@@ -71,6 +71,7 @@ public class MafiaCommand implements TabExecutor {
                 }
             }
             case "indic" -> indic(sender, args);
+            case "classement", "top" -> plugin.stats().show(sender);
             case "start" -> {
                 if (!admin(sender)) {
                     return true;
@@ -111,6 +112,7 @@ public class MafiaCommand implements TabExecutor {
         Msg.raw(s, "<gold><b>Le Repas de la Mafia</b>");
         Msg.raw(s, "<yellow>/mafia join</yellow> <gray>| <yellow>leave</yellow> : rejoindre ou quitter la table");
         Msg.raw(s, "<yellow>/mafia role</yellow> <gray>: rouvrir ta fiche de rôle");
+        Msg.raw(s, "<yellow>/mafia classement</yellow> <gray>: points et titres gagnés entre les soirées");
         Msg.raw(s, "<yellow>/mafia indic <joueur></yellow> <gray>: (Inspecteur) envoyer tes soupçons à l'Agent");
         if (s.hasPermission("mafia.admin")) {
             Msg.raw(s, "<yellow>/mafia start [force]</yellow> <gray>: compte à rebours puis lancement | <yellow>stop</yellow>");
@@ -353,7 +355,7 @@ public class MafiaCommand implements TabExecutor {
         List<String> options = new ArrayList<>();
         boolean admin = sender.hasPermission("mafia.admin");
         if (args.length == 1) {
-            options.addAll(List.of("join", "leave", "role", "indic"));
+            options.addAll(List.of("join", "leave", "role", "indic", "classement"));
             if (admin) {
                 options.addAll(List.of("start", "stop", "config", "admin"));
             }

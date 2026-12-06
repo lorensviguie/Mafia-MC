@@ -64,6 +64,9 @@ public final class RoleAssigner {
         if (players >= cfg.getInt("joueurs.paparazzi-a-partir-de") && enabled(cfg, Role.PAPARAZZI)) {
             neutral.add(Role.PAPARAZZI);
         }
+        if (players >= cfg.getInt("joueurs.amant-a-partir-de", 13) && enabled(cfg, Role.AMANT)) {
+            neutral.add(Role.AMANT);
+        }
         int traitors = Math.max(2, (int) Math.round(players * cfg.getDouble("joueurs.ratio-traitres")));
         // Toujours au moins un mafieux (le Parrain), même en partie de test forcée.
         traitors = Math.max(1, Math.min(traitors, players - police.size() - neutral.size() - 1));

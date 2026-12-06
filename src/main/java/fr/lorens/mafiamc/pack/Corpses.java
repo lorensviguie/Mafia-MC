@@ -7,6 +7,7 @@ import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.inventory.ItemStack;
@@ -18,7 +19,9 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 
@@ -33,6 +36,8 @@ public final class Corpses {
     public static final String TAG = "mafia-cadavre";
 
     private final List<Entity> entities = new ArrayList<>();
+    /** Zone cliquable de chaque cadavre fouillable -> le joueur mort. */
+    private final Map<UUID, UUID> searchable = new HashMap<>();
     private final Random random = new Random();
 
     /**
@@ -80,6 +85,31 @@ public final class Corpses {
         }
     }
 
+    /**
+     * Rend le corps fouillable : une zone invisible qu'on peut viser d'un clic droit.
+     * Posée même sans resource pack (on fouille alors l'endroit où la victime est tombée).
+     */
+    public void makeSearchable(Location at, UUID victim) {
+        if (at.getWorld() == null) {
+            return;
+        }
+        Location base = new Location(at.getWorld(), at.getX(), floorY(at), at.getZ());
+        Interaction hitbox = at.getWorld().spawn(base, Interaction.class, i -> {
+            i.setInteractionWidth(1.6f);
+            i.setInteractionHeight(0.6f);
+            i.setResponsive(true);
+            i.setPersistent(false);
+            i.addScoreboardTag(TAG);
+        });
+        entities.add(hitbox);
+        searchable.put(hitbox.getUniqueId(), victim);
+    }
+
+    /** Le joueur mort dont ce cadavre est le corps, ou null si l'entité n'est pas un cadavre. */
+    public UUID victimOf(Entity entity) {
+        return entity == null ? null : searchable.get(entity.getUniqueId());
+    }
+
     private void spawnItem(Location at, ItemStack stack, Quaternionf rotation, Vector3f translation) {
         ItemDisplay display = at.getWorld().spawn(at, ItemDisplay.class, d -> {
             d.setItemStack(stack);
@@ -111,5 +141,6 @@ public final class Corpses {
             e.remove();
         }
         entities.clear();
+        searchable.clear();
     }
 }

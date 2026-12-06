@@ -18,6 +18,7 @@ public final class MafiaPlugin extends JavaPlugin {
     private Game game;
     private ResourcePack pack;
     private Lobby lobby;
+    private fr.lorens.mafiamc.stats.Stats stats;
     private Voice voice;
 
     @Override
@@ -25,6 +26,7 @@ public final class MafiaPlugin extends JavaPlugin {
         saveDefaultConfig();
         fr.lorens.mafiamc.night.Lights.recover(this);
         Items.init(this);
+        stats = new fr.lorens.mafiamc.stats.Stats(this);
         pack = new ResourcePack(this);
         pack.start();
         Arena arena = new Arena(this);
@@ -53,6 +55,11 @@ public final class MafiaPlugin extends JavaPlugin {
     /** La salle d'attente (null pendant le démarrage du plugin). */
     public Lobby lobbyRoom() {
         return lobby;
+    }
+
+    /** Classement et titres entre les parties (stats.yml). */
+    public fr.lorens.mafiamc.stats.Stats stats() {
+        return stats;
     }
 
     /** Le chat vocal de proximité (Simple Voice Chat), null pendant le démarrage du plugin. */

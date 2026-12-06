@@ -106,6 +106,14 @@ public class GameListener implements Listener {
         }
         if (event.getRightClicked() instanceof org.bukkit.entity.Interaction hitbox) {
             GamePlayer gp = active(event.getPlayer());
+            UUID body = game.corpses().victimOf(hitbox);
+            if (body != null) {
+                event.setCancelled(true);
+                if (gp != null) {
+                    game.searchBody(gp, body);
+                }
+                return;
+            }
             if (gp != null && game.night().toggle(gp, game.night().lights().byEntity(hitbox))) {
                 event.setCancelled(true);
             }
