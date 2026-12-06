@@ -233,14 +233,16 @@ marchand:
   or-de-depart: 0
   # Le Marchand ferme boutique pendant les events obligatoires.
   ferme-pendant-events: true
-  # Objets en vente : prix en or et nombre d'achats max par joueur (0 = objet retiré de la boutique).
+  # Objets en vente : prix en or, nombre d'achats max par joueur (0 = objet retiré de la boutique)
+  # et stock pour toute la partie, tous joueurs confondus (0 = illimité).
   objets:
-    revolver: {prix: 10, max: 1}
-    deuxieme-usage: {prix: 7, max: 1}
-    lampe-torche: {prix: 3, max: 2}
-    gilet: {prix: 4, max: 1}
-    pot-de-vin: {prix: 3, max: 1}
-    passe-cave: {prix: 2, max: 1}
+    revolver: {prix: 10, max: 1, stock: 2}
+    deuxieme-usage: {prix: 7, max: 1, stock: 0}
+    lampe-torche: {prix: 3, max: 2, stock: 0}
+    gilet: {prix: 4, max: 1, stock: 0}
+    pot-de-vin: {prix: 3, max: 1, stock: 0}
+    passe-cave: {prix: 2, max: 1, stock: 0}
+    telephone: {prix: 5, max: 1, stock: 1}
   revolver:
     # Qui peut acheter le revolver : tous, traitres-police (pas la Mafia ni les neutres) ou tueurs (rôles qui tuent déjà).
     acheteurs: tous
@@ -250,6 +252,11 @@ marchand:
     brillance-tireur: 30
   passe-cave:
     duree: 30
+  # Téléphone de la villa : au bureau, seul, on passe un appel anonyme et on écrit une rumeur dans le chat,
+  # que tout le monde reçoit sans savoir qui l'a envoyée.
+  telephone:
+    temps-pour-ecrire: 30
+    longueur-max: 120
 
 # Réponses par défaut aux questions ouvertes du game design.
 regles:

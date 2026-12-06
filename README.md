@@ -248,15 +248,16 @@ Clic droit sur le Marchand pour ouvrir sa boutique (fermée pendant les events) 
 
 | Objet | Prix | Effet |
 |---|---|---|
-| Revolver | 10 | 1 balle, sur un joueur à moins de 8 blocs et en vue. Le tir s'entend partout, le tireur brille 30 s |
+| Revolver | 10 | 2 en vente par soirée. 1 balle, sur un joueur à moins de 8 blocs et en vue. Le tir s'entend partout, le tireur brille 30 s |
 | Deuxième usage | 7 | Recharge un pouvoir à usage unique déjà utilisé (Femme, Cuisinier, Neveu, Garagiste, Garde, Médecin, Agent, Jardinier) |
 | Lampe torche | 3 | La même que celles cachées dans la villa (2 max) |
 | Gilet pare-balles | 4 | Survit à une balle (revolver ou pistolet du Neveu) |
 | Pot-de-vin | 3 | Efface un avertissement de mission ratée |
 | Passe pour la cave | 2 | Ouvre la cave pour soi seul pendant 30 s |
+| Jeton de téléphone | 5 | 1 seul par soirée. Au bureau, seul : appel anonyme, puis la rumeur écrite dans le chat est envoyée à tous sans le nom |
 
 Tout se règle dans `marchand` de `config.yml` ou dans `/mafia config` → bouton émeraude « Le Marchand et l'or » :
-or gagné, prix, nombre d'achats max (0 = retiré de la vente), qui peut acheter le revolver, portée, brillance du tireur.
+or gagné, prix, nombre d'achats max par joueur (0 = retiré de la vente), stock de la soirée (0 = illimité), qui peut acheter le revolver, portée, brillance du tireur.
 
 ## Régler la partie : `/mafia config`
 
