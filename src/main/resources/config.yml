@@ -282,6 +282,22 @@ resource-pack:
   # Pour héberger le pack ailleurs (ex. lien direct vers le zip) : le serveur web n'est alors pas démarré.
   url-publique: ""
 
+# Chat vocal de proximité. Il faut le plugin Simple Voice Chat sur le serveur (dossier plugins)
+# et le mod Simple Voice Chat chez chaque joueur (Fabric). Sans le plugin, tout ceci est ignoré.
+vocal:
+  actif: true
+  # Distance (en blocs) à laquelle les vivants s'entendent. Garde max_voice_distance de
+  # plugins/voicechat/voicechat-server.properties au moins aussi grand.
+  distance: 20
+  # Pendant la coupure de courant, on n'entend plus que les invités tout proches.
+  distance-coupure: 6
+  # Quand un joueur chuchote (touche du mod).
+  distance-chuchotement: 4
+  # Les morts et les arrêtés ne parlent qu'entre eux, partout dans la villa. Ici : entendent-ils les vivants ?
+  morts-entendent-vivants: true
+  # Message aux joueurs qui n'ont pas le mod, avec le lien de téléchargement.
+  rappel-sans-mod: true
+
 # Ambiance de la soirée (musiques et bruits du resource pack, particules, orage).
 ambiance:
   # Musiques (lounge à l'apéritif, valse au dîner, tension au départ et pendant la coupure) et sons des events.
