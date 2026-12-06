@@ -8,6 +8,7 @@ import fr.lorens.mafiamc.model.GamePlayer;
 import fr.lorens.mafiamc.model.Role;
 import fr.lorens.mafiamc.model.Room;
 import fr.lorens.mafiamc.util.Msg;
+import fr.lorens.mafiamc.villa.VillaBuilder;
 import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -30,11 +31,13 @@ public class MafiaCommand implements TabExecutor {
     private final Arena arena;
     private final Map<UUID, Location> pos1 = new HashMap<>();
     private final Map<UUID, Location> pos2 = new HashMap<>();
+    private final VillaBuilder villa;
 
     public MafiaCommand(MafiaPlugin plugin, Game game, Arena arena) {
         this.plugin = plugin;
         this.game = game;
         this.arena = arena;
+        this.villa = new VillaBuilder(plugin, arena);
     }
 
     @Override
@@ -99,6 +102,7 @@ public class MafiaCommand implements TabExecutor {
         Msg.raw(s, "<yellow>/mafia indic <joueur></yellow> <gray>: (Inspecteur) envoyer tes soupçons à l'Agent");
         if (s.hasPermission("mafia.admin")) {
             Msg.raw(s, "<yellow>/mafia start [force]</yellow> <gray>| <yellow>stop</yellow>");
+            Msg.raw(s, "<yellow>/mafia admin villa</yellow> <gray>: construit la villa toute prête depuis ta position");
             Msg.raw(s, "<yellow>/mafia admin pos1|pos2</yellow> <gray>: sélection à ta position");
             Msg.raw(s, "<yellow>/mafia admin piece <nom></yellow> <gray>: enregistre la sélection comme pièce");
             Msg.raw(s, "<yellow>/mafia admin point <nom></yellow> <gray>: enregistre ta position comme point");
@@ -207,6 +211,24 @@ public class MafiaCommand implements TabExecutor {
                 }
                 Msg.send(p, "<green>Passage " + args[1] + " : " + args[2] + " enregistré.");
             }
+            case "villa" -> {
+                if (game.state() != Game.State.LOBBY) {
+                    Msg.send(p, "<red>Impossible pendant une partie.");
+                    return;
+                }
+                Location origin = VillaBuilder.originFor(here);
+                if (args.length < 2 || !args[1].equalsIgnoreCase("confirmer")) {
+                    Msg.send(p, "Tu es au coin nord-ouest du domaine. " + VillaBuilder.describe(origin));
+                    String error = VillaBuilder.check(origin);
+                    if (error != null) {
+                        Msg.send(p, "<red>" + error);
+                    } else {
+                        Msg.send(p, "Tape <yellow>/mafia admin villa confirmer</yellow> pour construire (arena.yml sera remplacé).");
+                    }
+                    return;
+                }
+                villa.build(p, origin);
+            }
             default -> help(p);
         }
     }
@@ -236,12 +258,13 @@ public class MafiaCommand implements TabExecutor {
             }
         } else if (args[0].equalsIgnoreCase("admin") && admin) {
             if (args.length == 2) {
-                options.addAll(List.of("pos1", "pos2", "piece", "point", "passage", "check", "reload"));
+                options.addAll(List.of("villa", "pos1", "pos2", "piece", "point", "passage", "check", "reload"));
             } else if (args.length == 3) {
                 switch (args[1].toLowerCase(Locale.ROOT)) {
                     case "piece" -> options.addAll(roomKeys());
                     case "point" -> options.addAll(List.of(Arena.POINTS));
                     case "passage" -> options.addAll(List.of(Arena.PASSAGES));
+                    case "villa" -> options.add("confirmer");
                     default -> {
                     }
                 }
