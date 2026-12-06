@@ -36,6 +36,11 @@ public enum Room {
         return displayName;
     }
 
+    /** Les pièces ajoutées pour la grande villa sont facultatives : sans elles, leurs missions ne sortent pas. */
+    public boolean required() {
+        return ordinal() <= SALLE_DE_BAIN.ordinal();
+    }
+
     public static Room fromKey(String key) {
         String k = key.toLowerCase(Locale.ROOT);
         for (Room room : values()) {

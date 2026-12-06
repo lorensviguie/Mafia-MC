@@ -199,7 +199,7 @@ public class Arena {
     public List<String> missing() {
         List<String> missing = new ArrayList<>();
         for (Room room : Room.values()) {
-            if (!rooms.containsKey(room)) {
+            if (room.required() && !rooms.containsKey(room)) {
                 missing.add("pièce " + room.key());
             }
         }
