@@ -134,15 +134,17 @@ puis relancer la commande.
 
 ## La salle d'attente : `/mafia admin lobby`
 
-Une petite salle à part (« l'Antichambre ») où les joueurs attendent la soirée et reviennent après les révélations :
-sol en damier, longue table de 30 couverts avec la place du Parrain, cheminée, cave à vin, et au fond le
-**tableau des camps** (Mafia, Traîtres, Police, Neutres, avec leur objectif sur des panneaux).
+Une salle à part (« l'Antichambre », 35 × 25 blocs) où les joueurs attendent la soirée et reviennent après les
+révélations : sol en damier, grande table de 38 couverts avec la place du Parrain, cheminée et fauteuils, petit salon,
+bar, cave à vin, et au fond le **tableau des camps** (Mafia, Traîtres, Police, Neutres : objectif et exemples de rôles).
 
 ![Salle d'attente](docs/lobby/apercu.png)
 
-1. Va à l'écart de la villa (à côté du domaine, ou dans le ciel), là où sera le coin nord-ouest de la salle.
-2. `/mafia admin lobby` montre la zone (23 × 17 blocs, 8 de haut), `/mafia admin lobby confirmer` la construit
-   et enregistre le point `lobby`. Reconstruire la villa garde ce point.
+1. `/mafia admin lobby` montre où la salle sera posée : **toute seule, à l'écart du domaine** (40 blocs à l'ouest,
+   30 blocs en hauteur), sans rien toucher de la villa. `/mafia admin lobby confirmer` la construit et enregistre le point `lobby`.
+2. `/mafia admin lobby ici [confirmer]` la pose à ta position à la place, mais refuse si elle empiète sur le domaine.
+3. Reconstruire la villa garde la salle et son point. `/mafia admin villa reconstruire confirmer` refait la villa à sa
+   place actuelle (utile pour réparer ce qu'une ancienne salle d'attente aurait abîmé).
 
 Dans la salle :
 - à la connexion, chaque joueur arrive dans la salle et prend place à table d'office (sauf en créatif/spectateur) ;
