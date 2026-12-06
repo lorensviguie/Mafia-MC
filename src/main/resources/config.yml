@@ -219,3 +219,16 @@ resource-pack:
   hote: ""
   # Pour héberger le pack ailleurs (ex. lien direct vers le zip) : le serveur web n'est alors pas démarré.
   url-publique: ""
+
+# Ambiance de la soirée (musiques et bruits du resource pack, particules, orage).
+ambiance:
+  # Musiques (lounge à l'apéritif, valse au dîner, tension au départ et pendant la coupure) et sons des events.
+  sons: true
+  # Volumes de 0 à 1. La musique passe par la catégorie « Juke-box/Blocs musicaux » des options du joueur,
+  # le fond des pièces par « Ambiance/Environnement ».
+  volume-musique: 0.5
+  volume-ambiance: 0.6
+  # Lucioles dehors, fumée de cigare, vapeur en cuisine, gouttes dans la cave, sang, étincelles.
+  particules: true
+  # Un orage éclate au service du dessert (pluie, éclairs au loin, sans dégâts).
+  orage: true

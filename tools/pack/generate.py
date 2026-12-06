@@ -2,7 +2,7 @@
 """
 Génère le resource pack du Repas de la Mafia dans src/main/pack/.
 
-  python3 tools/pack/generate.py
+  python3 tools/pack/generate.py      (il faut Pillow, numpy et ffmpeg)
 
 Tout est dessiné par ce script (pixel art et modèles 3D en cubes) : modifier ici,
 relancer, puis recompiler le plugin (Gradle zippe src/main/pack dans le jar).
@@ -634,6 +634,9 @@ def main():
     item_sprites()
     fonts()
     pack_meta()
+    import sounds  # musiques et ambiances (numpy + ffmpeg)
+    for key, seconds in sounds.build(OUT, NS).items():
+        print(f"  son {key} : {seconds} s")
     files = sorted(p.relative_to(OUT).as_posix() for p in OUT.rglob("*") if p.is_file())
     print(f"{len(files)} fichiers dans {OUT.relative_to(ROOT)}")
 

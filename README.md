@@ -34,6 +34,19 @@ Il ajoute :
 |---|---|
 | ![Modèles](docs/pack/apercu-modeles.png) | ![Interface](docs/pack/apercu-interface.png) |
 
+**Ambiance sonore et visuelle** (section `ambiance` de `config.yml`, ou `/mafia config`) : toutes les musiques
+et tous les bruits sont composés par `tools/pack/sounds.py` (synthèse, aucun sample extérieur, donc libres de droits).
+
+| Moment | Ce qu'on entend et voit |
+|---|---|
+| Apéritif et dessert | lounge jazz (contrebasse, piano électrique, balais) |
+| Entrée et plat | valse sicilienne (guitare, mandoline en trémolo, cordes) |
+| Départ, coupure de courant | battements de cœur et cordes dissonantes |
+| Dans chaque pièce | brouhaha au salon, à la salle à manger et au bar ; pendule du hall ; friture en cuisine ; gouttes dans la cave ; feu au fumoir, à la bibliothèque et au bureau ; grillons et lucioles dehors ; vent dans les vignes |
+| Events | cloche du dîner, verres qui trinquent (toasts), coup de théâtre et éclaboussure à chaque mort, courant qui saute puis revient, sirènes de la descente de police |
+| Dessert | un orage éclate (pluie, éclairs au loin, sans dégâts) |
+| Révélation | montée orchestrale finale |
+
 **Réglages** (`resource-pack` dans `config.yml`) : le pack est servi par un petit serveur web intégré, sur le port **8165**.
 Ce port doit être joignable par les joueurs : avec Docker, ajoute `- "8165:8165"` aux `ports` ; pour des amis à distance,
 ouvre-le aussi sur ta box. L'adresse donnée aux joueurs est celle qu'ils ont tapée pour rejoindre le serveur
@@ -45,7 +58,7 @@ ouvre-le aussi sur ta box. L'adresse donnée aux joueurs est celle qu'ils ont ta
 - `/mafia admin pack` te renvoie le pack.
 
 **Modifier le pack** : tout est dessiné par `tools/pack/generate.py` (pixel art et modèles en cubes).
-Lance `python3 tools/pack/generate.py` (il faut Pillow), puis recompile : Gradle range `src/main/pack` dans le jar.
+Lance `python3 tools/pack/generate.py` (il faut Pillow, numpy et ffmpeg), puis recompile : Gradle range `src/main/pack` dans le jar.
 
 ## La villa toute prête : `/mafia admin villa`
 

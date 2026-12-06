@@ -61,6 +61,9 @@ public class ConfigMenu implements InventoryHolder {
         SETTINGS.put(41, new Setting("regles.cambrioleur-doit-etre-au-hall", Material.CHEST, "Le Cambrioleur doit être au hall", "", true, 0, 0, 0));
         SETTINGS.put(42, new Setting("guidage.faisceau", Material.BEACON, "Faisceau au-dessus des missions", "", true, 0, 0, 0));
         SETTINGS.put(43, new Setting("regles.fantomes-spectateurs", Material.PHANTOM_MEMBRANE, "Les morts deviennent fantômes", "", true, 0, 0, 0));
+        SETTINGS.put(46, new Setting("ambiance.sons", Material.JUKEBOX, "Musiques et bruits d'ambiance", "", true, 0, 0, 0));
+        SETTINGS.put(47, new Setting("ambiance.orage", Material.LIGHTNING_ROD, "Orage au dessert", "", true, 0, 0, 0));
+        SETTINGS.put(48, new Setting("ambiance.particules", Material.FIREWORK_STAR, "Particules d'ambiance", "", true, 0, 0, 0));
     }
 
     private static final Map<Role, Material> ICONS = new EnumMap<>(Role.class);

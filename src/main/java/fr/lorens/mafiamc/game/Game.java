@@ -1,6 +1,7 @@
 package fr.lorens.mafiamc.game;
 
 import fr.lorens.mafiamc.MafiaPlugin;
+import fr.lorens.mafiamc.ambiance.Ambiance;
 import fr.lorens.mafiamc.arena.Arena;
 import fr.lorens.mafiamc.hud.Hud;
 import fr.lorens.mafiamc.night.Night;
@@ -94,6 +95,7 @@ public class Game {
     private final Set<GameLog.Kill> photographed = new java.util.HashSet<>();
     private final Night night = new Night(this);
     private final Corpses corpses = new Corpses();
+    private final Ambiance ambiance = new Ambiance(this);
 
     public Game(MafiaPlugin plugin, Arena arena) {
         this.plugin = plugin;
@@ -110,6 +112,7 @@ public class Game {
     public FileConfiguration cfg() { return plugin.getConfig(); }
     public Powers powers() { return powers; }
     public Night night() { return night; }
+    public Ambiance ambiance() { return ambiance; }
     public Set<GameLog.Kill> photographed() { return photographed; }
     public State state() { return state; }
     public boolean running() { return state == State.RUNNING; }
@@ -261,6 +264,7 @@ public class Game {
         hud.start();
         hud.secondTick();
         night.start();
+        ambiance.start();
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         return null;
     }
@@ -505,6 +509,9 @@ public class Game {
     }
 
     private void runTimeline() {
+        if (activeGathering != null && activeGathering.key().equals("toast-ouverture") && second == gatheringDeadline) {
+            ambiance.toast();
+        }
         int before = t("deroule.annonce-avant");
         for (TimedEvent e : schedule) {
             if (before > 0 && second == e.second() - before && !e.key().equals("fin")) {
@@ -549,7 +556,10 @@ public class Game {
                 fumoirOpenUntil = second + t("deroule.fumoir-ouvert-cartes");
                 announce(e.name(), "Le premier arrivé au fumoir gagne un petit quelque chose…");
             }
-            case "dernier-toast" -> announce("Dernier toast !", "Levez vos verres");
+            case "dernier-toast" -> {
+                announce("Dernier toast !", "Levez vos verres");
+                ambiance.toast();
+            }
             case "fin" -> {
             }
             default -> {
@@ -574,7 +584,9 @@ public class Game {
                     Msg.mm("<yellow>Tout le monde dans " + e.room().displayName() + " <gray>(" + seconds + " s)"),
                     Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(500))));
         }
-        playAll(Sound.BLOCK_BELL_USE, 1f, 0.8f);
+        if (!ambiance.gathering()) {
+            playAll(Sound.BLOCK_BELL_USE, 1f, 0.8f);
+        }
         String penalty = e.key().equals("depart") ? "" : " Les absents recevront un avertissement.";
         broadcast("<gold><b>" + e.name() + "</b></gold> : tout le monde dans <yellow>" + e.room().displayName()
                 + "</yellow> avant " + Msg.time(deadline) + "." + penalty);
@@ -824,6 +836,7 @@ public class Game {
         if (blackoutUntil > 0 && second >= blackoutUntil) {
             blackoutUntil = 0;
             broadcast("<yellow>La lumière revient.");
+            ambiance.blackoutEnd();
         }
         // Bonus de la partie de cartes : la clé ancienne pour le premier arrivé au fumoir
         if (fumoirOpenUntil > second && !cardsBonusGiven) {
@@ -868,6 +881,7 @@ public class Game {
         }
         hud.secondTick();
         night.secondTick();
+        ambiance.secondTick();
     }
 
     private void consigliereReveal() {
@@ -1014,10 +1028,12 @@ public class Game {
         Room room = p == null ? null : arena.roomAt(p.getLocation());
         channels.remove(victim.uuid());
         boolean announce = cfg().getBoolean("regles.annoncer-les-morts");
-        if (p != null && !cause.startsWith("expulsé")) {
-            boolean blood = !cause.contains("empoisonn") && !cause.contains("étrangl");
+        boolean expelled = cause.startsWith("expulsé");
+        boolean blood = !cause.contains("empoisonn") && !cause.contains("étrangl");
+        if (p != null && !expelled) {
             corpses.spawn(p.getLocation(), victim.uuid(),
                     announce ? "<dark_red>" + Glyphs.skull() + " " + victim.name() : null, blood);
+            ambiance.death(p, announce, blood);
         }
         if (p != null) {
             p.showTitle(Title.title(Msg.mm("<dark_red>Tu es mort"), Msg.mm("<gray>" + capitalize(cause))));
@@ -1094,6 +1110,9 @@ public class Game {
             if (bossBar != null) {
                 p.showBossBar(bossBar);
             }
+            if (state == State.RUNNING) {
+                ambiance.rejoin(p);
+            }
         }
     }
 
@@ -1108,6 +1127,7 @@ public class Game {
         state = State.ENDING;
         channels.clear();
         descentAgent = null;
+        ambiance.revelation();
         EndScreen.reveal(this);
         int delay = t("fin-retour-lobby");
         Bukkit.getScheduler().runTaskLater(plugin, this::reset, delay * 20L);
@@ -1135,6 +1155,7 @@ public class Game {
         if (hud != null) {
             hud.stop();
             night.stop();
+            ambiance.stop();
             hud = null;
         }
         corpses.clear();
