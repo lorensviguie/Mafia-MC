@@ -1,0 +1,99 @@
+# ============================================================
+#  Le Repas de la Mafia : règles de la partie
+#  Les zones de la villa (pièces, points, passages) sont dans
+#  arena.yml et se règlent en jeu avec /mafia admin.
+#  Tous les temps sont en secondes depuis le début de la partie.
+# ============================================================
+
+joueurs:
+  minimum: 6
+  maximum: 20
+  # À partir de ce nombre de joueurs, la Police (2 joueurs) est ajoutée.
+  police-a-partir-de: 7
+  # À partir de ce nombre de joueurs, le Cambrioleur (neutre) est ajouté.
+  neutre-a-partir-de: 9
+  # Nombre de Traîtres = arrondi(joueurs * ratio), au moins 2.
+  ratio-traitres: 0.25
+
+# Déroulé du repas (events génériques).
+deroule:
+  toast-ouverture: 150
+  service-entree: 180
+  livraison-vin: 300
+  service-plat: 420
+  partie-de-cartes: 540
+  service-dessert: 660
+  # Délai entre le service du dessert et le dernier toast.
+  dernier-toast-apres: 30
+  depart: 810
+  fin: 900
+  # Temps laissé pour rejoindre la pièce lors d'un service ou d'un toast.
+  rassemblement: 30
+  cave-ouverte-livraison: 60
+  fumoir-ouvert-cartes: 120
+
+# Pièces fermées à clé hors events (clés : voir arena.yml).
+pieces-fermees: [cave, fumoir]
+
+missions:
+  intervalle: 90
+  duree: 80
+  # Temps à passer dans la pièce pour valider la mission.
+  temps-sur-place: 3
+  # Un joueur qui rate sa mission brille pendant ce temps.
+  brillance: 20
+  # Chance de trouver la clé ancienne en réussissant une mission (si personne ne l'a).
+  chance-cle-ancienne: 0.10
+
+actions:
+  # Une action qui tue, sabote ou vole doit être tenue seul dans la pièce pendant ce temps.
+  canalisation: 5
+  canalisation-coffre: 8
+  # Distance max (blocs) pour interagir avec un point (coffre, code, registre, porte de passage).
+  rayon-interaction: 2.5
+
+roles:
+  femme:
+    fenetre-debut: 180
+    fenetre-fin: 660
+    toast-apres: 30
+  cuisinier:
+    fenetre-debut: 300
+    fenetre-fin: 420
+  neveu:
+    fenetre-debut: 180
+    fenetre-fin: 810
+    coupure: 20
+  chauffeur:
+    fenetre-debut: 180
+    fenetre-fin: 660
+    mission-parrain: 90
+  agent:
+    fenetre-debut: 660
+    fenetre-fin: 810
+    temps-pour-choisir: 30
+  inspecteur:
+    delai-entre-appels: 60
+  garde:
+    passages-ouverts: 60
+    etranglements-max: 1
+  soldat:
+    cave-ouverte: 30
+    recharge: 120
+
+# Réponses par défaut aux questions ouvertes du game design.
+regles:
+  # Q1 : la Mafia doit-elle aussi tuer tous les Traîtres pour gagner ?
+  #      false = garder le Parrain vivant et libre suffit (tuer tous les Traîtres = "victoire totale").
+  mafia-doit-tuer-tous-les-traitres: false
+  # Q2 : si l'Agent infiltré arrête la mauvaise personne, la Police a perdu.
+  police-perd-si-mauvaise-arrestation: true
+  # Q3 : les morts et les arrêtés deviennent des fantômes spectateurs, qui ne parlent qu'entre eux.
+  fantomes-spectateurs: true
+  # Annoncer les morts à tout le monde (nom et pièce, sans la cause).
+  annoncer-les-morts: true
+  # Le Cambrioleur doit être au hall d'entrée à la fin pour "repartir" avec le butin.
+  cambrioleur-doit-etre-au-hall: true
+
+# Temps d'affichage de l'écran de fin avant le retour au lobby.
+fin-retour-lobby: 30

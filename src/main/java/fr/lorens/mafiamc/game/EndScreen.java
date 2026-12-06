@@ -1,0 +1,147 @@
+package fr.lorens.mafiamc.game;
+
+import fr.lorens.mafiamc.model.Camp;
+import fr.lorens.mafiamc.model.GamePlayer;
+import fr.lorens.mafiamc.model.Role;
+import fr.lorens.mafiamc.util.Msg;
+import net.kyori.adventure.title.Title;
+import org.bukkit.Sound;
+import org.bukkit.entity.Player;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Écran de fin de soirée : rôles, morts, camps gagnants et récap. */
+public final class EndScreen {
+
+    private EndScreen() {
+    }
+
+    public record Result(List<Camp> winners, String summary) {
+    }
+
+    public static Result compute(Game game) {
+        List<Camp> winners = new ArrayList<>();
+        List<String> lines = new ArrayList<>();
+        GamePlayer parrain = game.byRole(Role.PARRAIN);
+        GamePlayer.Status status = parrain == null ? GamePlayer.Status.DEAD : parrain.status();
+
+        boolean traitorsAllDead = true;
+        for (GamePlayer t : game.byCamp(Camp.TRAITRES)) {
+            if (t.isAlive()) {
+                traitorsAllDead = false;
+            }
+        }
+        boolean mafiaNeedsKills = game.cfg().getBoolean("regles.mafia-doit-tuer-tous-les-traitres");
+
+        switch (status) {
+            case ALIVE -> {
+                if (!mafiaNeedsKills || traitorsAllDead) {
+                    winners.add(Camp.MAFIA);
+                    lines.add(traitorsAllDead
+                            ? "La Mafia gagne avec une <b>victoire totale</b> : le Parrain est sain et sauf et tous les Traîtres sont morts."
+                            : "La Mafia gagne : le Parrain est vivant et libre.");
+                } else {
+                    lines.add("La Mafia perd : le Parrain est vivant, mais des Traîtres ont survécu.");
+                }
+                lines.add("Les Traîtres perdent, ils n'ont pas tué le Parrain.");
+            }
+            case DEAD, LEFT -> {
+                winners.add(Camp.TRAITRES);
+                lines.add("Les Traîtres gagnent : le Parrain est mort.");
+            }
+            case ARRESTED -> {
+                lines.add("La Mafia perd, son Parrain est arrêté. Les Traîtres perdent aussi, ils ne l'ont pas tué.");
+            }
+        }
+
+        boolean hasPolice = !game.byCamp(Camp.POLICE).isEmpty();
+        if (hasPolice) {
+            if (status == GamePlayer.Status.ARRESTED && !game.policeFailed()) {
+                winners.add(Camp.POLICE);
+                lines.add("La Police gagne : le Parrain est arrêté.");
+            } else if (game.policeFailed()) {
+                lines.add("La Police perd : elle a arrêté la mauvaise personne.");
+            } else {
+                lines.add("La Police perd : le Parrain n'a pas été arrêté.");
+            }
+        }
+
+        GamePlayer burglar = game.byRole(Role.CAMBRIOLEUR);
+        if (burglar != null) {
+            boolean hallOk = !game.cfg().getBoolean("regles.cambrioleur-doit-etre-au-hall") || game.inHall(burglar);
+            if (game.safeOpened() && burglar.isAlive() && hallOk) {
+                winners.add(Camp.NEUTRE);
+                lines.add("Le Cambrioleur gagne : il repart avec le contenu du coffre.");
+            } else {
+                lines.add("Le Cambrioleur perd : il ne repart pas avec le butin.");
+            }
+        }
+        return new Result(winners, String.join("\n", lines));
+    }
+
+    public static void reveal(Game game) {
+        Result result = compute(game);
+        List<String> out = new ArrayList<>();
+        GamePlayer parrain = game.byRole(Role.PARRAIN);
+        String host = parrain == null ? "le Parrain" : "Don " + parrain.name();
+
+        out.add("<dark_gray>═══════════════════════════════");
+        out.add("<gold><b>Fin de la soirée chez " + host + "</b>");
+        out.add("");
+        out.add("<yellow><b>Les rôles</b>");
+        for (GamePlayer gp : game.players()) {
+            String c = gp.camp().colorTag();
+            out.add(" <" + c + ">" + gp.name() + "</" + c + "> <gray>: " + gp.role().displayName() + statusText(gp));
+        }
+        out.add("");
+        out.add("<yellow><b>Qui a tué qui</b>");
+        if (game.log().kills().isEmpty()) {
+            out.add(" <gray>Personne n'est mort ce soir.");
+        }
+        for (GameLog.Kill k : game.log().kills()) {
+            GamePlayer victim = game.get(k.victim());
+            GamePlayer killer = k.killer() == null ? null : game.get(k.killer());
+            out.add(" <gray>" + Msg.time(k.second()) + "</gray> <white>" + (killer == null ? "?" : killer.name() + " (" + killer.role().displayName() + ")")
+                    + "</white> <gray>→</gray> <red>" + (victim == null ? "?" : victim.name()) + "</red> <gray>: " + k.cause());
+        }
+        out.add("");
+        out.add("<yellow><b>Le récap</b>");
+        for (GameLog.Entry e : game.log().entries()) {
+            out.add(" <gray>" + Msg.time(e.second()) + "</gray> <white>" + e.text());
+        }
+        out.add("");
+        String winners = result.winners().isEmpty() ? "personne" : String.join(" et ",
+                result.winners().stream().map(Camp::displayName).toList());
+        out.add("<gold><b>Gagnants : " + winners + ".</b>");
+        for (String line : result.summary().split("\n")) {
+            out.add(" <gray>" + line);
+        }
+        out.add("<dark_gray>═══════════════════════════════");
+
+        for (GamePlayer gp : game.players()) {
+            Player p = gp.player();
+            if (p == null) {
+                continue;
+            }
+            for (String line : out) {
+                Msg.raw(p, line);
+            }
+            boolean won = result.winners().contains(gp.camp());
+            p.showTitle(Title.title(
+                    Msg.mm(won ? "<gold>Victoire !" : "<red>Défaite"),
+                    Msg.mm("<gray>Gagnants : " + winners)));
+            p.playSound(p.getLocation(), won ? Sound.UI_TOAST_CHALLENGE_COMPLETE : Sound.ENTITY_VILLAGER_NO, 1f, 1f);
+        }
+        game.plugin().getLogger().info("Partie terminée. Gagnants : " + winners);
+    }
+
+    private static String statusText(GamePlayer gp) {
+        return switch (gp.status()) {
+            case ALIVE -> "";
+            case DEAD -> " <dark_red>(mort)";
+            case ARRESTED -> " <blue>(arrêté)";
+            case LEFT -> " <dark_gray>(parti)";
+        };
+    }
+}

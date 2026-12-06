@@ -1,0 +1,256 @@
+package fr.lorens.mafiamc.command;
+
+import fr.lorens.mafiamc.MafiaPlugin;
+import fr.lorens.mafiamc.arena.Arena;
+import fr.lorens.mafiamc.arena.Passage;
+import fr.lorens.mafiamc.game.Game;
+import fr.lorens.mafiamc.model.GamePlayer;
+import fr.lorens.mafiamc.model.Role;
+import fr.lorens.mafiamc.model.Room;
+import fr.lorens.mafiamc.util.Msg;
+import org.bukkit.Location;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+public class MafiaCommand implements TabExecutor {
+
+    private final MafiaPlugin plugin;
+    private final Game game;
+    private final Arena arena;
+    private final Map<UUID, Location> pos1 = new HashMap<>();
+    private final Map<UUID, Location> pos2 = new HashMap<>();
+
+    public MafiaCommand(MafiaPlugin plugin, Game game, Arena arena) {
+        this.plugin = plugin;
+        this.game = game;
+        this.arena = arena;
+    }
+
+    @Override
+    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, String @NotNull [] args) {
+        String sub = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
+        switch (sub) {
+            case "join" -> {
+                if (sender instanceof Player p) {
+                    game.join(p);
+                }
+            }
+            case "leave" -> {
+                if (sender instanceof Player p) {
+                    game.leave(p);
+                }
+            }
+            case "role" -> {
+                GamePlayer gp = sender instanceof Player p ? game.get(p) : null;
+                if (gp == null || !game.running()) {
+                    Msg.send(sender, "<red>Tu n'es pas dans une partie.");
+                } else {
+                    game.revealRole(gp);
+                }
+            }
+            case "indic" -> indic(sender, args);
+            case "start" -> {
+                if (!admin(sender)) {
+                    return true;
+                }
+                boolean force = args.length > 1 && args[1].equalsIgnoreCase("force");
+                String error = game.start(force);
+                Msg.send(sender, error == null ? "<green>La soirée commence !" : "<red>" + error);
+            }
+            case "stop" -> {
+                if (admin(sender)) {
+                    game.stop();
+                    Msg.send(sender, "Partie arrêtée.");
+                }
+            }
+            case "admin" -> {
+                if (admin(sender)) {
+                    admin(sender, Arrays.copyOfRange(args, 1, args.length));
+                }
+            }
+            default -> help(sender);
+        }
+        return true;
+    }
+
+    private boolean admin(CommandSender sender) {
+        if (!sender.hasPermission("mafia.admin")) {
+            Msg.send(sender, "<red>Tu n'as pas la permission.");
+            return false;
+        }
+        return true;
+    }
+
+    private void help(CommandSender s) {
+        Msg.raw(s, "<gold><b>Le Repas de la Mafia</b>");
+        Msg.raw(s, "<yellow>/mafia join</yellow> <gray>| <yellow>leave</yellow> : rejoindre ou quitter la table");
+        Msg.raw(s, "<yellow>/mafia role</yellow> <gray>: revoir ton rôle et ce que tu sais");
+        Msg.raw(s, "<yellow>/mafia indic <joueur></yellow> <gray>: (Inspecteur) envoyer tes soupçons à l'Agent");
+        if (s.hasPermission("mafia.admin")) {
+            Msg.raw(s, "<yellow>/mafia start [force]</yellow> <gray>| <yellow>stop</yellow>");
+            Msg.raw(s, "<yellow>/mafia admin pos1|pos2</yellow> <gray>: sélection à ta position");
+            Msg.raw(s, "<yellow>/mafia admin piece <nom></yellow> <gray>: enregistre la sélection comme pièce");
+            Msg.raw(s, "<yellow>/mafia admin point <nom></yellow> <gray>: enregistre ta position comme point");
+            Msg.raw(s, "<yellow>/mafia admin passage <id> <zone|porte-a|porte-b|dedans-a|dedans-b></yellow>");
+            Msg.raw(s, "<yellow>/mafia admin check</yellow> <gray>| <yellow>reload</yellow>");
+        }
+    }
+
+    private void indic(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player p) || !game.running()) {
+            return;
+        }
+        GamePlayer gp = game.get(p);
+        if (gp == null || !gp.isAlive() || gp.role() != Role.INSPECTEUR) {
+            Msg.send(p, "<red>Seul l'Inspecteur peut faire ça.");
+            return;
+        }
+        GamePlayer agent = game.byRole(Role.AGENT);
+        if (agent == null || !gp.known().contains(agent.uuid())) {
+            Msg.send(p, "<red>Tu ne sais pas encore qui est l'Agent infiltré.");
+            return;
+        }
+        if (args.length < 2) {
+            Msg.send(p, "<red>Usage : /mafia indic <joueur>");
+            return;
+        }
+        if (!agent.isAlive() || agent.player() == null) {
+            Msg.send(p, "<red>L'Agent infiltré ne peut plus te répondre.");
+            return;
+        }
+        String suspect = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
+        Msg.send(agent.player(), "<blue>Message du commissariat :</blue> l'Inspecteur soupçonne <yellow>" + suspect + "</yellow>.");
+        Msg.send(p, "<green>Message transmis à l'Agent infiltré.");
+        game.log().add(game.second(), "L'Inspecteur passe ses soupçons à l'Agent : " + suspect + ".");
+    }
+
+    private void admin(CommandSender sender, String[] args) {
+        if (args.length == 0) {
+            help(sender);
+            return;
+        }
+        String sub = args[0].toLowerCase(Locale.ROOT);
+        if (sub.equals("check")) {
+            List<String> missing = arena.missing();
+            Msg.send(sender, missing.isEmpty() ? "<green>La villa est prête." : "<red>Il manque : " + String.join(", ", missing));
+            return;
+        }
+        if (sub.equals("reload")) {
+            plugin.reloadConfig();
+            arena.load();
+            Msg.send(sender, "<green>Configuration rechargée.");
+            return;
+        }
+        if (!(sender instanceof Player p)) {
+            Msg.send(sender, "<red>Commande à faire en jeu.");
+            return;
+        }
+        Location here = p.getLocation();
+        switch (sub) {
+            case "pos1" -> {
+                pos1.put(p.getUniqueId(), here.toBlockLocation());
+                Msg.send(p, "Position 1 : " + here.getBlockX() + " " + here.getBlockY() + " " + here.getBlockZ());
+            }
+            case "pos2" -> {
+                pos2.put(p.getUniqueId(), here.toBlockLocation());
+                Msg.send(p, "Position 2 : " + here.getBlockX() + " " + here.getBlockY() + " " + here.getBlockZ());
+            }
+            case "piece" -> {
+                Room room = args.length > 1 ? Room.fromKey(args[1]) : null;
+                if (room == null) {
+                    Msg.send(p, "<red>Pièces : " + String.join(", ", roomKeys()));
+                    return;
+                }
+                Location a = pos1.get(p.getUniqueId());
+                Location b = pos2.get(p.getUniqueId());
+                if (a == null || b == null) {
+                    Msg.send(p, "<red>Fais d'abord /mafia admin pos1 et pos2.");
+                    return;
+                }
+                arena.setRoom(room, a, b);
+                Msg.send(p, "<green>Pièce " + room.key() + " enregistrée.");
+            }
+            case "point" -> {
+                if (args.length < 2 || !Arrays.asList(Arena.POINTS).contains(args[1])) {
+                    Msg.send(p, "<red>Points : " + String.join(", ", Arena.POINTS));
+                    return;
+                }
+                arena.setPoint(args[1], here);
+                Msg.send(p, "<green>Point " + args[1] + " enregistré.");
+            }
+            case "passage" -> {
+                if (args.length < 3 || !arena.passages().containsKey(args[1]) || !Arrays.asList(Passage.PARTS).contains(args[2])) {
+                    Msg.send(p, "<red>Usage : /mafia admin passage <" + String.join("|", Arena.PASSAGES) + "> <" + String.join("|", Passage.PARTS) + ">");
+                    return;
+                }
+                if (args[2].equals("zone")) {
+                    Location a = pos1.get(p.getUniqueId());
+                    Location b = pos2.get(p.getUniqueId());
+                    if (a == null || b == null) {
+                        Msg.send(p, "<red>Fais d'abord /mafia admin pos1 et pos2.");
+                        return;
+                    }
+                    arena.setPassageRegion(args[1], a, b);
+                } else {
+                    arena.setPassagePoint(args[1], args[2], here);
+                }
+                Msg.send(p, "<green>Passage " + args[1] + " : " + args[2] + " enregistré.");
+            }
+            default -> help(p);
+        }
+    }
+
+    private List<String> roomKeys() {
+        List<String> keys = new ArrayList<>();
+        for (Room r : Room.values()) {
+            keys.add(r.key());
+        }
+        return keys;
+    }
+
+    @Override
+    public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String alias, String @NotNull [] args) {
+        List<String> options = new ArrayList<>();
+        boolean admin = sender.hasPermission("mafia.admin");
+        if (args.length == 1) {
+            options.addAll(List.of("join", "leave", "role", "indic"));
+            if (admin) {
+                options.addAll(List.of("start", "stop", "admin"));
+            }
+        } else if (args[0].equalsIgnoreCase("start") && args.length == 2) {
+            options.add("force");
+        } else if (args[0].equalsIgnoreCase("indic") && args.length == 2) {
+            for (GamePlayer gp : game.alive()) {
+                options.add(gp.name());
+            }
+        } else if (args[0].equalsIgnoreCase("admin") && admin) {
+            if (args.length == 2) {
+                options.addAll(List.of("pos1", "pos2", "piece", "point", "passage", "check", "reload"));
+            } else if (args.length == 3) {
+                switch (args[1].toLowerCase(Locale.ROOT)) {
+                    case "piece" -> options.addAll(roomKeys());
+                    case "point" -> options.addAll(List.of(Arena.POINTS));
+                    case "passage" -> options.addAll(List.of(Arena.PASSAGES));
+                    default -> {
+                    }
+                }
+            } else if (args.length == 4 && args[1].equalsIgnoreCase("passage")) {
+                options.addAll(List.of(Passage.PARTS));
+            }
+        }
+        String last = args[args.length - 1].toLowerCase(Locale.ROOT);
+        options.removeIf(o -> !o.toLowerCase(Locale.ROOT).startsWith(last));
+        return options;
+    }
+}

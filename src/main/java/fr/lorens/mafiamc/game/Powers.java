@@ -1,0 +1,509 @@
+package fr.lorens.mafiamc.game;
+
+import fr.lorens.mafiamc.arena.Arena;
+import fr.lorens.mafiamc.arena.Passage;
+import fr.lorens.mafiamc.model.Camp;
+import fr.lorens.mafiamc.model.GamePlayer;
+import fr.lorens.mafiamc.model.Mission;
+import fr.lorens.mafiamc.model.Role;
+import fr.lorens.mafiamc.model.Room;
+import fr.lorens.mafiamc.util.Items;
+import fr.lorens.mafiamc.util.Msg;
+import org.bukkit.Location;
+import org.bukkit.Sound;
+import org.bukkit.entity.Player;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.function.Consumer;
+
+/** Les pouvoirs des rôles et les interactions avec la villa. */
+public class Powers {
+
+    private final Game game;
+
+    public Powers(Game game) {
+        this.game = game;
+    }
+
+    private Arena arena() {
+        return game.arena();
+    }
+
+    // ------------------------------------------------------------------
+    // Objets de rôle (clic droit)
+    // ------------------------------------------------------------------
+
+    public void useItem(GamePlayer gp, String item) {
+        Player p = gp.player();
+        if (game.channeling(gp)) {
+            Msg.send(p, "<gray>Tu es déjà occupé.");
+            return;
+        }
+        switch (item) {
+            case Items.POISON_VERRE -> poisonGlass(gp);
+            case Items.POISON_ASSIETTE -> poisonPlate(gp);
+            case Items.PISTOLET -> blackout(gp);
+            case Items.PIEGE -> trapCar(gp);
+            case Items.PASSE_PARTOUT -> openPassages(gp);
+            case Items.CLE_CAVE -> openCave(gp);
+            case Items.INSIGNE -> policeRaid(gp);
+            case Items.CARNET -> phoneCall(gp);
+            case Items.CORDE -> Msg.send(p, "<gray>Dans un passage secret, fais un clic droit sur ta cible.");
+            case Items.CLE_ANCIENNE -> Msg.send(p, "<gray>Fais un clic droit près d'une entrée cachée de passage secret.");
+            default -> {
+            }
+        }
+    }
+
+    private void poisonGlass(GamePlayer gp) {
+        if (!check(gp, Role.FEMME, "roles.femme", Room.BAR)) {
+            return;
+        }
+        chooseTarget(gp, "Empoisonner le verre de…", target -> channel(gp, "Empoisonnement du verre", () -> {
+            gp.powerUsed(true);
+            target.poisonedGlass(true);
+            target.poisonedBy(gp.uuid());
+            int delay = game.t("roles.femme.toast-apres");
+            game.scheduleDrink(game.second() + delay, "le toast à la famille");
+            game.broadcast("<gold>Toast à la famille !</gold> On lève les verres dans " + delay + " s.");
+            game.log().add(game.second(), "La Femme du Parrain (" + gp.name() + ") empoisonne le verre de <b>" + target.name() + "</b>.");
+            Msg.send(gp.player(), "<green>Le verre de " + target.name() + " est empoisonné.");
+        }));
+    }
+
+    private void poisonPlate(GamePlayer gp) {
+        if (!check(gp, Role.CUISINIER, "roles.cuisinier", Room.CUISINE)) {
+            return;
+        }
+        chooseTarget(gp, "Empoisonner l'assiette de…", target -> channel(gp, "Empoisonnement de l'assiette", () -> {
+            gp.powerUsed(true);
+            target.poisonedPlate(true);
+            target.poisonedBy(gp.uuid());
+            game.log().add(game.second(), "Le Cuisinier (" + gp.name() + ") empoisonne l'assiette de <b>" + target.name() + "</b>.");
+            Msg.send(gp.player(), "<green>L'assiette de " + target.name() + " sera servie au plat principal.");
+        }));
+    }
+
+    private void blackout(GamePlayer gp) {
+        if (game.blackout()) {
+            Msg.send(gp.player(), "<gray>Clic droit sur un joueur dans la même pièce pour tirer.");
+            return;
+        }
+        if (!check(gp, Role.NEVEU, "roles.neveu", Room.CAVE)) {
+            return;
+        }
+        channel(gp, "Sabotage du tableau électrique", () -> {
+            gp.powerUsed(true);
+            int seconds = game.t("roles.neveu.coupure");
+            game.blackout(seconds);
+            for (GamePlayer other : game.alive()) {
+                if (other == gp) {
+                    continue;
+                }
+                other.player().addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, seconds * 20, 0, false, false, false));
+                other.player().addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, seconds * 20, 0, false, false, false));
+            }
+            game.playAll(Sound.BLOCK_LEVER_CLICK, 1f, 0.5f);
+            game.broadcast("<dark_gray>Coupure de courant !</dark_gray> Noir total pendant " + seconds + " s…");
+            game.log().add(game.second(), "Le Neveu (" + gp.name() + ") coupe le courant.");
+            Msg.send(gp.player(), "<gold>Le courant est coupé.</gold> Rejoins ta cible et fais un clic droit sur elle avec le pistolet.");
+        });
+    }
+
+    private void trapCar(GamePlayer gp) {
+        if (!check(gp, Role.CHAUFFEUR, "roles.chauffeur", Room.GARAGE)) {
+            return;
+        }
+        channel(gp, "Piégeage de la Ferrari", () -> {
+            gp.powerUsed(true);
+            game.trapCar(gp);
+            game.log().add(game.second(), "Le Chauffeur (" + gp.name() + ") piège la Ferrari.");
+            Msg.send(gp.player(), "<green>La Ferrari est piégée. Le premier qui monte dedans explose.");
+            GamePlayer parrain = game.byRole(Role.PARRAIN);
+            if (parrain != null && parrain.isAlive()) {
+                int deadline = game.second() + game.t("roles.chauffeur.mission-parrain");
+                parrain.mission(new Mission("Déplacer la voiture (monter dans la Ferrari)", Room.GARAGE, deadline, false).carMission(true));
+                Msg.send(parrain.player(), "Nouvelle mission : <yellow>déplacer la Ferrari</yellow> <gray>(monte dedans, au garage)");
+            }
+        });
+    }
+
+    private void openPassages(GamePlayer gp) {
+        Player p = gp.player();
+        if (gp.role() != Role.GARDE) {
+            return;
+        }
+        if (gp.powerUsed()) {
+            Msg.send(p, "<red>Tu as déjà ouvert les passages pour tout le monde.");
+            return;
+        }
+        if (nearPassage(p.getLocation()) == null) {
+            Msg.send(p, "<red>Place-toi près d'un passage secret.");
+            return;
+        }
+        gp.powerUsed(true);
+        int seconds = game.t("roles.garde.passages-ouverts");
+        game.openPassages(seconds);
+        game.playAll(Sound.BLOCK_PISTON_EXTEND, 0.6f, 0.6f);
+        game.broadcast("<gold>Des mécanismes grincent dans les murs…</gold> Les passages secrets sont ouverts à tous pendant " + seconds + " s.");
+        game.log().add(game.second(), "Le Garde du corps (" + gp.name() + ") ouvre les passages secrets à tout le monde.");
+    }
+
+    private void openCave(GamePlayer gp) {
+        Player p = gp.player();
+        if (gp.role() != Role.SOLDAT) {
+            return;
+        }
+        long cooldown = game.t("roles.soldat.recharge") * 1000L;
+        long since = System.currentTimeMillis() - gp.lastKeyUseMillis();
+        if (gp.lastKeyUseMillis() > 0 && since < cooldown) {
+            Msg.send(p, "<red>Attends encore " + ((cooldown - since) / 1000 + 1) + " s.");
+            return;
+        }
+        gp.lastKeyUseMillis(System.currentTimeMillis());
+        int seconds = game.t("roles.soldat.cave-ouverte");
+        game.openCave(seconds);
+        game.broadcast("<gold>La porte de la cave est ouverte</gold> pendant " + seconds + " s.");
+    }
+
+    private void policeRaid(GamePlayer gp) {
+        Player p = gp.player();
+        if (gp.role() != Role.AGENT) {
+            return;
+        }
+        if (game.descentAgent() != null && game.descentAgent().equals(gp.uuid())) {
+            openArrestMenu(gp);
+            return;
+        }
+        if (!check(gp, Role.AGENT, "roles.agent", Room.BUREAU)) {
+            return;
+        }
+        channel(gp, "Appel au commissariat", () -> {
+            gp.powerUsed(true);
+            int choose = game.t("roles.agent.temps-pour-choisir");
+            game.descent(gp.uuid(), game.second() + choose);
+            game.playAll(Sound.EVENT_RAID_HORN, 0.8f, 1.2f);
+            game.broadcast("<blue><b>Descente de police !</b></blue> Tout le monde dans le hall d'entrée.");
+            Location hall = arena().point("hall");
+            for (GamePlayer other : game.alive()) {
+                other.player().teleport(hall);
+            }
+            game.log().add(game.second(), "L'Agent infiltré (" + gp.name() + ") lance la descente de police.");
+            Msg.send(p, "<blue>Tu as " + choose + " s pour désigner qui arrêter.");
+            openArrestMenu(gp);
+        });
+    }
+
+    private void openArrestMenu(GamePlayer agent) {
+        List<GamePlayer> targets = others(agent);
+        TargetMenu menu = new TargetMenu("Arrêter…", targets, target -> {
+            if (game.descentAgent() == null || !target.isAlive()) {
+                return;
+            }
+            game.descent(null, 0);
+            agent.player().closeInventory();
+            game.arrest(target, agent);
+        });
+        agent.player().openInventory(menu.getInventory());
+    }
+
+    private void phoneCall(GamePlayer gp) {
+        Player p = gp.player();
+        if (gp.role() != Role.INSPECTEUR) {
+            return;
+        }
+        if (gp.calls() >= 2) {
+            Msg.send(p, "<gray>Le commissariat t'a déjà tout dit. Utilise /mafia indic <joueur> pour prévenir l'Agent.");
+            return;
+        }
+        long cooldown = game.t("roles.inspecteur.delai-entre-appels") * 1000L;
+        long since = System.currentTimeMillis() - gp.lastCallMillis();
+        if (gp.calls() > 0 && since < cooldown) {
+            Msg.send(p, "<red>Le commissariat rappellera dans " + ((cooldown - since) / 1000 + 1) + " s.");
+            return;
+        }
+        if (!inRoomAlone(gp, Room.BUREAU)) {
+            return;
+        }
+        channel(gp, "Appel au commissariat", () -> {
+            gp.addCall();
+            GamePlayer agent = game.byRole(Role.AGENT);
+            if (agent == null) {
+                Msg.send(p, "<gray>Le commissariat ne répond pas.");
+                return;
+            }
+            if (gp.calls() == 1) {
+                List<GamePlayer> pool = others(gp);
+                pool.remove(agent);
+                Collections.shuffle(pool, game.random());
+                List<String> names = new ArrayList<>();
+                names.add(agent.name());
+                for (int i = 0; i < 2 && i < pool.size(); i++) {
+                    names.add(pool.get(i).name());
+                }
+                Collections.shuffle(names, game.random());
+                Msg.send(p, "<blue>Le commissariat :</blue> l'Agent infiltré est l'un de ces invités : <yellow>" + String.join(", ", names));
+                game.log().add(game.second(), "L'Inspecteur (" + gp.name() + ") reçoit 3 noms au téléphone.");
+            } else {
+                gp.known().add(agent.uuid());
+                Msg.send(p, "<blue>Le commissariat :</blue> l'Agent infiltré est <yellow>" + agent.name() + "</yellow>. Préviens-le avec /mafia indic <joueur>.");
+                game.log().add(game.second(), "L'Inspecteur (" + gp.name() + ") découvre que " + agent.name() + " est l'Agent infiltré.");
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Clic droit sur un joueur (pistolet, corde)
+    // ------------------------------------------------------------------
+
+    public void useOnPlayer(GamePlayer gp, String item, GamePlayer target) {
+        Player p = gp.player();
+        if (!target.isAlive() || game.channeling(gp)) {
+            return;
+        }
+        if (Items.PISTOLET.equals(item) && gp.role() == Role.NEVEU) {
+            if (!game.blackout()) {
+                Msg.send(p, "<red>Tu ne peux tirer que pendant la coupure de courant.");
+                return;
+            }
+            if (gp.kills() > 0) {
+                Msg.send(p, "<red>Ton chargeur est vide.");
+                return;
+            }
+            String zone = arena().zoneAt(p.getLocation());
+            if (zone == null || !zone.equals(arena().zoneAt(target.player().getLocation()))) {
+                Msg.send(p, "<red>Ta cible doit être dans la même pièce que toi.");
+                return;
+            }
+            game.playAll(Sound.ENTITY_FIREWORK_ROCKET_BLAST, 1f, 0.6f);
+            game.kill(target, gp, "abattu(e) d'une balle pendant la coupure de courant",
+                    "est abattu(e) d'une balle pendant la coupure de courant");
+            return;
+        }
+        if (Items.CORDE.equals(item) && gp.role() == Role.GARDE) {
+            if (gp.kills() >= game.t("roles.garde.etranglements-max")) {
+                Msg.send(p, "<red>Tu ne peux plus étrangler personne.");
+                return;
+            }
+            Passage passage = arena().passageAt(p.getLocation());
+            if (passage == null || passage != arena().passageAt(target.player().getLocation())) {
+                Msg.send(p, "<red>Tu ne peux étrangler que dans un passage secret, avec ta cible.");
+                return;
+            }
+            String zone = "passage:" + passage.id();
+            if (!game.aloneInZone(gp, zone, target)) {
+                Msg.send(p, "<red>Il y a du monde dans le passage.");
+                return;
+            }
+            game.startChannel(new ActionChannel(gp, zone, target, "Étranglement", game.t("actions.canalisation"), () ->
+                    game.kill(target, gp, "étranglé(e) dans " + passage.displayName(),
+                            "est étranglé(e) dans " + passage.displayName())));
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Clic droit dans la villa (passages, code, coffre, registre)
+    // ------------------------------------------------------------------
+
+    /** @return true si l'interaction a été prise en charge. */
+    public boolean interactWorld(GamePlayer gp) {
+        Player p = gp.player();
+        Location loc = p.getLocation();
+        double r = game.cfg().getDouble("actions.rayon-interaction");
+
+        // Passages secrets
+        for (Passage passage : arena().passages().values()) {
+            if (!passage.complete()) {
+                continue;
+            }
+            Location dest = null;
+            if (arena().near(loc, passage.doorA(), r)) {
+                dest = passage.insideA();
+            } else if (arena().near(loc, passage.doorB(), r)) {
+                dest = passage.insideB();
+            } else if (arena().near(loc, passage.insideA(), r)) {
+                dest = passage.doorA();
+            } else if (arena().near(loc, passage.insideB(), r)) {
+                dest = passage.doorB();
+            }
+            if (dest != null) {
+                if (game.canUsePassages(gp)) {
+                    p.teleport(dest);
+                    p.playSound(dest, Sound.BLOCK_WOODEN_DOOR_OPEN, 0.6f, 0.5f);
+                } else {
+                    Msg.send(p, "<gray>Ce mur sonne creux…");
+                }
+                return true;
+            }
+        }
+
+        // Cambrioleur : parties du code et coffre
+        if (gp.role() == Role.CAMBRIOLEUR) {
+            for (String part : new String[]{"code-tableau", "code-cave", "code-voiture"}) {
+                if (arena().near(loc, arena().point(part), r) && !gp.codeParts().contains(part)) {
+                    String zone = arena().zoneAt(loc);
+                    if (zone == null || !game.aloneInZone(gp, zone, null)) {
+                        Msg.send(p, "<red>Tu dois être seul dans la pièce.");
+                        return true;
+                    }
+                    channel(gp, "Fouille", () -> {
+                        gp.codeParts().add(part);
+                        int code = 10 + game.random().nextInt(90);
+                        Msg.send(p, "<green>Partie du code trouvée : <yellow>" + code + "</yellow> (" + gp.codeParts().size() + "/3)");
+                        game.log().add(game.second(), "Le Cambrioleur (" + gp.name() + ") trouve une partie du code (" + gp.codeParts().size() + "/3).");
+                    });
+                    return true;
+                }
+            }
+            if (arena().near(loc, arena().point("coffre"), r)) {
+                openSafe(gp);
+                return true;
+            }
+        }
+
+        // Police : registre de la famille
+        if (gp.camp() == Camp.POLICE && arena().near(loc, arena().point("registre"), r)) {
+            readRegister(gp);
+            return true;
+        }
+        return false;
+    }
+
+    private void openSafe(GamePlayer gp) {
+        Player p = gp.player();
+        if (game.safeOpened()) {
+            Msg.send(p, "<gray>Le coffre est vide.");
+            return;
+        }
+        if (gp.codeParts().size() < 3) {
+            Msg.send(p, "<red>Il te manque des parties du code (" + gp.codeParts().size() + "/3).");
+            return;
+        }
+        String zone = arena().zoneAt(p.getLocation());
+        if (zone == null || !game.aloneInZone(gp, zone, null)) {
+            Msg.send(p, "<red>Tu dois être seul dans la pièce.");
+            return;
+        }
+        game.startChannel(new ActionChannel(gp, zone, null, "Ouverture du coffre", game.t("actions.canalisation-coffre"), () -> {
+            game.safeOpened(true);
+            // Petite alarme dans tout le bureau
+            for (GamePlayer other : game.players()) {
+                Player o = other.player();
+                if (o != null && arena().roomAt(o.getLocation()) == Room.BUREAU) {
+                    o.playSound(o.getLocation(), Sound.BLOCK_BELL_USE, 1f, 1.6f);
+                    Msg.send(o, "<red>Une petite alarme sonne dans le bureau !");
+                }
+            }
+            p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 1f, 1.6f);
+            Msg.send(p, "<gold>Le coffre est ouvert, le butin est à toi.</gold> Sois au hall au départ de la soirée.");
+            game.log().add(game.second(), "Le Cambrioleur (" + gp.name() + ") ouvre le coffre.");
+        }));
+    }
+
+    private void readRegister(GamePlayer gp) {
+        Player p = gp.player();
+        if (gp.readRegister()) {
+            Msg.send(p, "<gray>Tu as déjà lu le registre.");
+            return;
+        }
+        String zone = arena().zoneAt(p.getLocation());
+        if (zone == null || !game.aloneInZone(gp, zone, null)) {
+            Msg.send(p, "<red>Tu dois être seul pour lire le registre.");
+            return;
+        }
+        channel(gp, "Lecture du registre", () -> {
+            gp.readRegister(true);
+            GamePlayer parrain = game.byRole(Role.PARRAIN);
+            if (parrain == null) {
+                return;
+            }
+            List<GamePlayer> pool = others(gp);
+            pool.remove(parrain);
+            List<String> names = new ArrayList<>();
+            names.add(parrain.name());
+            if (!pool.isEmpty()) {
+                names.add(pool.get(game.random().nextInt(pool.size())).name());
+            }
+            Collections.shuffle(names, game.random());
+            Msg.send(p, "<blue>Le registre de la famille</blue> désigne le Parrain parmi : <yellow>" + String.join(", ", names));
+            game.log().add(game.second(), gp.role().displayName() + " (" + gp.name() + ") lit le registre de la famille.");
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Outils
+    // ------------------------------------------------------------------
+
+    /** Vérifie le rôle, l'usage unique, la fenêtre de temps et la pièce (seul). */
+    private boolean check(GamePlayer gp, Role role, String cfgPath, Room room) {
+        Player p = gp.player();
+        if (gp.role() != role) {
+            return false;
+        }
+        if (gp.powerUsed()) {
+            Msg.send(p, "<red>Tu as déjà utilisé ton pouvoir.");
+            return false;
+        }
+        int start = game.t(cfgPath + ".fenetre-debut");
+        int end = game.t(cfgPath + ".fenetre-fin");
+        if (game.second() < start || game.second() >= end) {
+            Msg.send(p, "<red>Pas maintenant : possible entre " + Msg.time(start) + " et " + Msg.time(end) + ".");
+            return false;
+        }
+        return inRoomAlone(gp, room);
+    }
+
+    private boolean inRoomAlone(GamePlayer gp, Room room) {
+        Player p = gp.player();
+        String zone = arena().zoneAt(p.getLocation());
+        if (!room.key().equals(zone)) {
+            Msg.send(p, "<red>Tu dois être dans " + room.displayName() + ".");
+            return false;
+        }
+        if (!game.aloneInZone(gp, zone, null)) {
+            Msg.send(p, "<red>Tu dois être seul dans la pièce.");
+            return false;
+        }
+        return true;
+    }
+
+    private void channel(GamePlayer gp, String label, Runnable onSuccess) {
+        String zone = arena().zoneAt(gp.player().getLocation());
+        if (zone == null) {
+            return;
+        }
+        game.startChannel(new ActionChannel(gp, zone, null, label, game.t("actions.canalisation"), onSuccess));
+    }
+
+    private void chooseTarget(GamePlayer gp, String title, Consumer<GamePlayer> onPick) {
+        TargetMenu menu = new TargetMenu(title, others(gp), target -> {
+            gp.player().closeInventory();
+            if (target.isAlive() && !game.channeling(gp)) {
+                onPick.accept(target);
+            }
+        });
+        gp.player().openInventory(menu.getInventory());
+    }
+
+    private List<GamePlayer> others(GamePlayer gp) {
+        List<GamePlayer> list = new ArrayList<>(game.alive());
+        list.remove(gp);
+        return list;
+    }
+
+    private Passage nearPassage(Location loc) {
+        double r = game.cfg().getDouble("actions.rayon-interaction") * 2;
+        for (Passage passage : arena().passages().values()) {
+            if (arena().near(loc, passage.doorA(), r) || arena().near(loc, passage.doorB(), r)
+                    || arena().near(loc, passage.insideA(), r) || arena().near(loc, passage.insideB(), r)
+                    || (passage.region() != null && passage.region().contains(loc))) {
+                return passage;
+            }
+        }
+        return null;
+    }
+}

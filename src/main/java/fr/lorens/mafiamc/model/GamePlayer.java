@@ -1,0 +1,84 @@
+package fr.lorens.mafiamc.model;
+
+import org.bukkit.Bukkit;
+import org.bukkit.entity.Player;
+
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.UUID;
+
+/** État d'un joueur pendant une partie. */
+public class GamePlayer {
+
+    public enum Status { ALIVE, DEAD, ARRESTED, LEFT }
+
+    private final UUID uuid;
+    private final String name;
+    private final Role role;
+    private Status status = Status.ALIVE;
+
+    /** Joueurs dont ce joueur connaît le rôle. */
+    private final Set<UUID> known = new LinkedHashSet<>();
+
+    // Mission solo en cours
+    private Mission mission;
+
+    // Effets en attente
+    private boolean poisonedGlass;
+    private boolean poisonedPlate;
+    private UUID poisonedBy;
+
+    // Objets et usages
+    private boolean hasAncientKey;
+    private boolean powerUsed;
+    private int kills;
+    private int calls;
+    private long lastCallMillis;
+    private long lastKeyUseMillis;
+    private boolean readRegister;
+    private final Set<String> codeParts = new LinkedHashSet<>();
+
+    public GamePlayer(UUID uuid, String name, Role role) {
+        this.uuid = uuid;
+        this.name = name;
+        this.role = role;
+    }
+
+    public UUID uuid() { return uuid; }
+    public String name() { return name; }
+    public Role role() { return role; }
+    public Camp camp() { return role.camp(); }
+
+    public Player player() { return Bukkit.getPlayer(uuid); }
+
+    public Status status() { return status; }
+    public void status(Status status) { this.status = status; }
+    public boolean isAlive() { return status == Status.ALIVE; }
+
+    public Set<UUID> known() { return known; }
+
+    public Mission mission() { return mission; }
+    public void mission(Mission mission) { this.mission = mission; }
+
+    public boolean poisonedGlass() { return poisonedGlass; }
+    public void poisonedGlass(boolean v) { this.poisonedGlass = v; }
+    public boolean poisonedPlate() { return poisonedPlate; }
+    public void poisonedPlate(boolean v) { this.poisonedPlate = v; }
+    public UUID poisonedBy() { return poisonedBy; }
+    public void poisonedBy(UUID v) { this.poisonedBy = v; }
+
+    public boolean hasAncientKey() { return hasAncientKey; }
+    public void hasAncientKey(boolean v) { this.hasAncientKey = v; }
+    public boolean powerUsed() { return powerUsed; }
+    public void powerUsed(boolean v) { this.powerUsed = v; }
+    public int kills() { return kills; }
+    public void addKill() { kills++; }
+    public int calls() { return calls; }
+    public void addCall() { calls++; lastCallMillis = System.currentTimeMillis(); }
+    public long lastCallMillis() { return lastCallMillis; }
+    public long lastKeyUseMillis() { return lastKeyUseMillis; }
+    public void lastKeyUseMillis(long v) { this.lastKeyUseMillis = v; }
+    public boolean readRegister() { return readRegister; }
+    public void readRegister(boolean v) { this.readRegister = v; }
+    public Set<String> codeParts() { return codeParts; }
+}
