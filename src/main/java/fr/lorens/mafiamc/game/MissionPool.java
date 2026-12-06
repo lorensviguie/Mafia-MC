@@ -1,30 +1,34 @@
 package fr.lorens.mafiamc.game;
 
 import fr.lorens.mafiamc.model.Room;
+import org.bukkit.configuration.file.FileConfiguration;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.logging.Logger;
 
-/** Les missions solo génériques (liste 3 du game design). */
+/** Les missions solo, lues dans config.yml (missions.liste). */
 public final class MissionPool {
 
     public record Entry(String label, Room room) {
     }
 
-    public static final List<Entry> ENTRIES = List.of(
-            new Entry("Prendre l'air sur la terrasse", Room.TERRASSE),
-            new Entry("Se laver les mains", Room.SALLE_DE_BAIN),
-            new Entry("Regarder les voitures de luxe", Room.GARAGE),
-            new Entry("Fumer une clope dans le jardin", Room.TERRASSE),
-            new Entry("Choisir une bouteille à la cave", Room.CAVE),
-            new Entry("Admirer la collection de cigares", Room.FUMOIR),
-            new Entry("Feuilleter un livre ancien", Room.BIBLIOTHEQUE),
-            new Entry("Se servir un verre au bar", Room.BAR),
-            new Entry("Se recoiffer devant le miroir du hall", Room.HALL),
-            new Entry("Jouer une partie de billard", Room.SALON),
-            new Entry("Goûter la sauce en cuisine", Room.CUISINE),
-            new Entry("Passer un coup de fil", Room.BUREAU)
-    );
-
     private MissionPool() {
+    }
+
+    public static List<Entry> load(FileConfiguration cfg, Logger logger) {
+        List<Entry> entries = new ArrayList<>();
+        for (Map<?, ?> map : cfg.getMapList("missions.liste")) {
+            Object text = map.get("texte");
+            Object key = map.get("piece");
+            Room room = key == null ? null : Room.fromKey(key.toString());
+            if (text == null || room == null) {
+                logger.warning("Mission ignorée dans config.yml (texte ou pièce invalide) : " + map);
+                continue;
+            }
+            entries.add(new Entry(text.toString(), room));
+        }
+        return entries;
     }
 }

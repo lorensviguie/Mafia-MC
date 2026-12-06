@@ -32,6 +32,7 @@ public class GamePlayer {
     private boolean hasAncientKey;
     private boolean powerUsed;
     private int kills;
+    private int warnings;
     private int calls;
     private long lastCallMillis;
     private long lastKeyUseMillis;
@@ -73,6 +74,8 @@ public class GamePlayer {
     public void powerUsed(boolean v) { this.powerUsed = v; }
     public int kills() { return kills; }
     public void addKill() { kills++; }
+    public int warnings() { return warnings; }
+    public void addWarning() { warnings++; }
     public int calls() { return calls; }
     public void addCall() { calls++; lastCallMillis = System.currentTimeMillis(); }
     public long lastCallMillis() { return lastCallMillis; }

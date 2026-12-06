@@ -40,6 +40,6 @@ public class Passage {
     }
 
     public String displayName() {
-        return "le passage " + id.replace('-', '/');
+        return "le passage " + id.replace("-", " ↔ ");
     }
 }

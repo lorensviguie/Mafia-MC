@@ -133,6 +133,12 @@ public class Arena {
         }
     }
 
+    /** Remplace tout arena.yml (utilisé par la génération automatique de la villa). */
+    public void replaceAll(YamlConfiguration yaml) {
+        save(yaml);
+        load();
+    }
+
     private YamlConfiguration yaml() {
         return file.exists() ? YamlConfiguration.loadConfiguration(file) : new YamlConfiguration();
     }
@@ -193,7 +199,7 @@ public class Arena {
     public List<String> missing() {
         List<String> missing = new ArrayList<>();
         for (Room room : Room.values()) {
-            if (!rooms.containsKey(room)) {
+            if (room.required() && !rooms.containsKey(room)) {
                 missing.add("pièce " + room.key());
             }
         }
@@ -208,5 +214,10 @@ public class Arena {
             }
         }
         return missing;
+    }
+
+    /** La zone d'une pièce, ou null si elle n'est pas réglée. */
+    public Cuboid cuboid(Room room) {
+        return rooms.get(room);
     }
 }

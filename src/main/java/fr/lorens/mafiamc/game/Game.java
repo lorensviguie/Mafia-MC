@@ -2,6 +2,7 @@ package fr.lorens.mafiamc.game;
 
 import fr.lorens.mafiamc.MafiaPlugin;
 import fr.lorens.mafiamc.arena.Arena;
+import fr.lorens.mafiamc.hud.Hud;
 import fr.lorens.mafiamc.model.Camp;
 import fr.lorens.mafiamc.model.Course;
 import fr.lorens.mafiamc.model.GamePlayer;
@@ -79,6 +80,14 @@ public class Game {
     private int descentDeadline;
 
     private final Map<UUID, ActionChannel> channels = new HashMap<>();
+
+    // Déroulé et missions
+    private List<TimedEvent> schedule = new ArrayList<>();
+    private List<MissionPool.Entry> missionPool = new ArrayList<>();
+    private TimedEvent activeGathering;
+    private int gatheringDeadline;
+    private final List<String> absentees = new ArrayList<>();
+    private Hud hud;
 
     public Game(MafiaPlugin plugin, Arena arena) {
         this.plugin = plugin;
@@ -236,6 +245,9 @@ public class Game {
         broadcast("<gold>Accueil des invités.</gold> Le Parrain vous reçoit pour le dîner. Bonne soirée…");
         log.add(0, "Accueil des invités : " + players.size() + " convives à table.");
 
+        hud = new Hud(this);
+        hud.start();
+        hud.secondTick();
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         return null;
     }
@@ -258,6 +270,10 @@ public class Game {
         policeFailed = false;
         descentAgent = null;
         channels.clear();
+        schedule = buildSchedule();
+        missionPool = MissionPool.load(cfg(), plugin.getLogger());
+        activeGathering = null;
+        absentees.clear();
         drinks.put(t("deroule.toast-ouverture") + t("deroule.rassemblement"), "le toast d'ouverture");
         drinks.put(t("deroule.service-dessert") + t("deroule.dernier-toast-apres") + t("deroule.rassemblement"), "le dernier toast");
     }
@@ -336,6 +352,18 @@ public class Game {
                 }
             }
         }
+        if (gp.role() == Role.GARDE) {
+            List<String> names = new ArrayList<>();
+            for (var passage : arena.passages().values()) {
+                names.add(passage.displayName());
+            }
+            Msg.raw(p, "<light_purple>✦ Passages secrets :</light_purple> <white>" + String.join(", ", names)
+                    + ". <gray>Leurs entrées sont marquées en violet pour toi.");
+        }
+        Msg.raw(p, "<gray>Missions : suis la <gold>flèche</gold> en bas de l'écran et le <yellow>faisceau</yellow> au-dessus de la pièce.");
+        int max = t("sanctions.expulsion-a");
+        Msg.raw(p, "<gray>Chaque mission ou event raté = un avertissement"
+                + (max > 0 ? " ; au " + max + "e, tu es expulsé(e) de la soirée." : "."));
         Msg.raw(p, "<dark_gray>――――――――――――――――――――――");
     }
 
@@ -401,43 +429,72 @@ public class Game {
         }
     }
 
+    // ------------------------------------------------------------------
+    // Déroulé : events génériques
+    // ------------------------------------------------------------------
+
+    /** Un event du déroulé. room != null : event obligatoire (tout le monde doit s'y rendre). */
+    public record TimedEvent(String key, int second, String name, Room room) {
+    }
+
+    private List<TimedEvent> buildSchedule() {
+        List<TimedEvent> list = new ArrayList<>();
+        list.add(new TimedEvent("toast-ouverture", t("deroule.toast-ouverture"), "Toast d'ouverture", gatherRoom("toast-ouverture", Room.SALON)));
+        list.add(new TimedEvent("service-entree", t("deroule.service-entree"), "Service de l'entrée", gatherRoom("service-entree", Room.SALLE_A_MANGER)));
+        list.add(new TimedEvent("livraison-vin", t("deroule.livraison-vin"), "Livraison du vin (cave ouverte)", null));
+        list.add(new TimedEvent("service-plat", t("deroule.service-plat"), "Service du plat principal", gatherRoom("service-plat", Room.SALLE_A_MANGER)));
+        list.add(new TimedEvent("partie-de-cartes", t("deroule.partie-de-cartes"), "Partie de cartes (fumoir ouvert)", null));
+        list.add(new TimedEvent("service-dessert", t("deroule.service-dessert"), "Service du dessert", gatherRoom("service-dessert", Room.SALLE_A_MANGER)));
+        list.add(new TimedEvent("dernier-toast", t("deroule.service-dessert") + t("deroule.dernier-toast-apres"), "Dernier toast", null));
+        list.add(new TimedEvent("depart", t("deroule.depart"), "Départ de la soirée", gatherRoom("depart", Room.HALL)));
+        list.add(new TimedEvent("fin", t("deroule.fin"), "Fin et révélations", null));
+        list.sort((a, b) -> Integer.compare(a.second(), b.second()));
+        return list;
+    }
+
+    private Room gatherRoom(String key, Room fallback) {
+        String value = cfg().getString("rassemblements." + key);
+        Room room = value == null ? null : Room.fromKey(value);
+        if (room == null) {
+            plugin.getLogger().warning("rassemblements." + key + " : pièce inconnue, " + fallback.key() + " utilisée.");
+            return fallback;
+        }
+        return room;
+    }
+
+    /** Le prochain event du déroulé, ou null. */
+    public TimedEvent nextEvent() {
+        for (TimedEvent e : schedule) {
+            if (e.second() > second) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    /** L'event obligatoire en cours (avant son échéance), ou null. */
+    public TimedEvent activeGathering() {
+        return activeGathering;
+    }
+
+    public int gatheringDeadline() {
+        return gatheringDeadline;
+    }
+
     private void runTimeline() {
-        int gather = t("deroule.rassemblement");
-        if (second == t("deroule.toast-ouverture")) {
-            broadcast("<gold>Toast d'ouverture !</gold> Tout le monde au salon pour lever son verre.");
-            gather(Room.SALON, "Rejoindre le toast au salon", second + gather);
-        }
-        if (second == t("deroule.service-entree")) {
-            broadcast("<gold>Service de l'entrée.</gold> À table, dans la salle à manger !");
-            gather(Room.SALLE_A_MANGER, "Passer à table (entrée)", second + gather);
-        }
-        if (second == t("deroule.livraison-vin")) {
-            caveOpenUntil = second + t("deroule.cave-ouverte-livraison");
-            broadcast("<gold>Livraison du vin.</gold> La cave est ouverte pour tout le monde pendant " + t("deroule.cave-ouverte-livraison") + " s.");
-            log.add(second, "Livraison du vin : la cave est ouverte.");
-        }
-        if (second == t("deroule.service-plat")) {
-            broadcast("<gold>Service du plat principal.</gold> À table, dans la salle à manger !");
-            gather(Room.SALLE_A_MANGER, "Passer à table (plat)", second + gather);
+        int before = t("deroule.annonce-avant");
+        for (TimedEvent e : schedule) {
+            if (before > 0 && second == e.second() - before && !e.key().equals("fin")) {
+                String where = e.room() == null ? "" : " <gray>→ rendez-vous dans <yellow>" + e.room().displayName() + "</yellow>";
+                broadcast("<gold>Dans " + before + " s :</gold> " + e.name() + where);
+                playAll(Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 1.0f);
+            }
+            if (second == e.second()) {
+                startEvent(e);
+            }
         }
         if (second == platePoisonSecond) {
             servePlates();
-        }
-        if (second == t("deroule.partie-de-cartes")) {
-            fumoirOpenUntil = second + t("deroule.fumoir-ouvert-cartes");
-            broadcast("<gold>Partie de cartes.</gold> Le fumoir est ouvert. Le premier arrivé gagne un petit quelque chose…");
-        }
-        if (second == t("deroule.service-dessert")) {
-            broadcast("<gold>Service du dessert.</gold> À table, puis dernier toast !");
-            gather(Room.SALLE_A_MANGER, "Passer à table (dessert)", second + gather);
-        }
-        int lastToast = t("deroule.service-dessert") + t("deroule.dernier-toast-apres");
-        if (second == lastToast) {
-            broadcast("<gold>Dernier toast !</gold> Levez vos verres.");
-        }
-        if (second == t("deroule.depart")) {
-            broadcast("<gold>Départ de la soirée.</gold> Tout le monde doit rejoindre le hall d'entrée avant " + Msg.time(t("deroule.fin")) + ".");
-            gather(Room.HALL, "Rejoindre le hall pour partir", t("deroule.fin"));
         }
         // Missions solo, toutes les X secondes tant que la soirée n'est pas finie
         int interval = t("missions.intervalle");
@@ -446,22 +503,73 @@ public class Game {
         }
     }
 
-    private void gather(Room room, String label, int deadline) {
-        for (GamePlayer gp : alive()) {
-            gp.mission(new Mission(label, room, deadline, true));
+    private void startEvent(TimedEvent e) {
+        switch (e.key()) {
+            case "livraison-vin" -> {
+                caveOpenUntil = second + t("deroule.cave-ouverte-livraison");
+                announce(e.name(), "La cave est ouverte à tous pendant " + t("deroule.cave-ouverte-livraison") + " s");
+                log.add(second, "Livraison du vin : la cave est ouverte.");
+            }
+            case "partie-de-cartes" -> {
+                fumoirOpenUntil = second + t("deroule.fumoir-ouvert-cartes");
+                announce(e.name(), "Le premier arrivé au fumoir gagne un petit quelque chose…");
+            }
+            case "dernier-toast" -> announce("Dernier toast !", "Levez vos verres");
+            case "fin" -> {
+            }
+            default -> {
+                if (e.room() != null) {
+                    int deadline = e.key().equals("depart") ? t("deroule.fin") : second + t("deroule.rassemblement");
+                    startGathering(e, deadline);
+                }
+            }
         }
     }
 
+    private void startGathering(TimedEvent e, int deadline) {
+        activeGathering = e;
+        gatheringDeadline = deadline;
+        absentees.clear();
+        int seconds = deadline - second;
+        for (GamePlayer gp : alive()) {
+            gp.mission(new Mission(e.name(), e.room(), deadline, true));
+            Player p = gp.player();
+            p.showTitle(Title.title(
+                    Msg.mm("<gold>" + e.name()),
+                    Msg.mm("<yellow>Tout le monde dans " + e.room().displayName() + " <gray>(" + seconds + " s)"),
+                    Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(500))));
+        }
+        playAll(Sound.BLOCK_BELL_USE, 1f, 0.8f);
+        String penalty = e.key().equals("depart") ? "" : " Les absents recevront un avertissement.";
+        broadcast("<gold><b>" + e.name() + "</b></gold> : tout le monde dans <yellow>" + e.room().displayName()
+                + "</yellow> avant " + Msg.time(deadline) + "." + penalty);
+    }
+
+    private void announce(String title, String subtitle) {
+        for (GamePlayer gp : players.values()) {
+            Player p = gp.player();
+            if (p != null) {
+                p.showTitle(Title.title(Msg.mm("<gold>" + title), Msg.mm("<gray>" + subtitle),
+                        Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(500))));
+            }
+        }
+        playAll(Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1f);
+        broadcast("<gold>" + title + ".</gold> " + subtitle + ".");
+    }
+
+    // ------------------------------------------------------------------
+    // Missions et sanctions
+    // ------------------------------------------------------------------
+
     private void assignMissions() {
-        List<MissionPool.Entry> pool = MissionPool.ENTRIES;
         for (GamePlayer gp : alive()) {
             Mission current = gp.mission();
             if (current != null && !current.done() && (current.gathering() || current.carMission())) {
                 continue; // on ne remplace pas un rassemblement ou la mission de la voiture
             }
             List<MissionPool.Entry> options = new ArrayList<>();
-            for (MissionPool.Entry e : pool) {
-                if (canEnter(gp, e.room()) && arena.roomAt(gp.player().getLocation()) != e.room()) {
+            for (MissionPool.Entry e : missionPool) {
+                if (arena.cuboid(e.room()) != null && canEnter(gp, e.room()) && arena.roomAt(gp.player().getLocation()) != e.room()) {
                     options.add(e);
                 }
             }
@@ -469,9 +577,13 @@ public class Game {
                 continue;
             }
             MissionPool.Entry e = options.get(random.nextInt(options.size()));
-            gp.mission(new Mission(e.label(), e.room(), second + t("missions.duree"), false));
+            int duration = t("missions.duree");
+            gp.mission(new Mission(e.label(), e.room(), second + duration, false));
             Player p = gp.player();
-            Msg.send(p, "Nouvelle mission : <yellow>" + e.label() + "</yellow> <gray>(" + e.room().displayName() + ")");
+            p.showTitle(Title.title(Msg.mm(""), Msg.mm("<yellow>Mission : " + e.label() + " <gray>(" + e.room().displayName() + ")"),
+                    Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(400))));
+            Msg.send(p, "Nouvelle mission : <yellow>" + e.label() + "</yellow> dans <yellow>" + e.room().displayName()
+                    + "</yellow>, " + duration + " s. <gray>Suis la flèche et le faisceau.");
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, 1.4f);
         }
     }
@@ -491,9 +603,24 @@ public class Game {
                     continue;
                 }
             }
+            int left = m.deadline() - second;
+            if (left == 10 && !(m.gathering() && m.room() == Room.HALL)) {
+                Msg.send(p, "<red>Plus que 10 s</red> pour : " + m.label() + " (" + m.room().displayName() + ").");
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f);
+            }
             if (second >= m.deadline()) {
                 failMission(gp, m);
             }
+        }
+        if (activeGathering != null && second >= gatheringDeadline) {
+            if (!activeGathering.key().equals("depart") && cfg().getBoolean("sanctions.annoncer-absents")) {
+                broadcast(absentees.isEmpty()
+                        ? "<green>Tout le monde était là pour : " + activeGathering.name() + "."
+                        : "<red>Absents à " + activeGathering.name().toLowerCase() + " :</red> <yellow>" + String.join(", ", absentees)
+                        + "</yellow>. <gray>Ils brillent, tout le monde peut les voir.");
+            }
+            activeGathering = null;
+            absentees.clear();
         }
     }
 
@@ -501,6 +628,10 @@ public class Game {
         m.done(true);
         Player p = gp.player();
         if (m.gathering()) {
+            if (m.room() != Room.HALL) {
+                p.sendActionBar(Msg.mm("<green>Présent : " + m.label()));
+                p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.4f, 1.6f);
+            }
             return;
         }
         Msg.send(p, "<green>Mission réussie : " + m.label() + ".");
@@ -512,13 +643,46 @@ public class Game {
 
     private void failMission(GamePlayer gp, Mission m) {
         m.done(true);
-        if (m.room() == Room.HALL && m.gathering()) {
+        if (m.room() == Room.HALL && m.gathering() && activeGathering != null && activeGathering.key().equals("depart")) {
             return; // départ : vérifié à la fin
         }
+        if (m.gathering()) {
+            absentees.add(gp.name());
+        }
+        sanction(gp, m.label());
+    }
+
+    /** Avertissement qui monte : brillance, puis lenteur, puis expulsion de la soirée. */
+    private void sanction(GamePlayer gp, String missed) {
+        gp.addWarning();
+        int warnings = gp.warnings();
+        int max = t("sanctions.expulsion-a");
         Player p = gp.player();
-        int glow = t("missions.brillance");
+        log.add(second, gp.name() + " rate « " + missed + " » (avertissement " + warnings + (max > 0 ? "/" + max : "") + ").");
+        if (max > 0 && warnings >= max) {
+            broadcast("<red>Le Parrain en a assez :</red> <yellow>" + gp.name() + "</yellow> est expulsé(e) de la soirée.");
+            kill(gp, null, "expulsé(e) de la soirée après " + warnings + " missions ratées",
+                    "est expulsé(e) de la soirée pour comportement suspect");
+            return;
+        }
+        int glow = t("sanctions.brillance");
         p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, glow * 20, 0, false, false, true));
-        Msg.send(p, "<red>Mission ratée (" + m.label() + ").</red> Tu brilles pendant " + glow + " s, tout le monde te voit…");
+        String extra = "";
+        if (warnings >= 2) {
+            int slow = t("sanctions.lenteur");
+            p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, slow * 20, 1, false, false, true));
+            extra = " et tu es ralenti(e) " + slow + " s";
+        }
+        String counter = max > 0 ? warnings + "/" + max : String.valueOf(warnings);
+        p.showTitle(Title.title(Msg.mm("<red>Avertissement " + counter),
+                Msg.mm("<gray>Mission ratée : " + missed),
+                Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(500))));
+        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 0.8f);
+        String next = max <= 0 ? "" : (max - warnings == 1
+                ? " <dark_red>Au prochain raté, tu es expulsé(e) de la soirée !"
+                : " <gray>Au " + max + "e avertissement, tu es expulsé(e).");
+        Msg.send(p, "<red>Mission ratée (" + missed + ").</red> Tu brilles " + glow + " s" + extra
+                + ", tout le monde te voit à travers les murs." + next);
     }
 
     public void giveAncientKey(GamePlayer gp, String how) {
@@ -528,7 +692,8 @@ public class Game {
         ancientKeyFound = true;
         gp.hasAncientKey(true);
         gp.player().getInventory().addItem(Items.create(Items.CLE_ANCIENNE));
-        Msg.send(gp.player(), "<gold>Tu as trouvé la clé ancienne !</gold> Elle ouvre les passages secrets.");
+        Msg.send(gp.player(), "<gold>Tu as trouvé la clé ancienne !</gold> Elle ouvre les passages secrets : "
+                + "leurs entrées sont maintenant marquées en violet pour toi.");
         log.add(second, gp.name() + " trouve la clé ancienne " + how + ".");
     }
 
@@ -629,20 +794,21 @@ public class Game {
     }
 
     private void updateHud() {
-        int end = t("deroule.fin");
-        int left = Math.max(0, end - second);
-        bossBar.name(Msg.mm("<gold>" + course.displayName() + "</gold> <gray>•</gray> <white>" + Msg.time(left)));
-        bossBar.progress(Math.max(0f, Math.min(1f, left / (float) end)));
-        for (GamePlayer gp : alive()) {
-            if (channels.containsKey(gp.uuid())) {
-                continue;
-            }
-            Mission m = gp.mission();
-            if (m != null && !m.done()) {
-                int remaining = Math.max(0, m.deadline() - second);
-                gp.player().sendActionBar(Msg.mm("<yellow>" + m.label() + "</yellow> <gray>(" + m.room().displayName() + ", " + remaining + " s)"));
-            }
+        if (activeGathering != null) {
+            int total = Math.max(1, t("deroule.rassemblement"));
+            int left = Math.max(0, gatheringDeadline - second);
+            bossBar.color(BossBar.Color.RED);
+            bossBar.name(Msg.mm("<red><b>⚠ " + activeGathering.name() + "</b></red> <gray>→</gray> <yellow>"
+                    + activeGathering.room().displayName() + "</yellow> <white>" + Msg.time(left)));
+            bossBar.progress(Math.max(0f, Math.min(1f, left / (float) Math.max(total, gatheringDeadline - activeGathering.second()))));
+        } else {
+            int end = t("deroule.fin");
+            int left = Math.max(0, end - second);
+            bossBar.color(BossBar.Color.YELLOW);
+            bossBar.name(Msg.mm("<gold>" + course.displayName() + "</gold> <gray>•</gray> <white>" + Msg.time(left)));
+            bossBar.progress(Math.max(0f, Math.min(1f, left / (float) end)));
         }
+        hud.secondTick();
     }
 
     private void consigliereReveal() {
@@ -889,6 +1055,10 @@ public class Game {
         if (task != null) {
             task.cancel();
             task = null;
+        }
+        if (hud != null) {
+            hud.stop();
+            hud = null;
         }
         if (car != null) {
             car.remove();
