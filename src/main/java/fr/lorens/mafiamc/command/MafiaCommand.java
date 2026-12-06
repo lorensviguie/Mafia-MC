@@ -5,10 +5,12 @@ import fr.lorens.mafiamc.arena.Arena;
 import fr.lorens.mafiamc.arena.Passage;
 import fr.lorens.mafiamc.config.ConfigMenu;
 import fr.lorens.mafiamc.game.Game;
+import fr.lorens.mafiamc.game.RoleSheet;
 import fr.lorens.mafiamc.model.GamePlayer;
 import fr.lorens.mafiamc.model.Role;
 import fr.lorens.mafiamc.model.Room;
 import fr.lorens.mafiamc.util.Msg;
+import fr.lorens.mafiamc.villa.LobbyBuilder;
 import fr.lorens.mafiamc.villa.VillaBuilder;
 import fr.lorens.mafiamc.villa.VillaDecor;
 import fr.lorens.mafiamc.pack.Glyphs;
@@ -63,6 +65,9 @@ public class MafiaCommand implements TabExecutor {
                     Msg.send(sender, "<red>Tu n'es pas dans une partie.");
                 } else {
                     game.revealRole(gp);
+                    if (plugin.getConfig().getBoolean("fiche-role.active")) {
+                        RoleSheet.open(game, gp);
+                    }
                 }
             }
             case "indic" -> indic(sender, args);
@@ -71,8 +76,7 @@ public class MafiaCommand implements TabExecutor {
                     return true;
                 }
                 boolean force = args.length > 1 && args[1].equalsIgnoreCase("force");
-                String error = game.start(force);
-                Msg.send(sender, error == null ? "<green>La soirée commence !" : "<red>" + error);
+                plugin.lobbyRoom().requestStart(sender, force);
             }
             case "stop" -> {
                 if (admin(sender)) {
@@ -106,11 +110,12 @@ public class MafiaCommand implements TabExecutor {
     private void help(CommandSender s) {
         Msg.raw(s, "<gold><b>Le Repas de la Mafia</b>");
         Msg.raw(s, "<yellow>/mafia join</yellow> <gray>| <yellow>leave</yellow> : rejoindre ou quitter la table");
-        Msg.raw(s, "<yellow>/mafia role</yellow> <gray>: revoir ton rôle et ce que tu sais");
+        Msg.raw(s, "<yellow>/mafia role</yellow> <gray>: rouvrir ta fiche de rôle");
         Msg.raw(s, "<yellow>/mafia indic <joueur></yellow> <gray>: (Inspecteur) envoyer tes soupçons à l'Agent");
         if (s.hasPermission("mafia.admin")) {
-            Msg.raw(s, "<yellow>/mafia start [force]</yellow> <gray>| <yellow>stop</yellow>");
+            Msg.raw(s, "<yellow>/mafia start [force]</yellow> <gray>: compte à rebours puis lancement | <yellow>stop</yellow>");
             Msg.raw(s, "<yellow>/mafia admin villa</yellow> <gray>: construit la villa toute prête depuis ta position");
+            Msg.raw(s, "<yellow>/mafia admin lobby</yellow> <gray>: construit la salle d'attente depuis ta position");
             Msg.raw(s, "<yellow>/mafia admin decor [retirer]</yellow> <gray>: pose (ou retire) les objets 3D sur les tables");
             Msg.raw(s, "<yellow>/mafia admin cadavre [retirer]</yellow> <gray>: pose un cadavre de test à tes pieds");
             Msg.raw(s, "<yellow>/mafia admin pack</yellow> <gray>: te renvoie le resource pack");
@@ -251,6 +256,31 @@ public class MafiaCommand implements TabExecutor {
                 }
                 villa.build(p, origin);
             }
+            case "lobby" -> {
+                if (game.state() != Game.State.LOBBY) {
+                    Msg.send(p, "<red>Impossible pendant une partie.");
+                    return;
+                }
+                Location origin = VillaBuilder.originFor(here);
+                if (args.length < 2 || !args[1].equalsIgnoreCase("confirmer")) {
+                    Msg.send(p, "Tu es au coin nord-ouest de la salle d'attente. " + LobbyBuilder.describe(origin));
+                    String error = LobbyBuilder.check(origin);
+                    if (error != null) {
+                        Msg.send(p, "<red>" + error);
+                    } else {
+                        Msg.send(p, "Tape <yellow>/mafia admin lobby confirmer</yellow> pour la construire.");
+                    }
+                    return;
+                }
+                String error = LobbyBuilder.check(origin);
+                if (error != null) {
+                    Msg.send(p, "<red>" + error);
+                    return;
+                }
+                LobbyBuilder.build(plugin, arena, p, origin,
+                        plugin.getConfig().getInt("joueurs.police-a-partir-de"),
+                        plugin.getConfig().getInt("joueurs.neutre-a-partir-de"));
+            }
             case "decor" -> {
                 if (!Glyphs.enabled()) {
                     Msg.send(p, "<red>Le resource pack n'est pas actif (voir resource-pack dans config.yml).");
@@ -316,7 +346,7 @@ public class MafiaCommand implements TabExecutor {
             }
         } else if (args[0].equalsIgnoreCase("admin") && admin) {
             if (args.length == 2) {
-                options.addAll(List.of("villa", "decor", "cadavre", "pack", "lampe", "lampes-effacer", "pos1", "pos2", "piece", "point", "passage", "check", "reload"));
+                options.addAll(List.of("villa", "lobby", "decor", "cadavre", "pack", "lampe", "lampes-effacer", "pos1", "pos2", "piece", "point", "passage", "check", "reload"));
             } else if (args.length == 3) {
                 switch (args[1].toLowerCase(Locale.ROOT)) {
                     case "piece" -> options.addAll(roomKeys());
@@ -325,7 +355,7 @@ public class MafiaCommand implements TabExecutor {
                         options.addAll(List.of(Arena.OPTIONAL_POINTS));
                     }
                     case "passage" -> options.addAll(List.of(Arena.PASSAGES));
-                    case "villa" -> options.add("confirmer");
+                    case "villa", "lobby" -> options.add("confirmer");
                     case "decor", "cadavre" -> options.add("retirer");
                     default -> {
                     }

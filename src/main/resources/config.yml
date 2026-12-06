@@ -17,6 +17,30 @@ joueurs:
   # Nombre de Traîtres = arrondi(joueurs * ratio), au moins 2.
   ratio-traitres: 0.25
 
+# Salle d'attente (construite avec /mafia admin lobby, ou point "lobby" posé à la main).
+lobby:
+  # À la connexion, les joueurs arrivent dans la salle d'attente (sauf ceux en créatif ou spectateur).
+  teleporter-a-la-connexion: true
+  # Les joueurs qui arrivent prennent place à table d'office (ils peuvent se lever avec l'objet du lobby).
+  inscription-auto: true
+  # Après les révélations, les joueurs de la partie reprennent place à table pour la suivante.
+  reinscription-auto: true
+  # La soirée se lance toute seule dès qu'il y a joueurs.minimum invités à table.
+  lancement-auto: true
+  # Compte à rebours du lancement automatique (secondes).
+  compte-a-rebours: 45
+  # Compte à rebours raccourci quand la table est complète (joueurs.maximum).
+  compte-a-rebours-complet: 10
+  # Compte à rebours quand un admin lance avec /mafia start ou l'horloge (0 = tout de suite).
+  compte-a-rebours-admin: 5
+
+# Fiche de rôle : un livre qui explique son rôle, son objectif, ses objets et ce qu'on sait.
+fiche-role:
+  active: true
+  # Le livre s'ouvre tout seul quelques secondes après le début (le temps de lire le titre).
+  ouvrir-au-debut: true
+  delai: 4
+
 # Déroulé du repas (events génériques).
 deroule:
   toast-ouverture: 150

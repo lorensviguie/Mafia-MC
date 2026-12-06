@@ -132,6 +132,31 @@ près de la Ferrari dans le garage.
 Le plan est décrit dans `src/main/java/fr/lorens/mafiamc/villa/VillaPlan.java` : on peut y changer une pièce,
 puis relancer la commande.
 
+## La salle d'attente : `/mafia admin lobby`
+
+Une petite salle à part (« l'Antichambre ») où les joueurs attendent la soirée et reviennent après les révélations :
+sol en damier, longue table de 30 couverts avec la place du Parrain, cheminée, cave à vin, et au fond le
+**tableau des camps** (Mafia, Traîtres, Police, Neutres, avec leur objectif sur des panneaux).
+
+![Salle d'attente](docs/lobby/apercu.png)
+
+1. Va à l'écart de la villa (à côté du domaine, ou dans le ciel), là où sera le coin nord-ouest de la salle.
+2. `/mafia admin lobby` montre la zone (23 × 17 blocs, 8 de haut), `/mafia admin lobby confirmer` la construit
+   et enregistre le point `lobby`. Reconstruire la villa garde ce point.
+
+Dans la salle :
+- à la connexion, chaque joueur arrive dans la salle et prend place à table d'office (sauf en créatif/spectateur) ;
+- une barre en haut dit combien de joueurs sont à table et combien il en manque ;
+- objets de la barre : **à table / se lever** (colorant), **les rôles et les camps** (livre : tous les rôles,
+  ceux qui seront en jeu au nombre de joueurs actuel, et les règles), et pour l'hôte une **horloge** pour lancer
+  (accroupi + clic droit : forcer dès 2 joueurs) ou suspendre le lancement ;
+- dès qu'il y a `joueurs.minimum` invités, un compte à rebours de 45 s démarre (10 s si la table est complète) ;
+- personne ne peut se taper, casser ni ouvrir le décor ; après la partie, tout le monde revient à table pour la suivante.
+
+Au lancement, chaque joueur voit son titre puis sa **fiche de rôle** s'ouvre (un livre : rôle et camp, objectif,
+pouvoir et objets, ce qu'il sait sur ses alliés, rappels). Il la garde dans sa barre et `/mafia role` la rouvre.
+Tout se règle dans les sections `lobby` et `fiche-role` de `config.yml`.
+
 ## Préparer une autre villa à la main
 
 Si tu préfères ta propre map, pas besoin de toucher au code : toute la villa se règle en jeu (permission `mafia.admin`, op par défaut)
@@ -164,9 +189,9 @@ et s'enregistre dans `plugins/MafiaMC/arena.yml`.
 ## Jouer
 
 - `/mafia join` / `/mafia leave` : s'asseoir à table ou partir.
-- `/mafia start` (admin) : lance la soirée avec les inscrits. `/mafia start force` permet de tester à partir de 2 joueurs.
+- `/mafia start` (admin) : lance la soirée avec les inscrits, après un compte à rebours de 5 s. `/mafia start force` permet de tester à partir de 2 joueurs.
 - `/mafia stop` (admin) : arrête tout, sans écran de fin.
-- `/mafia role` : revoir son rôle et ce qu'on sait.
+- `/mafia role` : rouvrir sa fiche de rôle.
 - `/mafia indic <joueur>` : l'Inspecteur envoie ses soupçons à l'Agent infiltré.
 
 Les pouvoirs passent par un objet de rôle dans l'inventaire (clic droit). Les actions qui tuent,
