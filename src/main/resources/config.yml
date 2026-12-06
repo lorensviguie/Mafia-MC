@@ -116,6 +116,16 @@ sanctions:
   # Après chaque event obligatoire, annoncer à tous la liste des absents.
   annoncer-absents: true
 
+# Prison du sous-sol (à l'ouest de la cave, 4 cellules posées par /mafia admin villa).
+prison:
+  active: true
+  # Nombre d'avertissements qui envoie en prison (remplace la lenteur).
+  avertissements: 2
+  # Temps passé en cellule (secondes). Pas de mission ni de rassemblement à rater pendant ce temps.
+  duree: 60
+  # Avertissements gardés à la sortie.
+  retour-a: 1
+
 # Aides visuelles.
 guidage:
   # Cache les pseudos au-dessus de la tête des joueurs pendant la partie.
@@ -317,3 +327,39 @@ ambiance:
   particules: true
   # Un orage éclate au service du dessert (pluie, éclairs au loin, sans dégâts).
   orage: true
+
+# Caméras de sécurité : clic droit sur le mur d'écrans du poste de sécurité (entrée), ouvert à tous.
+# 7 caméras (portail, parking, grand escalier, hall, terrasse, jardin du pavillon, chai). Les étages, la cave,
+# le fumoir, la cuisine, le bar, la salle à manger, les vignes et les passages secrets n'en ont pas.
+# Les écrans sont noirs pendant la coupure de courant du Neveu.
+cameras:
+  active: true
+  # Temps de visionnage d'une caméra (s). On revient plus tôt en s'accroupissant.
+  duree: 15
+  # Chaque caméra balaye de gauche à droite : amplitude (degrés de chaque côté) et durée d'un aller-retour (s).
+  # Ce qui sort du champ est un angle mort.
+  balayage: 35
+  periode: 12
+
+# Météo de la soirée, tirée au hasard à chaque partie. Elle ne change la vue que dehors, et seulement la nuit.
+#  - orage : pluie et tonnerre, chaque éclair illumine tout dehors un court instant ;
+#  - brouillard : dehors, on ne voit que ce qui est éclairé (lampadaires, lampes torches) ;
+#  - pleine-lune : dehors, on voit loin, comme en plein jour.
+# Quand la météo est active, elle remplace l'orage du dessert (ambiance.orage).
+meteo:
+  active: true
+  # Pour imposer une météo : orage, brouillard ou pleine-lune. Vide = au hasard.
+  forcee: ""
+  # Chances relatives de chaque météo (0 = jamais).
+  chances:
+    orage: 1
+    brouillard: 1
+    pleine-lune: 1
+  orage:
+    # Temps entre deux éclairs (s), et durée de l'éclat (s).
+    eclair-min: 15
+    eclair-max: 35
+    flash: 2
+  brouillard:
+    # Nappes de brume autour des joueurs dehors.
+    particules: true

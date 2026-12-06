@@ -264,8 +264,8 @@ public final class Ambiance {
     // ------------------------------------------------------------------
 
     private void updateStorm(int now) {
-        if (world == null || !cfg().getBoolean("orage", true)) {
-            return;
+        if (world == null || !cfg().getBoolean("orage", true) || game.weather().active()) {
+            return; // avec la météo aléatoire, c'est elle qui décide de l'orage
         }
         int startAt = game.t("deroule.service-dessert");
         if (!storm && now >= startAt) {

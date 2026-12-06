@@ -192,8 +192,8 @@ public class Hud {
                 beam(p, target, m.gathering() ? GATHERING_COLOR : MISSION_COLOR);
             }
 
-            if (game.channeling(gp)) {
-                continue; // la barre d'action montre la progression de l'action
+            if (game.channeling(gp) || game.cameras().watching(gp.uuid()) || game.prison().jailed(gp)) {
+                continue; // la barre d'action montre l'action, la caméra ou le temps de prison
             }
             String hint = interactionHint(gp, here, radius, passages);
             if (hint == null) {
@@ -421,6 +421,9 @@ public class Hud {
             int max = game.t("sanctions.expulsion-a");
             String color = gp.warnings() == 0 ? "green" : "red";
             l.add("<gray>Avertissements : <" + color + ">" + gp.warnings() + (max > 0 ? "/" + max : ""));
+            if (game.prison().jailed(gp)) {
+                l.add("<dark_gray>En prison : <white>" + game.prison().remaining(gp) + " s");
+            }
             if (game.merchant().enabled()) {
                 l.add("<gray>Or : <gold>" + gp.gold() + (gp.vest() ? " <gray>• <white>gilet" : ""));
             }

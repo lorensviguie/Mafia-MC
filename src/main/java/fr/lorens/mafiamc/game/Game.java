@@ -5,6 +5,8 @@ import fr.lorens.mafiamc.ambiance.Ambiance;
 import fr.lorens.mafiamc.arena.Arena;
 import fr.lorens.mafiamc.hud.Hud;
 import fr.lorens.mafiamc.night.Night;
+import fr.lorens.mafiamc.night.Weather;
+import fr.lorens.mafiamc.surveillance.Cameras;
 import fr.lorens.mafiamc.shop.Merchant;
 import fr.lorens.mafiamc.pack.Corpses;
 import fr.lorens.mafiamc.pack.Glyphs;
@@ -98,12 +100,16 @@ public class Game {
     private final Merchant merchant = new Merchant(this);
     private final Corpses corpses = new Corpses();
     private final Ambiance ambiance = new Ambiance(this);
+    private final Weather weather = new Weather(this);
+    private final Prison prison = new Prison(this);
+    private final Cameras cameras;
 
     public Game(MafiaPlugin plugin, Arena arena) {
         this.plugin = plugin;
         this.arena = arena;
         this.night = new Night(this);
         this.powers = new Powers(this);
+        this.cameras = new Cameras(this);
     }
 
     // ------------------------------------------------------------------
@@ -117,6 +123,9 @@ public class Game {
     public Night night() { return night; }
     public Merchant merchant() { return merchant; }
     public Ambiance ambiance() { return ambiance; }
+    public Weather weather() { return weather; }
+    public Prison prison() { return prison; }
+    public Cameras cameras() { return cameras; }
     public Set<GameLog.Kill> photographed() { return photographed; }
     public State state() { return state; }
     public boolean running() { return state == State.RUNNING; }
@@ -314,6 +323,9 @@ public class Game {
         hud.secondTick();
         night.start();
         ambiance.start();
+        weather.start();
+        cameras.start();
+        prison.clear();
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         return null;
     }
@@ -478,6 +490,9 @@ public class Game {
         tickChannels();
         tickDrinks();
         tickSpecial();
+        prison.secondTick();
+        weather.secondTick();
+        cameras.secondTick();
         updateHud();
         if (second >= t("deroule.fin")) {
             end();
@@ -621,11 +636,17 @@ public class Game {
     }
 
     private void startGathering(TimedEvent e, int deadline) {
+        if (e.key().equals("depart")) {
+            prison.releaseAll(true); // tout le monde sort de prison pour le départ
+        }
         activeGathering = e;
         gatheringDeadline = deadline;
         absentees.clear();
         int seconds = deadline - second;
         for (GamePlayer gp : alive()) {
+            if (prison.jailed(gp)) {
+                continue; // en prison : excusé
+            }
             gp.mission(new Mission(e.name(), e.room(), deadline, true));
             Player p = gp.player();
             p.showTitle(Title.title(
@@ -659,6 +680,9 @@ public class Game {
 
     private void assignMissions() {
         for (GamePlayer gp : alive()) {
+            if (prison.jailed(gp)) {
+                continue;
+            }
             Mission current = gp.mission();
             if (current != null && !current.done() && (current.gathering() || current.carMission())) {
                 continue; // on ne remplace pas un rassemblement ou la mission de la voiture
@@ -688,7 +712,7 @@ public class Game {
         int stay = t("missions.temps-sur-place");
         for (GamePlayer gp : alive()) {
             Mission m = gp.mission();
-            if (m == null || m.done()) {
+            if (m == null || m.done() || prison.jailed(gp)) {
                 continue;
             }
             Player p = gp.player();
@@ -750,7 +774,7 @@ public class Game {
         sanction(gp, m.label());
     }
 
-    /** Avertissement qui monte : brillance, puis lenteur, puis expulsion de la soirée. */
+    /** Avertissement qui monte : brillance, puis prison du sous-sol (ou lenteur sans prison), puis expulsion. */
     private void sanction(GamePlayer gp, String missed) {
         gp.addWarning();
         int warnings = gp.warnings();
@@ -766,17 +790,23 @@ public class Game {
         int glow = t("sanctions.brillance");
         p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, glow * 20, 0, false, false, true));
         String extra = "";
-        if (warnings >= 2) {
+        // Prison du sous-sol (2 avertissements par défaut) : 1 min en cellule, puis retour à 1 avertissement
+        boolean jailed = prison.enabled() && warnings >= prison.threshold() && prison.jail(gp);
+        if (jailed) {
+            extra = " et tu pars en prison";
+        } else if (warnings >= 2) {
             int slow = t("sanctions.lenteur");
             p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, slow * 20, 1, false, false, true));
             extra = " et tu es ralenti(e) " + slow + " s";
         }
         String counter = max > 0 ? warnings + "/" + max : String.valueOf(warnings);
-        p.showTitle(Title.title(Msg.mm("<red>Avertissement " + counter),
-                Msg.mm("<gray>Mission ratée : " + missed),
-                Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(500))));
+        if (!jailed) { // la prison affiche déjà son propre titre
+            p.showTitle(Title.title(Msg.mm("<red>Avertissement " + counter),
+                    Msg.mm("<gray>Mission ratée : " + missed),
+                    Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(500))));
+        }
         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 0.8f);
-        String next = max <= 0 ? "" : (max - warnings == 1
+        String next = jailed ? "" : max <= 0 ? "" : (max - warnings == 1
                 ? " <dark_red>Au prochain raté, tu es expulsé(e) de la soirée !"
                 : " <gray>Au " + max + "e avertissement, tu es expulsé(e).");
         Msg.send(p, "<red>Mission ratée (" + missed + ").</red> Tu brilles " + glow + " s" + extra
@@ -1067,6 +1097,7 @@ public class Game {
         if (!victim.isAlive()) {
             return;
         }
+        cameras.leave(victim.uuid(), null); // revient devant les écrans : le corps tombe là
         victim.status(GamePlayer.Status.DEAD);
         if (killer != null) {
             killer.addKill();
@@ -1098,6 +1129,7 @@ public class Game {
     }
 
     public void arrest(GamePlayer target, GamePlayer agent) {
+        cameras.leave(target.uuid(), null);
         target.status(GamePlayer.Status.ARRESTED);
         channels.remove(target.uuid());
         Player p = target.player();
@@ -1144,6 +1176,7 @@ public class Game {
     }
 
     public void onQuit(Player p) {
+        cameras.leave(p.getUniqueId(), null);
         lobby.remove(p.getUniqueId());
         GamePlayer gp = get(p);
         if (gp != null && running() && gp.isAlive()) {
@@ -1182,6 +1215,8 @@ public class Game {
             return;
         }
         state = State.ENDING;
+        cameras.stop();
+        prison.releaseAll(true);
         channels.clear();
         descentAgent = null;
         ambiance.revelation();
@@ -1209,8 +1244,11 @@ public class Game {
             task.cancel();
             task = null;
         }
+        cameras.stop();
+        prison.clear();
         if (hud != null) {
             hud.stop();
+            weather.stop();
             night.stop();
             ambiance.stop();
             hud = null;
