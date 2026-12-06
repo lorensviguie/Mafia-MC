@@ -60,6 +60,36 @@ ouvre-le aussi sur ta box. L'adresse donnée aux joueurs est celle qu'ils ont ta
 **Modifier le pack** : tout est dessiné par `tools/pack/generate.py` (pixel art et modèles en cubes).
 Lance `python3 tools/pack/generate.py` (il faut Pillow, numpy et ffmpeg), puis recompile : Gradle range `src/main/pack` dans le jar.
 
+## Le chat vocal de proximité (Simple Voice Chat)
+
+Le jeu se joue à la voix : on entend les invités autour de soi, comme à un vrai dîner.
+Le vocal passe par [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat), gratuit et hébergé sur ton serveur.
+C'est **le seul ajout à installer côté joueurs** : le mod ne se lance pas dans un navigateur.
+
+**Sur le serveur**
+1. Télécharge la version **Bukkit/Paper** de Simple Voice Chat (même version de Minecraft que le serveur) et mets-la dans `plugins/`.
+2. Ouvre le port **UDP 24454** : avec Docker, ajoute `- "24454:24454/udp"` aux `ports` ; pour des amis à distance, ouvre-le aussi sur ta box.
+3. Au premier démarrage, Simple Voice Chat crée `plugins/voicechat/voicechat-server.properties`. Conseillé :
+   `max_voice_distance=24` (au moins `vocal.distance`) et `enable_groups=false`.
+
+Sans le plugin Simple Voice Chat, le jeu marche comme avant, simplement sans vocal.
+
+**Chez chaque joueur** (une seule fois) : installer [Fabric](https://fabricmc.net/use/installer/) pour la même version de Minecraft,
+puis mettre le mod Simple Voice Chat (version Fabric) dans le dossier `mods`. Touche **V** pour les réglages du micro.
+Ceux qui n'ont pas le mod reçoivent un message avec le lien en arrivant.
+
+**Règles pendant une partie** (section `vocal` de `config.yml`) :
+
+| Qui | Entend qui |
+|---|---|
+| Vivants | les vivants à 20 blocs ou moins (`distance`) ; 6 blocs pendant la coupure de courant (`distance-coupure`) ; 4 blocs en chuchotant |
+| Morts et arrêtés | uniquement les autres fantômes, partout dans la villa, sans distance ; ils entendent aussi les vivants autour d'eux (`morts-entendent-vivants`) |
+| Prisonniers | uniquement les autres prisonniers ; les vivants ne les entendent plus |
+
+Les groupes privés de Simple Voice Chat sont bloqués pendant la partie. Dans la salle d'attente, le vocal marche normalement.
+
+**Pour les développeurs** : `plugin.voice().jail(uuid)` / `release(uuid)` mettent un joueur dans le canal de la prison.
+
 ## La villa toute prête : `/mafia admin villa`
 
 Le plugin sait construire lui-même la villa, la **Finca Don Vittorio** : un grand domaine viticole à flanc de
