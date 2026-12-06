@@ -18,9 +18,58 @@ Il faut Java 21.
 Le plugin sort dans `build/libs/mafia-mc-<version>.jar`. Copie-le dans le dossier
 `plugins/` d'un serveur **Paper 1.21.4 ou plus**.
 
-## Préparer la villa
+## La villa toute prête : `/mafia admin villa`
 
-Pas besoin de toucher au code : toute la villa se règle en jeu (permission `mafia.admin`, op par défaut)
+Le plugin sait construire lui-même la villa, la **Finca Don Vittorio** : un domaine viticole au pied
+des Andes (vignes, terrasse avec pergola et piscine, cave à vin voûtée, cour d'honneur avec fontaine).
+La commande pose tous les blocs **et remplit `arena.yml`** : pièces, points et passages secrets sont
+prêts, il n'y a rien à régler à la main.
+
+1. Utilise de préférence un monde plat dédié (`/difficulty peaceful` conseillé : le domaine est grand et
+   les monstres apparaîtraient la nuit).
+2. Place-toi là où tu veux le **coin nord-ouest** du domaine, debout sur le sol.
+3. `/mafia admin villa` affiche la zone qui sera remplacée : 120 blocs vers l'est, 100 vers le sud,
+   40 vers le nord (montagnes en décor), de 10 blocs sous tes pieds à 44 au-dessus.
+4. `/mafia admin villa confirmer` lance la construction (quelques secondes, par étapes pour ne pas
+   geler le serveur), puis te téléporte dans le hall. `/mafia admin check` doit répondre que la villa est prête.
+
+| Plan | |
+|---|---|
+| Vue d'ensemble | ![Vue 3D](docs/villa/vue-3d.png) |
+| Rez-de-chaussée en coupe | ![Coupe](docs/villa/vue-3d-coupe-rdc.png) |
+| Plan du rez-de-chaussée | ![RDC](docs/villa/plan-rdc.png) |
+| Plan de l'étage | ![Étage](docs/villa/plan-etage.png) |
+| Plan du sous-sol | ![Sous-sol](docs/villa/plan-sous-sol.png) |
+
+**Où est quoi**
+
+- **Rez-de-chaussée, côté vignes** : salon (accueil, billard, cheminée, baie vitrée sur la terrasse),
+  salle à manger (table de 18 couverts), cuisine, bar.
+- **Rez-de-chaussée, côté cour** : fumoir (fermé à clé), salle de bain (son miroir sans tain donne sur le hall),
+  hall d'honneur sur deux niveaux avec le grand escalier, escalier de la cave, garage (la Ferrari et une voiture de collection).
+- **Étage** (par le grand escalier) : bibliothèque, bureau du Parrain (coffre-fort, téléphone), chambre du Parrain (décor),
+  galerie au-dessus du hall.
+- **Sous-sol** : la cave (fermée à clé) avec ses rangs de fûts et le tableau électrique.
+- **Dehors** : la terrasse et le jardin forment une seule pièce (vignes, pergola, piscine, pavillon de dégustation, vieux puits).
+  La cour d'honneur et les jardins latéraux ne sont pas des pièces : on ne peut y faire aucune action.
+
+**Les passages secrets** (clic droit près de la porte cachée)
+
+| Passage | Côté A | Côté B | Couloir |
+|---|---|---|---|
+| `bibliotheque-bureau` | meuble sculpté du mur de livres | panneau de bois du bureau | salle secrète des archives, où est caché le **registre** |
+| `cave-garage` | gros fût dans le mur sud de la cave | trappe en fer au sol du garage | tunnel des contrebandiers |
+| `fumoir-terrasse` | meuble à cigares du fumoir | le vieux puits au milieu des vignes | long tunnel sous la maison |
+
+**Les cachettes du code** : le tableau de la bibliothèque, un fût marqué d'une bougie au fond de la cave,
+la boîte à gants près de la Ferrari.
+
+Le plan est décrit dans `src/main/java/fr/lorens/mafiamc/villa/VillaPlan.java` : on peut y changer une pièce,
+puis relancer la commande.
+
+## Préparer une autre villa à la main
+
+Si tu préfères ta propre map, pas besoin de toucher au code : toute la villa se règle en jeu (permission `mafia.admin`, op par défaut)
 et s'enregistre dans `plugins/MafiaMC/arena.yml`.
 
 1. **Les pièces** (12) : place-toi dans un coin, `/mafia admin pos1`, va au coin opposé, `/mafia admin pos2`,

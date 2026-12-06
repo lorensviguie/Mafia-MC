@@ -133,6 +133,12 @@ public class Arena {
         }
     }
 
+    /** Remplace tout arena.yml (utilisé par la génération automatique de la villa). */
+    public void replaceAll(YamlConfiguration yaml) {
+        save(yaml);
+        load();
+    }
+
     private YamlConfiguration yaml() {
         return file.exists() ? YamlConfiguration.loadConfiguration(file) : new YamlConfiguration();
     }
