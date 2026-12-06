@@ -28,7 +28,7 @@ deroule:
   depart: 810
   fin: 900
   # Temps laissé pour rejoindre la pièce lors d'un service ou d'un toast.
-  rassemblement: 45
+  rassemblement: 60
   # Rappel envoyé à tout le monde avant chaque event.
   annonce-avant: 15
   cave-ouverte-livraison: 60
@@ -65,7 +65,7 @@ missions:
     - {texte: "Feuilleter un livre ancien", piece: bibliotheque}
     - {texte: "Se servir un verre au bar", piece: bar}
     - {texte: "Se recoiffer devant le miroir du hall", piece: hall}
-    - {texte: "Jouer une partie de billard", piece: salon}
+    - {texte: "Admirer la cheminée du salon", piece: salon}
     - {texte: "Goûter la sauce en cuisine", piece: cuisine}
     - {texte: "Passer un coup de fil", piece: bureau}
     - {texte: "Vérifier le raisin dans les vignes", piece: vignoble}
