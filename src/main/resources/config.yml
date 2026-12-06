@@ -28,9 +28,21 @@ deroule:
   depart: 810
   fin: 900
   # Temps laissé pour rejoindre la pièce lors d'un service ou d'un toast.
-  rassemblement: 30
+  rassemblement: 45
+  # Rappel envoyé à tout le monde avant chaque event.
+  annonce-avant: 15
   cave-ouverte-livraison: 60
   fumoir-ouvert-cartes: 120
+
+# Events obligatoires : la pièce où tout le monde doit se rendre.
+# Clés de pièce possibles : hall, salon, salle-a-manger, cuisine, bar, cave, bureau,
+# bibliotheque, fumoir, terrasse, garage, salle-de-bain, vignoble, production, securite, chambre.
+rassemblements:
+  toast-ouverture: salon
+  service-entree: salle-a-manger
+  service-plat: salle-a-manger
+  service-dessert: salle-a-manger
+  depart: hall
 
 # Pièces fermées à clé hors events (clés : voir arena.yml).
 pieces-fermees: [cave, fumoir]
@@ -40,10 +52,46 @@ missions:
   duree: 80
   # Temps à passer dans la pièce pour valider la mission.
   temps-sur-place: 3
-  # Un joueur qui rate sa mission brille pendant ce temps.
-  brillance: 20
   # Chance de trouver la clé ancienne en réussissant une mission (si personne ne l'a).
   chance-cle-ancienne: 0.10
+  # Missions solo tirées au hasard. "piece" = clé de pièce (voir rassemblements).
+  liste:
+    - {texte: "Prendre l'air sur la terrasse", piece: terrasse}
+    - {texte: "Se laver les mains", piece: salle-de-bain}
+    - {texte: "Regarder les voitures de luxe", piece: garage}
+    - {texte: "Fumer une clope dans le jardin", piece: terrasse}
+    - {texte: "Choisir une bouteille à la cave", piece: cave}
+    - {texte: "Admirer la collection de cigares", piece: fumoir}
+    - {texte: "Feuilleter un livre ancien", piece: bibliotheque}
+    - {texte: "Se servir un verre au bar", piece: bar}
+    - {texte: "Se recoiffer devant le miroir du hall", piece: hall}
+    - {texte: "Jouer une partie de billard", piece: salon}
+    - {texte: "Goûter la sauce en cuisine", piece: cuisine}
+    - {texte: "Passer un coup de fil", piece: bureau}
+    - {texte: "Vérifier le raisin dans les vignes", piece: vignoble}
+    - {texte: "Goûter le vin en cuve", piece: production}
+    - {texte: "Vérifier les caméras", piece: securite}
+    - {texte: "Déposer un cadeau dans la chambre", piece: chambre}
+
+# Ce qui arrive quand on rate une mission (solo ou event obligatoire).
+# Chaque mission ratée donne un avertissement, et les sanctions montent.
+sanctions:
+  # 1er avertissement : le joueur brille (tout le monde le voit à travers les murs).
+  brillance: 30
+  # À partir du 2e : en plus, il est ralenti.
+  lenteur: 15
+  # Au bout de ce nombre d'avertissements, le Parrain l'expulse de la soirée (il est éliminé).
+  # 0 = jamais d'expulsion.
+  expulsion-a: 3
+  # Après chaque event obligatoire, annoncer à tous la liste des absents.
+  annoncer-absents: true
+
+# Aides visuelles.
+guidage:
+  # Faisceau de particules au-dessus de la pièce de la mission.
+  faisceau: true
+  # Distance max (blocs) à laquelle on voit les marqueurs des passages secrets.
+  distance-passages: 32
 
 actions:
   # Une action qui tue, sabote ou vole doit être tenue seul dans la pièce pendant ce temps.

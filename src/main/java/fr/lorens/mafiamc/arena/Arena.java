@@ -209,4 +209,9 @@ public class Arena {
         }
         return missing;
     }
+
+    /** La zone d'une pièce, ou null si elle n'est pas réglée. */
+    public Cuboid cuboid(Room room) {
+        return rooms.get(room);
+    }
 }

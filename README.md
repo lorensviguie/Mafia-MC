@@ -26,7 +26,8 @@ et s'enregistre dans `plugins/MafiaMC/arena.yml`.
 1. **Les pièces** (12) : place-toi dans un coin, `/mafia admin pos1`, va au coin opposé, `/mafia admin pos2`,
    puis `/mafia admin piece <nom>`.
    Noms : `hall`, `salon`, `salle-a-manger`, `cuisine`, `bar`, `cave`, `bureau`, `bibliotheque`,
-   `fumoir`, `terrasse` (terrasse et jardin), `garage`, `salle-de-bain`.
+   `fumoir`, `terrasse` (terrasse et jardin), `garage`, `salle-de-bain`, `vignoble`, `production`,
+   `securite`, `chambre`.
 2. **Les points** : place-toi à l'endroit voulu puis `/mafia admin point <nom>`.
    | Point | Rôle |
    |---|---|
@@ -78,6 +79,35 @@ Traîtres = 25 % des joueurs (au moins 2). Au-delà des rôles prévus, la Mafia
 et les Traîtres des Complices (sans pouvoir de mort). À 12 joueurs on retrouve exactement
 le récap : 6 Mafia, 3 Traîtres, 2 Police, 1 Cambrioleur.
 
+## Ce que voit le joueur
+
+- **Le tableau à droite** : son rôle, le plat en cours et le temps restant, sa mission (pièce et secondes),
+  le prochain event (nom, pièce, compte à rebours), ses avertissements et l'état de son pouvoir.
+- **La barre d'action** (au-dessus de l'inventaire) : une flèche vers la pièce de la mission, la distance,
+  « ▲ monte » / « ▼ descends » si c'est à un autre étage, puis « ✔ Tu y es » une fois sur place.
+- **Un faisceau** de particules au-dessus de la pièce visée : jaune pour une mission solo, rouge pour un event obligatoire.
+  Seul le joueur concerné le voit.
+- **Les passages secrets** : leurs entrées et sorties sont marquées de particules violettes et d'une étiquette
+  « ✦ Passage secret vers… », **seulement** pour ceux qui peuvent les ouvrir (Garde du corps, porteur de la clé ancienne,
+  tout le monde pendant l'ouverture des passages). Près d'une entrée, la barre d'action dit « Clic droit : passage secret vers… ».
+- **Les points utiles au rôle** (parties du code et coffre pour le Cambrioleur, registre pour la Police) sont marqués en bleu.
+- **Les events obligatoires** (toast, services, départ) : rappel 15 s avant, grand titre au début, boss bar rouge
+  avec le compte à rebours, puis la liste publique des absents.
+
+## Missions ratées : les sanctions
+
+Chaque mission solo ou event obligatoire raté donne un **avertissement** :
+
+1. 1er : le joueur **brille 30 s** (tout le monde le voit à travers les murs) ;
+2. 2e : il brille et il est **ralenti 15 s** ;
+3. 3e : le Parrain l'**expulse de la soirée** (il est éliminé et devient fantôme ; si c'est le Parrain lui-même, les Traîtres gagnent).
+
+Après chaque event obligatoire, les absents sont annoncés à tout le monde. Tout se règle dans la section `sanctions`
+de `config.yml` (`expulsion-a: 0` pour ne jamais expulser).
+
+Les missions solo et la pièce de chaque event obligatoire sont aussi dans `config.yml`
+(`missions.liste` et `rassemblements`), pour les adapter à la carte sans toucher au code.
+
 ## Choix par défaut (modifiables dans `config.yml`)
 
 Les questions ouvertes du game design ont reçu une réponse par défaut, à valider :
@@ -94,8 +124,7 @@ Autres choix faits pour combler le game design :
   Les passages secrets permettent d'y entrer quand même.
 - La partie de cartes donne la **clé ancienne** au premier joueur qui entre au fumoir. Une mission réussie
   a aussi 10 % de chance de la donner, tant que personne ne l'a trouvée.
-- Une mission solo est donnée toutes les 90 s ; il faut rester 3 s dans la pièce. Ratée : le joueur brille 20 s.
-  Les services et les toasts sont des rassemblements : ne pas y aller fait aussi briller.
+- Une mission solo est donnée toutes les 90 s ; il faut rester 3 s dans la pièce. On a 45 s pour rejoindre un event obligatoire.
 - Les morts sont annoncées à tous (nom et pièce, sans la cause), la cause est révélée à la fin.
 - Le Cambrioleur doit être dans le hall à 15:00 pour repartir avec le butin.
 - Un joueur qui se déconnecte compte comme parti ; si c'est le Parrain, les Traîtres gagnent.

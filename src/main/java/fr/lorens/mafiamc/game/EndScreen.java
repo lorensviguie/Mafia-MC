@@ -102,7 +102,7 @@ public final class EndScreen {
         for (GameLog.Kill k : game.log().kills()) {
             GamePlayer victim = game.get(k.victim());
             GamePlayer killer = k.killer() == null ? null : game.get(k.killer());
-            out.add(" <gray>" + Msg.time(k.second()) + "</gray> <white>" + (killer == null ? "?" : killer.name() + " (" + killer.role().displayName() + ")")
+            out.add(" <gray>" + Msg.time(k.second()) + "</gray> <white>" + (killer == null ? "La soirée" : killer.name() + " (" + killer.role().displayName() + ")")
                     + "</white> <gray>→</gray> <red>" + (victim == null ? "?" : victim.name()) + "</red> <gray>: " + k.cause());
         }
         out.add("");

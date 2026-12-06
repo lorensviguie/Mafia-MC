@@ -149,7 +149,13 @@ public class Powers {
         int seconds = game.t("roles.garde.passages-ouverts");
         game.openPassages(seconds);
         game.playAll(Sound.BLOCK_PISTON_EXTEND, 0.6f, 0.6f);
-        game.broadcast("<gold>Des mécanismes grincent dans les murs…</gold> Les passages secrets sont ouverts à tous pendant " + seconds + " s.");
+        List<String> names = new ArrayList<>();
+        for (Passage passage : arena().passages().values()) {
+            names.add(passage.displayName());
+        }
+        game.broadcast("<gold>Des mécanismes grincent dans les murs…</gold> Les passages secrets sont ouverts à tous pendant "
+                + seconds + " s : <light_purple>" + String.join(", ", names)
+                + "</light_purple>. <gray>Leurs entrées sont marquées en violet.");
         game.log().add(game.second(), "Le Garde du corps (" + gp.name() + ") ouvre les passages secrets à tout le monde.");
     }
 
@@ -335,7 +341,7 @@ public class Powers {
                     p.teleport(dest);
                     p.playSound(dest, Sound.BLOCK_WOODEN_DOOR_OPEN, 0.6f, 0.5f);
                 } else {
-                    Msg.send(p, "<gray>Ce mur sonne creux…");
+                    Msg.send(p, "<gray>Ce mur sonne creux… Il faudrait une clé, ou l'aide de quelqu'un qui connaît la maison.");
                 }
                 return true;
             }

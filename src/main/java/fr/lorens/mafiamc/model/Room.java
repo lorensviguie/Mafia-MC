@@ -14,7 +14,11 @@ public enum Room {
     FUMOIR("fumoir", "le fumoir"),
     TERRASSE("terrasse", "la terrasse et le jardin"),
     GARAGE("garage", "le garage"),
-    SALLE_DE_BAIN("salle-de-bain", "la salle de bain");
+    SALLE_DE_BAIN("salle-de-bain", "la salle de bain"),
+    VIGNOBLE("vignoble", "les vignes"),
+    PRODUCTION("production", "la salle des cuves"),
+    SECURITE("securite", "le poste de sécurité"),
+    CHAMBRE("chambre", "la chambre du Parrain");
 
     private final String key;
     private final String displayName;

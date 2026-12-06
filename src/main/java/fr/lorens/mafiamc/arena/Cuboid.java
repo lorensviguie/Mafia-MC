@@ -11,6 +11,11 @@ public record Cuboid(String world, int minX, int minY, int minZ, int maxX, int m
                 Math.max(a.getBlockX(), b.getBlockX()), Math.max(a.getBlockY(), b.getBlockY()), Math.max(a.getBlockZ(), b.getBlockZ()));
     }
 
+    /** Le centre du sol de la zone. */
+    public Location floorCenter(org.bukkit.World w) {
+        return new Location(w, (minX + maxX + 1) / 2.0, minY + 1, (minZ + maxZ + 1) / 2.0);
+    }
+
     public boolean contains(Location loc) {
         if (loc.getWorld() == null || !loc.getWorld().getName().equals(world)) {
             return false;
