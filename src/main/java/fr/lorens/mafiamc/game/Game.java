@@ -3,6 +3,8 @@ package fr.lorens.mafiamc.game;
 import fr.lorens.mafiamc.MafiaPlugin;
 import fr.lorens.mafiamc.arena.Arena;
 import fr.lorens.mafiamc.hud.Hud;
+import fr.lorens.mafiamc.pack.Corpses;
+import fr.lorens.mafiamc.pack.Glyphs;
 import fr.lorens.mafiamc.model.Camp;
 import fr.lorens.mafiamc.model.Course;
 import fr.lorens.mafiamc.model.GamePlayer;
@@ -88,6 +90,7 @@ public class Game {
     private int gatheringDeadline;
     private final List<String> absentees = new ArrayList<>();
     private Hud hud;
+    private final Corpses corpses = new Corpses();
 
     public Game(MafiaPlugin plugin, Arena arena) {
         this.plugin = plugin;
@@ -335,9 +338,11 @@ public class Game {
         }
         Role r = gp.role();
         String color = gp.camp().colorTag();
+        Component card = Glyphs.card(gp.camp());
         p.showTitle(Title.title(
-                Msg.mm("<" + color + ">" + capitalize(r.displayName())),
-                Msg.mm("<gray>Camp : " + gp.camp().displayName()),
+                card != null ? card : Msg.mm("<" + color + ">" + capitalize(r.displayName())),
+                card != null ? Msg.mm("<" + color + "><b>" + capitalize(r.displayName()) + "</b></" + color + "> <gray>• " + gp.camp().displayName())
+                        : Msg.mm("<gray>Camp : " + gp.camp().displayName()),
                 Title.Times.times(Duration.ofMillis(500), Duration.ofSeconds(4), Duration.ofMillis(500))));
         Msg.raw(p, "<dark_gray>――――――――――――――――――――――");
         Msg.raw(p, "<gray>Tu es <" + color + "><b>" + r.displayName() + "</b></" + color + ">, camp <" + color + ">" + gp.camp().displayName() + "</" + color + ">.");
@@ -947,6 +952,10 @@ public class Game {
      * @param cause   pour l'écran de fin (« qui a tué qui, et comment »)
      * @param recap   phrase pour le récap (« X a bu un verre empoisonné »)
      */
+    public Corpses corpses() {
+        return corpses;
+    }
+
     public void kill(GamePlayer victim, GamePlayer killer, String cause, String recap) {
         if (!victim.isAlive()) {
             return;
@@ -961,13 +970,19 @@ public class Game {
         Player p = victim.player();
         Room room = p == null ? null : arena.roomAt(p.getLocation());
         channels.remove(victim.uuid());
+        boolean announce = cfg().getBoolean("regles.annoncer-les-morts");
+        if (p != null && !cause.startsWith("expulsé")) {
+            boolean blood = !cause.contains("empoisonn") && !cause.contains("étrangl");
+            corpses.spawn(p.getLocation(), victim.uuid(),
+                    announce ? "<dark_red>" + Glyphs.skull() + " " + victim.name() : null, blood);
+        }
         if (p != null) {
             p.showTitle(Title.title(Msg.mm("<dark_red>Tu es mort"), Msg.mm("<gray>" + capitalize(cause))));
             p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_DEATH, 1f, 1f);
             makeGhost(p);
         }
-        if (cfg().getBoolean("regles.annoncer-les-morts")) {
-            broadcast("<dark_red>☠ " + victim.name() + "</dark_red> a été retrouvé mort"
+        if (announce) {
+            broadcast("<dark_red>" + Glyphs.skull() + " " + victim.name() + "</dark_red> a été retrouvé mort"
                     + (room == null ? "." : " dans " + room.displayName() + "."));
         }
     }
@@ -1072,6 +1087,7 @@ public class Game {
             hud.stop();
             hud = null;
         }
+        corpses.clear();
         if (car != null) {
             car.remove();
             car = null;

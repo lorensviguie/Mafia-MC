@@ -1,5 +1,6 @@
 package fr.lorens.mafiamc.util;
 
+import fr.lorens.mafiamc.pack.Models;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -61,6 +62,23 @@ public final class Items {
         };
     }
 
+    /** Sprite du resource pack pour chaque objet de rôle. */
+    private static String model(String id) {
+        return switch (id) {
+            case POISON_VERRE -> "poison_vial";
+            case POISON_ASSIETTE -> "chef_poison";
+            case PISTOLET -> "pistol";
+            case PIEGE -> "explosive";
+            case CORDE -> "rope";
+            case PASSE_PARTOUT -> "passkey";
+            case CLE_CAVE -> "cellar_key";
+            case INSIGNE -> "badge";
+            case CARNET -> "notebook";
+            case CLE_ANCIENNE -> "antique_key";
+            default -> null;
+        };
+    }
+
     public static String idOf(ItemStack stack) {
         if (stack == null || !stack.hasItemMeta()) {
             return null;
@@ -77,6 +95,7 @@ public final class Items {
                 .toList());
         meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, id);
         stack.setItemMeta(meta);
+        Models.apply(stack, model(id));
         return stack;
     }
 

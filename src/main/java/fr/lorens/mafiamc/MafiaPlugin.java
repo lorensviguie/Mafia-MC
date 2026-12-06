@@ -5,6 +5,7 @@ import fr.lorens.mafiamc.command.MafiaCommand;
 import fr.lorens.mafiamc.game.Game;
 import fr.lorens.mafiamc.listener.GameListener;
 import fr.lorens.mafiamc.listener.ProtectionListener;
+import fr.lorens.mafiamc.pack.ResourcePack;
 import fr.lorens.mafiamc.util.Items;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -12,11 +13,14 @@ import org.bukkit.plugin.java.JavaPlugin;
 public final class MafiaPlugin extends JavaPlugin {
 
     private Game game;
+    private ResourcePack pack;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         Items.init(this);
+        pack = new ResourcePack(this);
+        pack.start();
         Arena arena = new Arena(this);
         arena.load();
         game = new Game(this, arena);
@@ -35,10 +39,17 @@ public final class MafiaPlugin extends JavaPlugin {
         }
     }
 
+    public ResourcePack resourcePack() {
+        return pack;
+    }
+
     @Override
     public void onDisable() {
         if (game != null) {
             game.stop();
+        }
+        if (pack != null) {
+            pack.stop();
         }
     }
 }
