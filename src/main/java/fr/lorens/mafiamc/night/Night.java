@@ -14,7 +14,6 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.block.BlockState;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Levelled;
 import org.bukkit.block.data.Lightable;
@@ -48,9 +47,12 @@ public class Night {
     private long previousTime;
     private boolean active;
 
-    /** Les luminaires de la villa (blocs qui éclairent). */
-    private final List<Block> lights = new ArrayList<>();
+    /** Les luminaires de la villa, que l'on peut allumer et éteindre. */
+    private final Lights lights;
     private boolean lightsOff;
+    /** Luminaires allumés au moment de la coupure, à rallumer ensuite. */
+    private final List<Lights.Fixture> beforeBlackout = new ArrayList<>();
+    private final Map<UUID, Long> lastToggle = new HashMap<>();
 
     /** Lampes torches posées au sol au début de la partie. */
     private final List<Item> droppedLamps = new ArrayList<>();
@@ -63,6 +65,11 @@ public class Night {
 
     public Night(Game game) {
         this.game = game;
+        this.lights = new Lights(game.plugin());
+    }
+
+    public Lights lights() {
+        return lights;
     }
 
     public boolean active() {
@@ -80,10 +87,11 @@ public class Night {
         if (world == null) {
             active = false;
         }
-        lights.clear();
+        lights.restoreAll();
         if (world != null) {
             scanLights();
         }
+        lampTask = Bukkit.getScheduler().runTaskTimer(game.plugin(), this::updateLamps, 2L, 2L);
         if (!active) {
             return;
         }
@@ -92,7 +100,6 @@ public class Night {
         world.setGameRule(GameRule.DO_DAYLIGHT_CYCLE, false);
         world.setTime(game.cfg().getLong("nuit.heure-debut"));
         dropLamps();
-        lampTask = Bukkit.getScheduler().runTaskTimer(game.plugin(), this::updateLamps, 2L, 2L);
     }
 
     public void stop() {
@@ -100,9 +107,9 @@ public class Night {
             lampTask.cancel();
             lampTask = null;
         }
-        if (lightsOff) {
-            restoreLights();
-        }
+        lightsOff = false;
+        beforeBlackout.clear();
+        lights.restoreAll();
         for (UUID uuid : new ArrayList<>(lampLights.keySet())) {
             clearLampLight(uuid);
         }
@@ -114,7 +121,7 @@ public class Night {
             Player p = Bukkit.getPlayer(uuid);
             if (p != null) {
                 p.removePotionEffect(PotionEffectType.DARKNESS);
-                p.removePotionEffect(PotionEffectType.NIGHT_VISION);
+                p.removePotionEffect(PotionEffectType.BLINDNESS);
             }
         }
         darkened.clear();
@@ -146,22 +153,47 @@ public class Night {
             int fin = Math.max(1, game.t("deroule.fin"));
             world.setTime(start + (end - start) * Math.min(game.second(), fin) / fin);
         }
+        PotionEffectType effect = darknessEffect();
+        int threshold = game.t("nuit.seuil-lumiere");
         for (GamePlayer gp : game.alive()) {
             Player p = gp.player();
             boolean dark;
             if (blackout) {
+                // Coupure : tout le monde dans le noir, sauf les porteurs de lampe.
+                // Le Neveu n'a pas d'effet, juste une petite lumière à lui (voir updateLamps).
                 dark = gp.role() != Role.NEVEU && !holdsLamp(p);
+            } else if (holdsLamp(p) || !isOutside(p)) {
+                dark = false;
             } else {
-                dark = isOutside(p) && !holdsLamp(p)
-                        && p.getLocation().getBlock().getLightFromBlocks() < game.t("nuit.seuil-lumiere");
+                // Un peu d'hystérésis pour éviter que l'effet clignote au bord d'un réverbère.
+                int light = p.getLocation().getBlock().getLightFromBlocks();
+                boolean wasDark = darkened.contains(gp.uuid());
+                dark = wasDark ? light < threshold + 2 : light < threshold;
             }
-            if (dark) {
-                p.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 60, 0, false, false, false));
-                darkened.add(gp.uuid());
+            PotionEffectType type = blackout ? PotionEffectType.DARKNESS : effect;
+            if (dark && type != null) {
+                PotionEffect current = p.getPotionEffect(type);
+                if (current == null || current.getDuration() < 40) {
+                    p.addPotionEffect(new PotionEffect(type, 100, 0, false, false, false));
+                }
+                if (darkened.add(gp.uuid()) && !blackout) {
+                    p.sendActionBar(fr.lorens.mafiamc.util.Msg.mm("<dark_gray>Il fait nuit noire… <gray>reste près des lumières ou trouve une lampe."));
+                }
             } else if (darkened.remove(gp.uuid())) {
                 p.removePotionEffect(PotionEffectType.DARKNESS);
+                p.removePotionEffect(PotionEffectType.BLINDNESS);
             }
         }
+    }
+
+    /** L'effet utilisé dehors dans le noir : BLINDNESS (brouillard noir), DARKNESS (pulse) ou AUCUN. */
+    private PotionEffectType darknessEffect() {
+        String name = game.cfg().getString("nuit.effet-dehors", "BLINDNESS").toUpperCase(Locale.ROOT);
+        return switch (name) {
+            case "DARKNESS" -> PotionEffectType.DARKNESS;
+            case "AUCUN", "NONE" -> null;
+            default -> PotionEffectType.BLINDNESS;
+        };
     }
 
     private boolean isOutside(Player p) {
@@ -182,64 +214,91 @@ public class Night {
     }
 
     // ------------------------------------------------------------------
+    // Interrupteurs
+    // ------------------------------------------------------------------
+
+    /** Un invité allume ou éteint un luminaire. @return true si c'était un luminaire. */
+    public boolean toggle(GamePlayer gp, Lights.Fixture fixture) {
+        if (fixture == null) {
+            return false;
+        }
+        Player p = gp.player();
+        long now = System.currentTimeMillis();
+        Long last = lastToggle.get(gp.uuid());
+        if (last != null && now - last < 400) {
+            return true;
+        }
+        lastToggle.put(gp.uuid(), now);
+        if (lightsOff) {
+            p.sendActionBar(fr.lorens.mafiamc.util.Msg.mm("<gray>Le courant est coupé, rien ne s'allume."));
+            p.playSound(fixture.center(), org.bukkit.Sound.BLOCK_LEVER_CLICK, 0.4f, 0.5f);
+            return true;
+        }
+        lights.toggleByHand(fixture);
+        return true;
+    }
+
+    // ------------------------------------------------------------------
     // Coupure de courant
     // ------------------------------------------------------------------
 
-    /** Le Neveu voit dans le noir pendant la coupure. */
+    /** Appelé quand le Neveu coupe le courant. */
     public void onBlackout(GamePlayer neveu, int seconds) {
-        Player p = neveu.player();
-        if (p != null) {
-            p.addPotionEffect(new PotionEffect(PotionEffectType.NIGHT_VISION, seconds * 20, 0, false, false, false));
-            darkened.add(neveu.uuid());
-        }
         switchLightsOff();
         secondTick();
     }
 
     private void switchLightsOff() {
         lightsOff = true;
-        List<BlockState> off = new ArrayList<>();
-        for (Block block : lights) {
-            BlockState state = block.getState();
-            state.setBlockData(offVersion(block.getBlockData()));
-            off.add(state);
-        }
-        sendToAll(off);
-    }
-
-    private void restoreLights() {
-        lightsOff = false;
-        List<BlockState> on = new ArrayList<>();
-        for (Block block : lights) {
-            on.add(block.getState());
-        }
-        sendToAll(on);
-    }
-
-    private void sendToAll(List<BlockState> states) {
-        if (states.isEmpty()) {
-            return;
-        }
-        for (GamePlayer gp : game.players()) {
-            Player p = gp.player();
-            if (p != null && p.getWorld().equals(world)) {
-                p.sendBlockChanges(states);
+        beforeBlackout.clear();
+        for (Lights.Fixture f : lights.all()) {
+            if (f.on()) {
+                beforeBlackout.add(f);
             }
         }
+        // Un dernier vacillement, puis le noir.
+        lights.batch(() -> beforeBlackout.forEach(lights::turnOff));
+        Bukkit.getScheduler().runTaskLater(game.plugin(), () -> {
+            if (lightsOff) {
+                lights.batch(() -> beforeBlackout.stream().filter(f -> game.random().nextInt(4) == 0).forEach(lights::turnOn));
+            }
+        }, 3L);
+        Bukkit.getScheduler().runTaskLater(game.plugin(), () -> {
+            if (lightsOff) {
+                lights.batch(() -> beforeBlackout.forEach(lights::turnOff));
+            }
+        }, 7L);
+        game.playAll(org.bukkit.Sound.BLOCK_BEACON_DEACTIVATE, 1f, 0.6f);
     }
 
-    /** Ce que les joueurs voient à la place d'un luminaire pendant la coupure. */
-    private static BlockData offVersion(BlockData data) {
-        if (data instanceof Lightable lightable) {
-            BlockData copy = data.clone();
-            ((Lightable) copy).setLit(false);
-            return lightable.isLit() ? copy : data;
+    /** Le courant revient : les lumières se rallument par vagues, certaines en vacillant. */
+    private void restoreLights() {
+        lightsOff = false;
+        List<Lights.Fixture> toRestore = new ArrayList<>(beforeBlackout);
+        beforeBlackout.clear();
+        game.playAll(org.bukkit.Sound.BLOCK_BEACON_ACTIVATE, 1f, 0.8f);
+        Map<Long, List<Lights.Fixture>> on = new HashMap<>();
+        Map<Long, List<Lights.Fixture>> off = new HashMap<>();
+        for (Lights.Fixture f : toRestore) {
+            long delay = game.random().nextInt(40);
+            on.computeIfAbsent(delay, k -> new ArrayList<>()).add(f);
+            if (game.random().nextInt(5) == 0) {
+                off.computeIfAbsent(delay + 3, k -> new ArrayList<>()).add(f);
+                on.computeIfAbsent(delay + 8, k -> new ArrayList<>()).add(f);
+            }
         }
-        Material m = data.getMaterial();
-        if (m.isOccluding()) {
-            return Material.REDSTONE_LAMP.createBlockData(); // bloc plein : lampe éteinte
+        schedule(off, false);
+        schedule(on, true);
+    }
+
+    private void schedule(Map<Long, List<Lights.Fixture>> waves, boolean turnOn) {
+        for (Map.Entry<Long, List<Lights.Fixture>> wave : waves.entrySet()) {
+            Bukkit.getScheduler().runTaskLater(game.plugin(), () -> {
+                if (!lightsOff && game.running()) {
+                    lights.batch(() -> wave.getValue().forEach(turnOn ? lights::turnOn : lights::turnOff));
+                }
+            }, wave.getKey());
         }
-        return Material.AIR.createBlockData(); // lanterne, torche, bloc de lumière : disparaît
     }
 
     /** Repère tous les blocs lumineux autour de la villa. */
@@ -363,9 +422,14 @@ public class Night {
         if (!game.running()) {
             return;
         }
+        int lampLevel = game.t("nuit.lampe-lumiere");
+        int nephewLevel = game.t("nuit.neveu-lumiere");
         for (GamePlayer gp : game.players()) {
             Player p = gp.player();
-            if (p == null || !gp.isAlive() || !holdsLamp(p)) {
+            boolean lamp = p != null && gp.isAlive() && holdsLamp(p);
+            // Pendant la coupure, le Neveu voit un peu mieux que les autres : une faible lumière que lui seul voit.
+            boolean nephew = !lamp && p != null && gp.isAlive() && lightsOff && gp.role() == Role.NEVEU && nephewLevel > 0;
+            if (!lamp && !nephew) {
                 clearLampLight(gp.uuid());
                 continue;
             }
@@ -379,10 +443,15 @@ public class Night {
             if (!block.getType().isAir()) {
                 continue;
             }
-            BlockData light = Material.LIGHT.createBlockData(d -> ((Levelled) d).setLevel(14));
-            for (Player viewer : eye.getWorld().getPlayers()) {
-                if (viewer.getLocation().distanceSquared(eye) < 64 * 64) {
-                    viewer.sendBlockChange(eye, light);
+            int level = lamp ? lampLevel : nephewLevel;
+            BlockData light = Material.LIGHT.createBlockData(d -> ((Levelled) d).setLevel(Math.max(1, Math.min(15, level))));
+            if (nephew) {
+                p.sendBlockChange(eye, light);
+            } else {
+                for (Player viewer : eye.getWorld().getPlayers()) {
+                    if (viewer.getLocation().distanceSquared(eye) < 64 * 64) {
+                        viewer.sendBlockChange(eye, light);
+                    }
                 }
             }
             lampLights.put(gp.uuid(), eye);

@@ -180,6 +180,14 @@ nuit:
   pieces-exterieures: [terrasse, vignoble]
   # Lumière des blocs en dessous de laquelle il fait noir (0 à 15).
   seuil-lumiere: 7
+  # Effet dehors dans le noir : BLINDNESS (brouillard noir, conseillé), DARKNESS (obscurité qui pulse) ou AUCUN.
+  effet-dehors: BLINDNESS
+  # Puissance de la lumière d'une lampe torche (1 à 15).
+  lampe-lumiere: 14
+  # Pendant la coupure, le Neveu voit un peu autour de lui (lumière que lui seul voit, 0 = rien).
+  neveu-lumiere: 7
+  # Les invités peuvent allumer et éteindre les luminaires d'un clic droit.
+  interrupteurs: true
   # Nombre de lampes torches cachées au hasard parmi les cachettes de arena.yml.
   lampes-torches: 4
   # Blocs considérés comme des luminaires (éteints pendant la coupure du Neveu).
