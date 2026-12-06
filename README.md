@@ -96,6 +96,15 @@ blocs **et remplit `arena.yml`** : pièces, points et passages secrets sont prê
 | cave → fumoir (bas) | ~185 blocs | ~43 s |
 | fumoir → hall (haut) | ~165 blocs | ~38 s |
 
+**La nuit** : chaque chemin du domaine est bordé de réverbères et toutes les pièces, couloirs et porches ont des
+lanternes, posés automatiquement par le générateur pour qu'aucun pas sur un chemin ne descende sous la lumière 7.
+Hors des chemins (vignes, pelouses), il fait noir exprès. Treize cachettes de **lampes torches** sont écrites dans
+`arena.yml` (liste `lampes`) : grotte, bar de la piscine, billard, chambre, cave, garde-manger, chai, poste de garde,
+cabane de vendange, casona, mirador, guérite de l'entrée et allée des oliviers.
+
+| ![Vue de nuit](docs/villa/vue-nuit.png) |
+|---|
+
 **Les passages secrets** (clic droit près de la porte cachée)
 
 | Passage | Côté A | Côté B | Couloir |

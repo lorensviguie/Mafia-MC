@@ -19,7 +19,7 @@ import java.util.Map;
 
 /**
  * Pose la villa de {@link VillaPlan} dans le monde, petit à petit (pour ne pas geler le serveur),
- * puis écrit toutes les pièces, points et passages dans arena.yml.
+ * puis écrit toutes les pièces, points, passages et cachettes de lampes dans arena.yml.
  */
 public final class VillaBuilder {
 
@@ -203,6 +203,11 @@ public final class VillaBuilder {
             yaml.set(id + ".dedans-a", point(w, ox, oy, oz, p.insideA()));
             yaml.set(id + ".dedans-b", point(w, ox, oy, oz, p.insideB()));
         }
+        List<Location> lamps = new ArrayList<>();
+        for (double[] l : plan.lamps) {
+            lamps.add(new Location(w, ox + l[0], oy + l[1], oz + l[2]));
+        }
+        yaml.set("lampes", lamps);
         arena.replaceAll(yaml);
     }
 

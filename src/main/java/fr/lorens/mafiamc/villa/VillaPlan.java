@@ -1,10 +1,13 @@
 package fr.lorens.mafiamc.villa;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.Set;
 
 /**
  * Plan du domaine « Finca Don Vittorio » : un domaine viticole à flanc de colline, au pied des Andes.
@@ -38,6 +41,8 @@ public final class VillaPlan {
     /** Point : x, y, z, yaw. */
     public final Map<String, double[]> points = new LinkedHashMap<>();
     public final Map<String, PassageSpec> passages = new LinkedHashMap<>();
+    /** Cachettes possibles des lampes torches : x, y, z (hauteur des pieds), une par coin du domaine. */
+    public final List<double[]> lamps = new ArrayList<>();
 
     public record PassageSpec(int[] zone, double[] doorA, double[] doorB, double[] insideA, double[] insideB) {
     }
@@ -72,8 +77,9 @@ public final class VillaPlan {
         middleLevel();
         upperLevel();
         tunnels();
-        v.connect();
         layout();
+        lighting();
+        v.connect();
     }
 
     // ==================================================================
@@ -1473,6 +1479,9 @@ public final class VillaPlan {
         for (int z = 29; z <= 34; z++) {
             set(77, y + 1, z, "dark_oak_fence");
         }
+        // Spots dans les murs de la descente vers la cave
+        set(80, y - 3, 33, "shroomlight");
+        set(77, y - 6, 30, "shroomlight");
         set(78, y + 1, 28, "dark_oak_fence");
         set(79, y + 1, 28, "dark_oak_fence");
         // Colonnes, lustres, tapis, miroir doré
@@ -1483,8 +1492,8 @@ public final class VillaPlan {
         chandelier(72, 31, y + 13, y + 9);
         chandelier(73, 31, y + 13, y + 9);
         painting(66, y + 2, 25, 66, y + 4, 27);
-        fill(79, y + 2, 25, 79, y + 4, 27, "gold_block");
-        set(79, y + 3, 26, "white_stained_glass");
+        fill(79, y + 2, 26, 79, y + 4, 27, "gold_block");
+        set(79, y + 3, 27, "white_stained_glass");
         potted(69, y + 1, 35);
         potted(76, y + 1, 35);
         set(70, y + 1, 25, "barrel[facing=up,open=false]");
@@ -1838,11 +1847,297 @@ public final class VillaPlan {
         set(8, t, 123, "chiseled_stone_bricks");
     }
 
+
+    // ==================================================================
+    // Éclairage : chaque chemin et chaque pièce reçoit assez de lumière
+    // ==================================================================
+
+    private static final Set<String> PATH_BLOCKS = Set.of("dirt_path", "gravel", "polished_andesite", "stone_bricks",
+            "smooth_stone", "cobblestone", "polished_granite", "cut_sandstone", "smooth_sandstone", "stone_brick_stairs",
+            "stone_brick_slab", "polished_andesite_slab", "polished_andesite_stairs", "spruce_planks", "mossy_cobblestone");
+    private static final Set<String> SOIL = Set.of("grass_block", "dirt", "coarse_dirt", "moss_block", "podzol");
+    /** Lumière minimale visée aux pieds des joueurs (le plugin donne l'Obscurité sous 7). */
+    private static final int MIN_LIGHT = 7;
+
+    private byte[] light;
+    private boolean[] opaqueById = new boolean[0];
+
+    private int idx(int x, int y, int z) {
+        return ((y - v.minY) * v.sizeZ + (z - v.minZ)) * v.sizeX + (x - v.minX);
+    }
+
+    private boolean inside(int x, int y, int z) {
+        return x >= v.minX && x <= v.maxX() && y >= v.minY && y <= v.maxY() && z >= v.minZ && z <= v.maxZ();
+    }
+
+    private static String baseOf(String block) {
+        int i = block.indexOf('[');
+        return i < 0 ? block : block.substring(0, i);
+    }
+
+    private static int emission(String block) {
+        String b = baseOf(block);
+        switch (b) {
+            case "lantern", "shroomlight", "glowstone", "sea_lantern", "jack_o_lantern":
+                return 15;
+            case "torch", "wall_torch", "end_rod":
+                return 14;
+            case "soul_lantern":
+                return 10;
+            case "campfire":
+                return block.contains("lit=false") ? 0 : 15;
+            case "redstone_lamp":
+                return block.contains("lit=true") ? 15 : 0;
+            default:
+                break;
+        }
+        if (b.endsWith("candle") && block.contains("lit=true")) {
+            int i = block.indexOf("candles=");
+            return 3 * (i < 0 ? 1 : block.charAt(i + 8) - '0');
+        }
+        return 0;
+    }
+
+    private boolean opaque(int i) {
+        List<String> pal = v.palette();
+        if (opaqueById.length < pal.size()) {
+            boolean[] n = new boolean[pal.size()];
+            for (int k = 0; k < pal.size(); k++) {
+                n[k] = Voxels.isFull(pal.get(k));
+            }
+            opaqueById = n;
+        }
+        return opaqueById[v.raw(i)];
+    }
+
+    /** Propage la lumière d'une source (algorithme de remplissage, comme le jeu, sans le ciel). */
+    private void spread(ArrayDeque<int[]> queue) {
+        int[][] dirs = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        while (!queue.isEmpty()) {
+            int[] c = queue.poll();
+            int level = light[idx(c[0], c[1], c[2])] - 1;
+            if (level <= 0) {
+                continue;
+            }
+            for (int[] d : dirs) {
+                int x = c[0] + d[0], y = c[1] + d[1], z = c[2] + d[2];
+                if (!inside(x, y, z)) {
+                    continue;
+                }
+                int i = idx(x, y, z);
+                if (light[i] < level && !opaque(i)) {
+                    light[i] = (byte) level;
+                    queue.add(new int[]{x, y, z});
+                }
+            }
+        }
+    }
+
+    private void addLight(int x, int y, int z, String block) {
+        set(x, y, z, block);
+        int i = idx(x, y, z);
+        light[i] = (byte) Math.max(light[i], emission(block));
+        ArrayDeque<int[]> q = new ArrayDeque<>();
+        q.add(new int[]{x, y, z});
+        spread(q);
+    }
+
+    private int lightAt(int x, int y, int z) {
+        return inside(x, y, z) ? light[idx(x, y, z)] : 0;
+    }
+
+    private int topAt(int x, int z) {
+        for (int y = v.maxY(); y > v.minY; y--) {
+            if (!get(x, y, z).equals("air")) {
+                return y;
+            }
+        }
+        return v.minY;
+    }
+
+    private boolean isAir(int x, int y, int z) {
+        return inside(x, y, z) && get(x, y, z).equals("air");
+    }
+
+    private boolean inRoom(String room, int x, int z) {
+        int[] r = rooms.get(room);
+        return r != null && x >= r[0] && x <= r[3] && z >= r[2] && z <= r[5];
+    }
+
+    private void lighting() {
+        light = new byte[v.volume()];
+        ArrayDeque<int[]> q = new ArrayDeque<>();
+        for (int y = v.minY; y <= v.maxY(); y++) {
+            for (int z = v.minZ; z <= v.maxZ(); z++) {
+                for (int x = v.minX; x <= v.maxX(); x++) {
+                    int e = emission(get(x, y, z));
+                    if (e > 0) {
+                        light[idx(x, y, z)] = (byte) e;
+                        q.add(new int[]{x, y, z});
+                    }
+                }
+            }
+        }
+        spread(q);
+        lightPaths();
+        lightRooms();
+        light = null;
+    }
+
+    /** Réverbères le long des chemins dehors : posés là où ils éclairent le plus de chemin encore sombre. */
+    private void lightPaths() {
+        int w = v.sizeX;
+        int[] pathTop = new int[w * v.sizeZ];
+        Arrays.fill(pathTop, Integer.MIN_VALUE);
+        for (int z = v.minZ + 1; z < v.maxZ(); z++) {
+            for (int x = v.minX + 1; x < v.maxX(); x++) {
+                int t = groundAt(x, z) + 3;
+                while (t > v.minY && isAir(x, t, z)) {
+                    t--;
+                }
+                if (PATH_BLOCKS.contains(baseOf(get(x, t, z))) && Math.abs(t - groundAt(x, z)) <= 2
+                        && isAir(x, t + 1, z) && isAir(x, t + 2, z)) {
+                    pathTop[(z - v.minZ) * w + (x - v.minX)] = t;
+                }
+            }
+        }
+        for (int z = v.minZ + 1; z < v.maxZ(); z++) {
+            for (int x = v.minX + 1; x < v.maxX(); x++) {
+                int t = pathTop[(z - v.minZ) * w + (x - v.minX)];
+                if (t == Integer.MIN_VALUE || lightAt(x, t + 1, z) >= MIN_LIGHT) {
+                    continue;
+                }
+                boolean paving = inRoom("terrasse", x, z);
+                int bestScore = 0, bx = 0, bz = 0, bt = 0;
+                for (int px = x - 2; px <= x + 6; px++) {
+                    for (int pz = z - 2; pz <= z + 6; pz++) {
+                        if (px <= v.minX || px >= v.maxX() || pz <= v.minZ || pz >= v.maxZ()) {
+                            continue;
+                        }
+                        int pt = topAt(px, pz);
+                        boolean onPath = pathTop[(pz - v.minZ) * w + (px - v.minX)] != Integer.MIN_VALUE;
+                        boolean ok = onPath ? paving && Voxels.isFull(get(px, pt, pz))
+                                : SOIL.contains(baseOf(get(px, pt, pz))) && besidePath(pathTop, px, pz);
+                        if (!ok || Math.abs(pt - t) > 2 || !isAir(px, pt + 1, pz) || !isAir(px, pt + 2, pz) || !isAir(px, pt + 3, pz)) {
+                            continue;
+                        }
+                        int own = Math.abs(x - px) + Math.abs(z - pz) + Math.abs(pt + 3 - (t + 1));
+                        if (15 - own < MIN_LIGHT) {
+                            continue;
+                        }
+                        int score = 0;
+                        for (int qx = Math.max(px - 8, v.minX + 1); qx <= Math.min(px + 8, v.maxX() - 1); qx++) {
+                            for (int qz = Math.max(pz - 8, v.minZ + 1); qz <= Math.min(pz + 8, v.maxZ() - 1); qz++) {
+                                int qt = pathTop[(qz - v.minZ) * w + (qx - v.minX)];
+                                if (qt == Integer.MIN_VALUE || lightAt(qx, qt + 1, qz) >= MIN_LIGHT) {
+                                    continue;
+                                }
+                                int dist = Math.abs(qx - px) + Math.abs(qz - pz) + Math.abs(pt + 3 - (qt + 1));
+                                if (15 - dist >= MIN_LIGHT) {
+                                    score++;
+                                }
+                            }
+                        }
+                        if (score > bestScore) {
+                            bestScore = score;
+                            bx = px;
+                            bz = pz;
+                            bt = pt;
+                        }
+                    }
+                }
+                if (bestScore > 0) {
+                    fill(bx, bt + 1, bz, bx, bt + 2, bz, "dark_oak_fence");
+                    addLight(bx, bt + 3, bz, STAND);
+                } else if (Voxels.isFull(get(x, t, z))) {
+                    // Pas de place à côté : spot encastré dans le sol du chemin
+                    addLight(x, t, z, "shroomlight");
+                }
+            }
+        }
+    }
+
+    private boolean besidePath(int[] pathTop, int x, int z) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                int nx = x + dx, nz = z + dz;
+                if (nx > v.minX && nx < v.maxX() && nz > v.minZ && nz < v.maxZ()
+                        && pathTop[(nz - v.minZ) * v.sizeX + (nx - v.minX)] != Integer.MIN_VALUE) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Lanternes suspendues sous tous les plafonds (pièces, couloirs, salles de décor, porches) là où le sol
+     * reste trop sombre. Les tunnels secrets gardent leur pénombre.
+     */
+    private void lightRooms() {
+        for (int y = v.minY + 1; y < v.maxY() - 2; y++) {
+            for (int z = v.minZ + 1; z < v.maxZ(); z++) {
+                for (int x = v.minX + 1; x < v.maxX(); x++) {
+                    if (!isAir(x, y, z) || !isAir(x, y + 1, z) || isAir(x, y - 1, z)
+                            || get(x, y - 1, z).startsWith("water") || lightAt(x, y, z) >= MIN_LIGHT || inPassage(x, y, z)) {
+                        continue;
+                    }
+                    int c = y + 2;
+                    while (c <= y + 12 && isAir(x, c, z)) {
+                        c++;
+                    }
+                    String ceiling = c > y + 12 ? "air" : get(x, c, z);
+                    String cb = baseOf(ceiling);
+                    boolean hangable = Voxels.isFull(ceiling) || cb.endsWith("_stairs") || cb.endsWith("_slab")
+                            || cb.contains("fence") || cb.contains("chain");
+                    String floor = baseOf(get(x, y - 1, z));
+                    boolean steps = floor.endsWith("_stairs") || floor.endsWith("_slab");
+                    if (c > y + 12 || c < (steps ? y + 4 : y + 3) || !hangable) {
+                        continue;
+                    }
+                    int lamp = Math.min(c - 1, y + 3);
+                    for (int k = lamp + 1; k < c; k++) {
+                        set(x, k, z, "chain[axis=y]");
+                    }
+                    addLight(x, lamp, z, HANG);
+                }
+            }
+        }
+    }
+
+    private boolean inPassage(int x, int y, int z) {
+        for (PassageSpec p : passages.values()) {
+            int[] r = p.zone();
+            if (x >= r[0] - 1 && x <= r[3] + 1 && y >= r[1] - 1 && y <= r[4] + 2 && z >= r[2] - 1 && z <= r[5] + 1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // ==================================================================
     // Zones de jeu (arena.yml)
     // ==================================================================
 
     private void layout() {
+        int[][] lampSpots = {
+                {10, 17, 38},   // fond de la grotte de la terrasse
+                {44, 17, 7},    // derrière le bar de la piscine
+                {93, 17, 24},   // coin de la salle de billard
+                {93, 24, 21},   // chambre du Parrain
+                {67, 10, 25},   // fond de la cave
+                {36, 9, 74},    // garde-manger du pavillon
+                {103, 9, 88},   // chai à barriques
+                {124, 9, 88},   // poste de garde du milieu
+                {113, 1, 135},  // cabane de vendange
+                {22, 1, 120},   // vestibule de la casona
+                {164, 1, 121},  // pied du mirador est
+                {33, 1, 149},   // guérite de l'entrée
+                {140, 17, 22},  // allée des oliviers du plateau
+        };
+        for (int[] l : lampSpots) {
+            lamps.add(new double[]{l[0] + 0.5, l[1], l[2] + 0.5});
+        }
         int t = TOP + 1, u = TOP + 8, m = MID + 1, l = LOW + 1;
         rooms.put("hall", new int[]{66, t, 25, 79, t + 5, 35});
         rooms.put("salon", new int[]{53, t, 23, 64, t + 5, 35});
