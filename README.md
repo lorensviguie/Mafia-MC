@@ -201,15 +201,16 @@ le récap : 6 Mafia, 3 Traîtres, 2 Police, 1 Cambrioleur.
 
 La soirée commence au coucher du soleil et l'heure avance jusqu'à minuit (`nuit` dans `config.yml`).
 
-- **Dehors, on ne voit rien sans lumière** : à ciel ouvert (ou sur la terrasse et dans les vignes), loin des luminaires,
-  un brouillard noir tombe (effet Cécité, réglable avec `nuit.effet-dehors`). Les réverbères des chemins suffisent à voir.
+- **On voit bien jusqu'à une dizaine de blocs, puis plus rien** : partout, dès la tombée de la nuit (effets Obscurité et
+  Vision nocturne, infinis et invisibles). Astuce : dans Options > Accessibilité, mettre « Effets d'obscurité » à 0 %
+  enlève la pulsation de l'Obscurité sans enlever le brouillard.
 - **Les luminaires** de la villa (lanternes, lampes, torches, shroomlights…) sont repérés tout seuls au début de la partie.
   **Clic droit sur un luminaire pour l'éteindre ou le rallumer** : une lanterne éteinte reste visible, sombre, et se rallume
   d'un nouveau clic. Pratique pour préparer un mauvais coup… ou se cacher.
 - **Les lampes torches** apparaissent au hasard dans les cachettes de `arena.yml` (`/mafia admin lampe` pour en ajouter).
   Tenue en main, une lampe éclaire autour du joueur (tout le monde voit sa lumière). À sa mort, il la laisse tomber.
-- **La coupure du Neveu** éteint vraiment tous les luminaires (après un dernier vacillement) : tout le monde est dans le noir,
-  sauf les porteurs de lampe. Le Neveu voit un peu mieux que les autres grâce à une faible lumière que lui seul voit.
+- **La coupure du Neveu** éteint tous les luminaires (après un dernier vacillement) et **tout le monde a l'effet Cécité,
+  sauf le Neveu**, qui garde la vue de nuit.
   Pendant la coupure, impossible de rallumer quoi que ce soit. Quand le courant revient, les lumières se rallument par vagues.
 - Si le serveur s'arrête en pleine partie, les luminaires éteints sont remis en place au redémarrage (`lumieres-eteintes.yml`).
 
