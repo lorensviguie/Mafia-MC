@@ -33,6 +33,9 @@ public class GamePlayer {
     private boolean powerUsed;
     private int kills;
     private int warnings;
+    private boolean antidote;
+    private int photos;
+    private long lastRadioMillis;
     private int calls;
     private long lastCallMillis;
     private long lastKeyUseMillis;
@@ -74,6 +77,12 @@ public class GamePlayer {
     public void powerUsed(boolean v) { this.powerUsed = v; }
     public int kills() { return kills; }
     public void addKill() { kills++; }
+    public boolean antidote() { return antidote; }
+    public void antidote(boolean v) { this.antidote = v; }
+    public int photos() { return photos; }
+    public void addPhoto() { photos++; }
+    public long lastRadioMillis() { return lastRadioMillis; }
+    public void lastRadioMillis(long v) { this.lastRadioMillis = v; }
     public int warnings() { return warnings; }
     public void addWarning() { warnings++; }
     public int calls() { return calls; }

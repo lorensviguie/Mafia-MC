@@ -54,6 +54,10 @@ public class Powers {
             case Items.CARNET -> phoneCall(gp);
             case Items.CORDE -> Msg.send(p, "<gray>Dans un passage secret, fais un clic droit sur ta cible.");
             case Items.CLE_ANCIENNE -> Msg.send(p, "<gray>Fais un clic droit près d'une entrée cachée de passage secret.");
+            case Items.ANTIDOTE -> antidote(gp);
+            case Items.TALKIE -> watchCameras(gp);
+            case Items.APPAREIL_PHOTO -> takePhoto(gp);
+            case Items.SECATEUR -> Msg.send(p, "<gray>Dans les vignes, sans témoin : clic droit sur un invité qui n'a pas de lampe.");
             default -> {
             }
         }
@@ -100,15 +104,10 @@ public class Powers {
             gp.powerUsed(true);
             int seconds = game.t("roles.neveu.coupure");
             game.blackout(seconds);
-            for (GamePlayer other : game.alive()) {
-                if (other == gp) {
-                    continue;
-                }
-                other.player().addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, seconds * 20, 0, false, false, false));
-                other.player().addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, seconds * 20, 0, false, false, false));
-            }
+            game.night().onBlackout(gp, seconds);
             game.playAll(Sound.BLOCK_LEVER_CLICK, 1f, 0.5f);
-            game.broadcast("<dark_gray>Coupure de courant !</dark_gray> Noir total pendant " + seconds + " s…");
+            game.broadcast("<dark_gray>Coupure de courant !</dark_gray> Toutes les lumières s'éteignent pendant " + seconds
+                    + " s… <gray>Seules les lampes torches éclairent encore.");
             game.log().add(game.second(), "Le Neveu (" + gp.name() + ") coupe le courant.");
             Msg.send(gp.player(), "<gold>Le courant est coupé.</gold> Rejoins ta cible et fais un clic droit sur elle avec le pistolet.");
         });
@@ -262,6 +261,83 @@ public class Powers {
         });
     }
 
+    private void antidote(GamePlayer gp) {
+        if (gp.role() != Role.MEDECIN) {
+            return;
+        }
+        if (gp.powerUsed()) {
+            Msg.send(gp.player(), "<red>Tu as déjà donné ton antidote.");
+            return;
+        }
+        List<GamePlayer> targets = new ArrayList<>(game.alive()); // il peut se le garder
+        TargetMenu menu = new TargetMenu("Donner l'antidote à…", targets, target -> {
+            gp.player().closeInventory();
+            if (!target.isAlive() || gp.powerUsed()) {
+                return;
+            }
+            gp.powerUsed(true);
+            target.antidote(true);
+            Msg.send(gp.player(), "<green>" + (target == gp ? "Tu gardes l'antidote pour toi." : target.name() + " est protégé(e) contre le prochain poison."));
+            game.log().add(game.second(), "Le Médecin (" + gp.name() + ") donne son antidote à " + target.name() + ".");
+        });
+        gp.player().openInventory(menu.getInventory());
+    }
+
+    private void watchCameras(GamePlayer gp) {
+        Player p = gp.player();
+        if (gp.role() != Role.VEILLEUR) {
+            return;
+        }
+        Room room = Room.fromKey(game.cfg().getString("roles.veilleur.piece", "securite"));
+        if (room == null || game.arena().cuboid(room) == null) {
+            room = Room.BUREAU;
+        }
+        if (game.arena().roomAt(p.getLocation()) != room) {
+            Msg.send(p, "<red>Les écrans des caméras sont dans " + room.displayName() + ".");
+            return;
+        }
+        long cooldown = game.t("roles.veilleur.recharge") * 1000L;
+        long since = System.currentTimeMillis() - gp.lastRadioMillis();
+        if (gp.lastRadioMillis() > 0 && since < cooldown) {
+            Msg.send(p, "<red>Les caméras se recalibrent : encore " + ((cooldown - since) / 1000 + 1) + " s.");
+            return;
+        }
+        gp.lastRadioMillis(System.currentTimeMillis());
+        GamePlayer parrain = game.byRole(Role.PARRAIN);
+        if (parrain == null || !parrain.isAlive() || parrain.player() == null) {
+            Msg.send(p, "<gray>Les caméras ne trouvent plus le Parrain nulle part…");
+            return;
+        }
+        Room where = arena().roomAt(parrain.player().getLocation());
+        Msg.send(p, "<gold>Caméras :</gold> le Parrain est " + (where == null ? "dehors, hors des pièces surveillées" : "dans " + where.displayName()) + ".");
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.6f, 1.6f);
+    }
+
+    private void takePhoto(GamePlayer gp) {
+        Player p = gp.player();
+        if (gp.role() != Role.PAPARAZZI) {
+            return;
+        }
+        int window = game.t("roles.paparazzi.delai-photo");
+        double range = game.cfg().getDouble("roles.paparazzi.distance-photo");
+        for (GameLog.Kill k : game.log().kills()) {
+            if (k.where() == null || game.second() - k.second() > window || game.photographed().contains(k)) {
+                continue;
+            }
+            if (arena().near(p.getLocation(), k.where(), range)) {
+                game.photographed().add(k);
+                gp.addPhoto();
+                GamePlayer victim = game.get(k.victim());
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_SNARE, 1f, 2f);
+                Msg.send(p, "<gold>Clic-clac !</gold> Tu as la photo du crime (" + gp.photos() + "/" + game.t("roles.paparazzi.photos") + ").");
+                game.log().add(game.second(), "Le Paparazzi (" + gp.name() + ") photographie la scène du crime"
+                        + (victim == null ? "" : " de " + victim.name()) + ".");
+                return;
+            }
+        }
+        Msg.send(p, "<gray>Rien à photographier ici. Il faut un mort de moins de " + window + " s, à moins de " + (int) range + " blocs.");
+    }
+
     // ------------------------------------------------------------------
     // Clic droit sur un joueur (pistolet, corde)
     // ------------------------------------------------------------------
@@ -290,6 +366,10 @@ public class Powers {
                     "est abattu(e) d'une balle pendant la coupure de courant");
             return;
         }
+        if (Items.SECATEUR.equals(item) && gp.role() == Role.JARDINIER) {
+            prune(gp, target);
+            return;
+        }
         if (Items.CORDE.equals(item) && gp.role() == Role.GARDE) {
             if (gp.kills() >= game.t("roles.garde.etranglements-max")) {
                 Msg.send(p, "<red>Tu ne peux plus étrangler personne.");
@@ -309,6 +389,44 @@ public class Powers {
                     game.kill(target, gp, "étranglé(e) dans " + passage.displayName(),
                             "est étranglé(e) dans " + passage.displayName())));
         }
+    }
+
+    private void prune(GamePlayer gp, GamePlayer target) {
+        Player p = gp.player();
+        if (gp.kills() > 0) {
+            Msg.send(p, "<red>Ton sécateur a déjà servi.");
+            return;
+        }
+        int start = game.t("roles.jardinier.fenetre-debut");
+        int end = game.t("roles.jardinier.fenetre-fin");
+        if (game.second() < start || game.second() >= end) {
+            Msg.send(p, "<red>Pas maintenant : possible entre " + Msg.time(start) + " et " + Msg.time(end) + ".");
+            return;
+        }
+        Room room = Room.fromKey(game.cfg().getString("roles.jardinier.piece", "vignoble"));
+        if (room == null || game.arena().cuboid(room) == null) {
+            room = Room.TERRASSE;
+        }
+        Player victim = target.player();
+        if (arena().roomAt(p.getLocation()) != room || arena().roomAt(victim.getLocation()) != room) {
+            Msg.send(p, "<red>Vous devez être tous les deux dans " + room.displayName() + ".");
+            return;
+        }
+        if (fr.lorens.mafiamc.night.Night.holdsLamp(victim)) {
+            Msg.send(p, "<red>Ta cible a une lampe : elle te verrait venir.");
+            return;
+        }
+        double radius = game.cfg().getDouble("roles.jardinier.rayon-temoins");
+        for (GamePlayer other : game.alive()) {
+            if (other != gp && other != target && other.player().getWorld().equals(p.getWorld())
+                    && other.player().getLocation().distanceSquared(p.getLocation()) < radius * radius) {
+                Msg.send(p, "<red>Quelqu'un est trop près, il y aurait un témoin.");
+                return;
+            }
+        }
+        p.playSound(p.getLocation(), Sound.ENTITY_SHEEP_SHEAR, 1f, 0.6f);
+        game.kill(target, gp, "tué(e) au sécateur dans " + room.displayName(),
+                "est tué(e) au sécateur dans " + room.displayName());
     }
 
     // ------------------------------------------------------------------

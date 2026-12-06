@@ -165,11 +165,40 @@ sinon l'action est annulée et pourra être retentée.
 | Police | (main) | Clic droit sur le registre : 2 noms dont celui du Parrain |
 | Consigliere | — | Apprend un membre de la Mafia à chaque plat servi |
 | Comptable | — | Connaît les autres Traîtres dès le début |
+| Médecin (Mafia) | Antidote | Une fois : protège un invité (ou lui-même) contre le prochain poison, verre ou assiette |
+| Veilleur de nuit (Mafia) | Talkie-walkie, lampe torche | Au poste de sécurité : les caméras montrent la pièce où se trouve le Parrain (recharge 1 min) |
+| Jardinier (Traîtres) | Sécateur | Dans les vignes, personne à moins de 12 blocs, cible sans lampe : clic droit sur elle |
+| Paparazzi (Neutre) | Appareil photo | Photographier un mort de moins de 45 s (à moins de 8 blocs) ; gagne s'il a sa photo et survit |
 
 Composition : Police (Agent + Inspecteur) à partir de 7 joueurs, Cambrioleur à partir de 9,
 Traîtres = 25 % des joueurs (au moins 2). Au-delà des rôles prévus, la Mafia reçoit des Soldats
 et les Traîtres des Complices (sans pouvoir de mort). À 12 joueurs on retrouve exactement
 le récap : 6 Mafia, 3 Traîtres, 2 Police, 1 Cambrioleur.
+
+## La nuit
+
+La soirée commence au coucher du soleil et l'heure avance jusqu'à minuit (`nuit` dans `config.yml`).
+
+- **Dehors, on ne voit rien sans lumière** : à ciel ouvert (ou sur la terrasse et dans les vignes),
+  si la lumière des blocs est faible, le joueur reçoit l'effet Obscurité. Les luminaires des chemins suffisent à voir.
+- **Les luminaires** de la villa (lanternes, lampes, torches, blocs de lumière…) sont repérés tout seuls au début de la partie.
+- **Les lampes torches** apparaissent au hasard dans les cachettes de `arena.yml` (`/mafia admin lampe` pour en ajouter).
+  Tenue en main, une lampe éclaire autour du joueur et le protège de l'obscurité. À sa mort, il la laisse tomber.
+- **La coupure du Neveu** éteint vraiment tous les luminaires pendant 20 s. Tout le monde est dans le noir,
+  sauf ceux qui ont une lampe torche ; le Neveu, lui, voit dans le noir.
+
+## Régler la partie : `/mafia config`
+
+Un menu coffre (permission `mafia.admin`) :
+
+- **En haut, les rôles** : en composition automatique, un clic active ou désactive un rôle (le Parrain est obligatoire) ;
+  en composition manuelle, clic gauche / droit pour régler le nombre de chaque rôle.
+- **Le bouton de mode** passe de la composition automatique à la manuelle.
+- **En bas, les réglages** : joueurs minimum, temps pour rejoindre un event, fréquence et durée des missions,
+  sanctions, nombre de lampes torches, durée de la coupure, partie de nuit, règles de victoire… (clic gauche +, clic droit −, Maj ×5).
+- **Le livre** montre la composition de la table pour les joueurs inscrits ; **le bloc d'émeraude** lance la soirée.
+
+Tout est enregistré dans `config.yml`.
 
 ## Ce que voit le joueur
 

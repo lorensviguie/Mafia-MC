@@ -26,6 +26,11 @@ public final class Items {
     public static final String INSIGNE = "insigne";
     public static final String CARNET = "carnet";
     public static final String CLE_ANCIENNE = "cle-ancienne";
+    public static final String LAMPE_TORCHE = "lampe-torche";
+    public static final String ANTIDOTE = "antidote";
+    public static final String SECATEUR = "secateur";
+    public static final String TALKIE = "talkie";
+    public static final String APPAREIL_PHOTO = "appareil-photo";
 
     private static NamespacedKey key;
 
@@ -58,6 +63,16 @@ public final class Items {
                     "Au bureau, seul : clic droit", "pour téléphoner au commissariat.");
             case CLE_ANCIENNE -> item(id, Material.TRIAL_KEY, "Clé ancienne",
                     "Ouvre les passages secrets.", "Clic droit près d'une entrée cachée.");
+            case LAMPE_TORCHE -> item(id, Material.LANTERN, "Lampe torche",
+                    "Tiens-la en main pour éclairer", "autour de toi dans le noir.");
+            case ANTIDOTE -> item(id, Material.GHAST_TEAR, "Antidote",
+                    "Clic droit : protège un invité", "contre le prochain poison (une fois).");
+            case SECATEUR -> item(id, Material.SHEARS, "Sécateur",
+                    "Dans les vignes, sans témoin, contre un invité sans lampe :", "clic droit sur lui.");
+            case TALKIE -> item(id, Material.COMPASS, "Talkie-walkie",
+                    "Au poste de sécurité : clic droit", "pour voir où est le Parrain sur les caméras.");
+            case APPAREIL_PHOTO -> item(id, Material.SPYGLASS, "Appareil photo",
+                    "Clic droit près d'un mort récent", "pour photographier la scène du crime.");
             default -> throw new IllegalArgumentException(id);
         };
     }

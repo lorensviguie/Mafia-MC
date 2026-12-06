@@ -40,6 +40,7 @@ public class Arena {
     private final Map<Room, Cuboid> rooms = new EnumMap<>(Room.class);
     private final Map<String, Location> points = new LinkedHashMap<>();
     private final Map<String, Passage> passages = new LinkedHashMap<>();
+    private final List<Location> lampSpots = new ArrayList<>();
 
     public Arena(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -50,6 +51,7 @@ public class Arena {
         rooms.clear();
         points.clear();
         passages.clear();
+        lampSpots.clear();
         for (String id : PASSAGES) {
             passages.put(id, new Passage(id));
         }
@@ -75,6 +77,11 @@ public class Arena {
                 if (loc != null) {
                     points.put(key, loc);
                 }
+            }
+        }
+        for (Object o : yaml.getList("lampes", List.of())) {
+            if (o instanceof Location loc && loc.getWorld() != null) {
+                lampSpots.add(loc);
             }
         }
         ConfigurationSection passSec = yaml.getConfigurationSection("passages");
@@ -214,6 +221,27 @@ public class Arena {
             }
         }
         return missing;
+    }
+
+    /** Cachettes possibles des lampes torches. */
+    public List<Location> lampSpots() {
+        return lampSpots;
+    }
+
+    public void addLampSpot(Location loc) {
+        YamlConfiguration yaml = yaml();
+        List<Object> list = new ArrayList<>(yaml.getList("lampes", List.of()));
+        list.add(loc);
+        yaml.set("lampes", list);
+        save(yaml);
+        lampSpots.add(loc);
+    }
+
+    public void clearLampSpots() {
+        YamlConfiguration yaml = yaml();
+        yaml.set("lampes", null);
+        save(yaml);
+        lampSpots.clear();
     }
 
     /** La zone d'une pièce, ou null si elle n'est pas réglée. */

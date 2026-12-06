@@ -3,6 +3,7 @@ package fr.lorens.mafiamc.command;
 import fr.lorens.mafiamc.MafiaPlugin;
 import fr.lorens.mafiamc.arena.Arena;
 import fr.lorens.mafiamc.arena.Passage;
+import fr.lorens.mafiamc.config.ConfigMenu;
 import fr.lorens.mafiamc.game.Game;
 import fr.lorens.mafiamc.model.GamePlayer;
 import fr.lorens.mafiamc.model.Role;
@@ -79,6 +80,11 @@ public class MafiaCommand implements TabExecutor {
                     Msg.send(sender, "Partie arrêtée.");
                 }
             }
+            case "config" -> {
+                if (admin(sender) && sender instanceof Player p) {
+                    p.openInventory(new ConfigMenu(plugin, game).getInventory());
+                }
+            }
             case "admin" -> {
                 if (admin(sender)) {
                     admin(sender, Arrays.copyOfRange(args, 1, args.length));
@@ -112,6 +118,8 @@ public class MafiaCommand implements TabExecutor {
             Msg.raw(s, "<yellow>/mafia admin piece <nom></yellow> <gray>: enregistre la sélection comme pièce");
             Msg.raw(s, "<yellow>/mafia admin point <nom></yellow> <gray>: enregistre ta position comme point");
             Msg.raw(s, "<yellow>/mafia admin passage <id> <zone|porte-a|porte-b|dedans-a|dedans-b></yellow>");
+            Msg.raw(s, "<yellow>/mafia config</yellow> <gray>: menu pour régler la partie et les rôles");
+            Msg.raw(s, "<yellow>/mafia admin lampe</yellow> <gray>| <yellow>lampes-effacer</yellow> <gray>: cachettes des lampes torches");
             Msg.raw(s, "<yellow>/mafia admin check</yellow> <gray>| <yellow>reload</yellow>");
         }
     }
@@ -167,6 +175,14 @@ public class MafiaCommand implements TabExecutor {
         }
         Location here = p.getLocation();
         switch (sub) {
+            case "lampe" -> {
+                arena.addLampSpot(here.toBlockLocation());
+                Msg.send(p, "<green>Cachette de lampe torche ajoutée (" + arena.lampSpots().size() + " en tout).");
+            }
+            case "lampes-effacer" -> {
+                arena.clearLampSpots();
+                Msg.send(p, "Cachettes de lampes torches effacées.");
+            }
             case "pos1" -> {
                 pos1.put(p.getUniqueId(), here.toBlockLocation());
                 Msg.send(p, "Position 1 : " + here.getBlockX() + " " + here.getBlockY() + " " + here.getBlockZ());
@@ -289,7 +305,7 @@ public class MafiaCommand implements TabExecutor {
         if (args.length == 1) {
             options.addAll(List.of("join", "leave", "role", "indic"));
             if (admin) {
-                options.addAll(List.of("start", "stop", "admin"));
+                options.addAll(List.of("start", "stop", "config", "admin"));
             }
         } else if (args[0].equalsIgnoreCase("start") && args.length == 2) {
             options.add("force");
@@ -299,7 +315,7 @@ public class MafiaCommand implements TabExecutor {
             }
         } else if (args[0].equalsIgnoreCase("admin") && admin) {
             if (args.length == 2) {
-                options.addAll(List.of("villa", "decor", "cadavre", "pack", "pos1", "pos2", "piece", "point", "passage", "check", "reload"));
+                options.addAll(List.of("villa", "decor", "cadavre", "pack", "lampe", "lampes-effacer", "pos1", "pos2", "piece", "point", "passage", "check", "reload"));
             } else if (args.length == 3) {
                 switch (args[1].toLowerCase(Locale.ROOT)) {
                     case "piece" -> options.addAll(roomKeys());

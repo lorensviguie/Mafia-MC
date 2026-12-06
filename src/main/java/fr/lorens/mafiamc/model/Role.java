@@ -13,12 +13,18 @@ public enum Role {
             "En cuisine, avant le plat principal, empoisonne l'assiette d'un invité (Plat du chef)."),
     SOLDAT(Camp.MAFIA, "le Soldat",
             "Tu gardes la clé de la cave et peux l'ouvrir quelques instants."),
+    MEDECIN(Camp.MAFIA, "le Médecin",
+            "Une fois par partie, donne ton antidote à un invité : il survivra au prochain poison."),
+    VEILLEUR(Camp.MAFIA, "le Veilleur de nuit",
+            "Tu as une lampe torche. Au poste de sécurité, les caméras te montrent où se trouve le Parrain."),
     COMPTABLE(Camp.TRAITRES, "le Comptable",
             "Tu connais les autres Traîtres. Aide-les à tuer le Parrain."),
     NEVEU(Camp.TRAITRES, "le Neveu",
             "Dans la cave, après l'apéritif, coupe le courant puis abats un invité dans la même pièce que toi."),
     CHAUFFEUR(Camp.TRAITRES, "le Chauffeur",
             "Au garage, pendant l'entrée ou le plat, piège la Ferrari. Le premier qui monte dedans explose."),
+    JARDINIER(Camp.TRAITRES, "le Jardinier",
+            "Dans les vignes, sans témoin autour, tue au sécateur un invité qui n'a pas de lampe."),
     COMPLICE(Camp.TRAITRES, "un Complice",
             "Tu n'as pas de pouvoir de mort. Trouve le Parrain et guide les autres Traîtres."),
     AGENT(Camp.POLICE, "l'Agent infiltré",
@@ -26,7 +32,9 @@ public enum Role {
     INSPECTEUR(Camp.POLICE, "l'Inspecteur",
             "Téléphone au commissariat (bureau, seul) pour découvrir qui est l'Agent infiltré, puis envoie-lui tes soupçons avec /mafia indic."),
     CAMBRIOLEUR(Camp.NEUTRE, "le Cambrioleur",
-            "Trouve les 3 parties du code, ouvre le coffre du bureau et sois encore là au départ de la soirée.");
+            "Trouve les 3 parties du code, ouvre le coffre du bureau et sois encore là au départ de la soirée."),
+    PAPARAZZI(Camp.NEUTRE, "le Paparazzi",
+            "Photographie la scène d'un meurtre juste après qu'il a eu lieu, et sois encore en vie à la fin.");
 
     private final Camp camp;
     private final String displayName;

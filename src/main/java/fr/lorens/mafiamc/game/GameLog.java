@@ -10,7 +10,7 @@ public class GameLog {
     public record Entry(int second, String text) {
     }
 
-    public record Kill(int second, UUID victim, UUID killer, String cause) {
+    public record Kill(int second, UUID victim, UUID killer, String cause, org.bukkit.Location where) {
     }
 
     private final List<Entry> entries = new ArrayList<>();
@@ -20,8 +20,8 @@ public class GameLog {
         entries.add(new Entry(second, text));
     }
 
-    public void kill(int second, UUID victim, UUID killer, String cause) {
-        kills.add(new Kill(second, victim, killer, cause));
+    public void kill(int second, UUID victim, UUID killer, String cause, org.bukkit.Location where) {
+        kills.add(new Kill(second, victim, killer, cause, where));
     }
 
     public List<Entry> entries() {
