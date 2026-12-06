@@ -1,3 +1,103 @@
-# Mafia-MC
+# Le Repas de la Mafia (plugin Paper 1.21)
 
-Le Repas de la Mafia, mini-jeu Minecraft (plugin Paper).
+Mini-jeu Minecraft à rôles cachés pour 6 à 20 joueurs, environ 15 minutes.
+Un dîner chez le Parrain dans une villa italienne : personne ne peut se taper,
+seuls quelques rôles tuent, chacun d'une seule façon. La partie suit les plats du
+repas et se termine au départ de la soirée, avec un écran de révélation.
+
+Le game design de référence est le récap « partie à 12 joueurs (v2) ».
+
+## Compiler
+
+Il faut Java 21.
+
+```bash
+./gradlew build
+```
+
+Le plugin sort dans `build/libs/mafia-mc-<version>.jar`. Copie-le dans le dossier
+`plugins/` d'un serveur **Paper 1.21.4 ou plus**.
+
+## Préparer la villa
+
+Pas besoin de toucher au code : toute la villa se règle en jeu (permission `mafia.admin`, op par défaut)
+et s'enregistre dans `plugins/MafiaMC/arena.yml`.
+
+1. **Les pièces** (12) : place-toi dans un coin, `/mafia admin pos1`, va au coin opposé, `/mafia admin pos2`,
+   puis `/mafia admin piece <nom>`.
+   Noms : `hall`, `salon`, `salle-a-manger`, `cuisine`, `bar`, `cave`, `bureau`, `bibliotheque`,
+   `fumoir`, `terrasse` (terrasse et jardin), `garage`, `salle-de-bain`.
+2. **Les points** : place-toi à l'endroit voulu puis `/mafia admin point <nom>`.
+   | Point | Rôle |
+   |---|---|
+   | `lobby` | attente avant et après la partie |
+   | `accueil` | arrivée des invités (dans le salon) |
+   | `hall` | rassemblement de la descente de police |
+   | `voiture` | la Ferrari (un minecart apparaît ici), dans le garage |
+   | `coffre` | le coffre-fort, dans le bureau |
+   | `registre` | le registre de la famille, derrière un passage |
+   | `code-tableau`, `code-cave`, `code-voiture` | les 3 parties du code du coffre |
+3. **Les passages secrets** (`bibliotheque-bureau`, `cave-garage`, `fumoir-terrasse`) :
+   - `zone` : le couloir du passage (avec pos1/pos2), c'est là que le Garde du corps peut étrangler ;
+   - `porte-a`, `porte-b` : l'entrée cachée dans chaque pièce (bibliothèque, tableau…) ;
+   - `dedans-a`, `dedans-b` : où l'on arrive dans le couloir, côté A et côté B.
+
+   `/mafia admin passage <id> <partie>`. Un clic droit près d'une porte fait passer de l'autre côté,
+   si on a le droit (Garde du corps, clé ancienne, ou passages ouverts à tous).
+4. `/mafia admin check` liste ce qui manque. `/mafia admin reload` recharge `config.yml` et `arena.yml`.
+
+## Jouer
+
+- `/mafia join` / `/mafia leave` : s'asseoir à table ou partir.
+- `/mafia start` (admin) : lance la soirée avec les inscrits. `/mafia start force` permet de tester à partir de 2 joueurs.
+- `/mafia stop` (admin) : arrête tout, sans écran de fin.
+- `/mafia role` : revoir son rôle et ce qu'on sait.
+- `/mafia indic <joueur>` : l'Inspecteur envoie ses soupçons à l'Agent infiltré.
+
+Les pouvoirs passent par un objet de rôle dans l'inventaire (clic droit). Les actions qui tuent,
+sabotent ou volent se « canalisent » quelques secondes : il faut rester seul dans la pièce,
+sinon l'action est annulée et pourra être retentée.
+
+| Rôle | Objet | Pouvoir |
+|---|---|---|
+| Femme du Parrain | Fiole de poison | Au bar, entrée ou plat : empoisonne un verre, puis un toast à la famille a lieu 30 s plus tard |
+| Cuisinier | Poison du chef | En cuisine, juste avant le plat (5:00 à 7:00) : la victime meurt au service du plat |
+| Neveu | Pistolet | Dans la cave, après l'apéritif : coupure de courant de 20 s, puis clic droit sur un joueur de la même pièce |
+| Chauffeur | Explosif | Au garage, entrée ou plat : piège la Ferrari, le Parrain reçoit la mission de la déplacer |
+| Garde du corps | Corde, Passe-partout | Étrangle dans un passage secret ; ouvre les passages à tous pendant 1 min (une fois) |
+| Soldat | Clé de la cave | Ouvre la cave à tous pendant 30 s (recharge 2 min) |
+| Agent infiltré | Insigne | Au bureau, au dessert : descente de police, tout le monde au hall, il arrête un joueur |
+| Inspecteur | Carnet | Au bureau : 1er appel = 3 noms dont l'Agent, 2e appel = le nom exact |
+| Cambrioleur | (main) | Clic droit sur les 3 cachettes du code, puis sur le coffre |
+| Police | (main) | Clic droit sur le registre : 2 noms dont celui du Parrain |
+| Consigliere | — | Apprend un membre de la Mafia à chaque plat servi |
+| Comptable | — | Connaît les autres Traîtres dès le début |
+
+Composition : Police (Agent + Inspecteur) à partir de 7 joueurs, Cambrioleur à partir de 9,
+Traîtres = 25 % des joueurs (au moins 2). Au-delà des rôles prévus, la Mafia reçoit des Soldats
+et les Traîtres des Complices (sans pouvoir de mort). À 12 joueurs on retrouve exactement
+le récap : 6 Mafia, 3 Traîtres, 2 Police, 1 Cambrioleur.
+
+## Choix par défaut (modifiables dans `config.yml`)
+
+Les questions ouvertes du game design ont reçu une réponse par défaut, à valider :
+
+| Question | Défaut | Clé |
+|---|---|---|
+| La Mafia doit-elle aussi tuer tous les Traîtres ? | Non : Parrain vivant et libre suffit ; tuer tous les Traîtres donne une « victoire totale » | `regles.mafia-doit-tuer-tous-les-traitres` |
+| Mauvaise arrestation = la Police perd ? | Oui, et l'Agent est démasqué devant tout le monde | `regles.police-perd-si-mauvaise-arrestation` |
+| Les morts et arrêtés deviennent fantômes ? | Oui, spectateurs, ils ne parlent qu'entre fantômes | `regles.fantomes-spectateurs` |
+
+Autres choix faits pour combler le game design :
+
+- La cave et le fumoir sont **fermés à clé** hors events (livraison du vin, partie de cartes, clé du Soldat).
+  Les passages secrets permettent d'y entrer quand même.
+- La partie de cartes donne la **clé ancienne** au premier joueur qui entre au fumoir. Une mission réussie
+  a aussi 10 % de chance de la donner, tant que personne ne l'a trouvée.
+- Une mission solo est donnée toutes les 90 s ; il faut rester 3 s dans la pièce. Ratée : le joueur brille 20 s.
+  Les services et les toasts sont des rassemblements : ne pas y aller fait aussi briller.
+- Les morts sont annoncées à tous (nom et pièce, sans la cause), la cause est révélée à la fin.
+- Le Cambrioleur doit être dans le hall à 15:00 pour repartir avec le butin.
+- Un joueur qui se déconnecte compte comme parti ; si c'est le Parrain, les Traîtres gagnent.
+
+Tous les horaires (déroulé du repas, fenêtres des pouvoirs, durées) sont dans `config.yml`.

@@ -30,7 +30,6 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -534,38 +533,42 @@ public class Game {
     }
 
     private void tickChannels() {
-        Iterator<Map.Entry<UUID, ActionChannel>> it = channels.entrySet().iterator();
-        while (it.hasNext()) {
-            ActionChannel c = it.next().getValue();
+        // Copie : une action réussie peut tuer quelqu'un et modifier la liste.
+        for (ActionChannel c : new ArrayList<>(channels.values())) {
+            if (channels.get(c.actor().uuid()) != c) {
+                continue;
+            }
+            Runnable remove = () -> channels.remove(c.actor().uuid(), c);
             GamePlayer actor = c.actor();
             Player p = actor.player();
             if (!actor.isAlive() || p == null) {
-                it.remove();
+                remove.run();
                 continue;
             }
             String zone = arena.zoneAt(p.getLocation());
             if (!c.zone().equals(zone)) {
                 Msg.send(p, "<red>Tu as quitté la pièce : action annulée.");
-                it.remove();
+                remove.run();
                 continue;
             }
             if (c.companion() != null) {
                 Player target = c.companion().player();
                 if (!c.companion().isAlive() || target == null || !c.zone().equals(arena.zoneAt(target.getLocation()))) {
                     Msg.send(p, "<red>Ta cible s'est éloignée : action annulée.");
-                    it.remove();
+                    remove.run();
                     continue;
                 }
             }
             if (!aloneInZone(actor, c.zone(), c.companion())) {
                 Msg.send(p, "<red>Quelqu'un arrive ! Action annulée, tu pourras réessayer plus tard.");
-                it.remove();
+                remove.run();
                 continue;
             }
             p.sendActionBar(Msg.mm("<gold>" + c.label() + " <gray>" + (c.elapsed() + 1) + "/" + c.duration() + " s"));
-            if (c.tick()) {
-                it.remove();
+            if (c.elapsed() + 1 >= c.duration()) {
+                remove.run(); // retirée avant l'effet, pour pouvoir enchaîner une autre action
             }
+            c.tick();
         }
     }
 

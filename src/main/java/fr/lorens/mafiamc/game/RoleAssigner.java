@@ -23,6 +23,8 @@ public final class RoleAssigner {
         int police = players >= cfg.getInt("joueurs.police-a-partir-de") ? 2 : 0;
         int neutral = players >= cfg.getInt("joueurs.neutre-a-partir-de") ? 1 : 0;
         int traitors = Math.max(2, (int) Math.round(players * cfg.getDouble("joueurs.ratio-traitres")));
+        // Toujours au moins un mafieux (le Parrain), même en partie de test forcée.
+        traitors = Math.max(1, Math.min(traitors, players - police - neutral - 1));
         int mafia = players - police - neutral - traitors;
 
         List<Role> roles = new ArrayList<>();
