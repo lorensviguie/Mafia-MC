@@ -106,6 +106,7 @@ public class Powers {
             game.blackout(seconds);
             game.night().onBlackout(gp, seconds);
             game.playAll(Sound.BLOCK_LEVER_CLICK, 1f, 0.5f);
+            game.ambiance().blackoutStart();
             game.broadcast("<dark_gray>Coupure de courant !</dark_gray> Toutes les lumières s'éteignent pendant " + seconds
                     + " s… <gray>Seules les lampes torches éclairent encore.");
             game.log().add(game.second(), "Le Neveu (" + gp.name() + ") coupe le courant.");
@@ -192,6 +193,7 @@ public class Powers {
             int choose = game.t("roles.agent.temps-pour-choisir");
             game.descent(gp.uuid(), game.second() + choose);
             game.playAll(Sound.EVENT_RAID_HORN, 0.8f, 1.2f);
+            game.ambiance().policeRaid();
             game.broadcast("<blue><b>Descente de police !</b></blue> Tout le monde dans le hall d'entrée.");
             Location hall = arena().point("hall");
             for (GamePlayer other : game.alive()) {
