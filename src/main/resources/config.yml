@@ -48,8 +48,12 @@ rassemblements:
 pieces-fermees: [cave, fumoir]
 
 missions:
-  intervalle: 90
-  duree: 80
+  # Première mission solo, puis une toutes les "intervalle" secondes.
+  premiere: 60
+  intervalle: 150
+  duree: 120
+  # Pas de nouvelle mission solo si un event obligatoire arrive dans moins de X secondes.
+  pas-avant-event: 45
   # Temps à passer dans la pièce pour valider la mission.
   temps-sur-place: 3
   # Chance de trouver la clé ancienne en réussissant une mission (si personne ne l'a).
