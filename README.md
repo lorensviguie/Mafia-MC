@@ -201,13 +201,17 @@ le récap : 6 Mafia, 3 Traîtres, 2 Police, 1 Cambrioleur.
 
 La soirée commence au coucher du soleil et l'heure avance jusqu'à minuit (`nuit` dans `config.yml`).
 
-- **Dehors, on ne voit rien sans lumière** : à ciel ouvert (ou sur la terrasse et dans les vignes),
-  si la lumière des blocs est faible, le joueur reçoit l'effet Obscurité. Les luminaires des chemins suffisent à voir.
-- **Les luminaires** de la villa (lanternes, lampes, torches, blocs de lumière…) sont repérés tout seuls au début de la partie.
+- **Dehors, on ne voit rien sans lumière** : à ciel ouvert (ou sur la terrasse et dans les vignes), loin des luminaires,
+  un brouillard noir tombe (effet Cécité, réglable avec `nuit.effet-dehors`). Les réverbères des chemins suffisent à voir.
+- **Les luminaires** de la villa (lanternes, lampes, torches, shroomlights…) sont repérés tout seuls au début de la partie.
+  **Clic droit sur un luminaire pour l'éteindre ou le rallumer** : une lanterne éteinte reste visible, sombre, et se rallume
+  d'un nouveau clic. Pratique pour préparer un mauvais coup… ou se cacher.
 - **Les lampes torches** apparaissent au hasard dans les cachettes de `arena.yml` (`/mafia admin lampe` pour en ajouter).
-  Tenue en main, une lampe éclaire autour du joueur et le protège de l'obscurité. À sa mort, il la laisse tomber.
-- **La coupure du Neveu** éteint vraiment tous les luminaires pendant 20 s. Tout le monde est dans le noir,
-  sauf ceux qui ont une lampe torche ; le Neveu, lui, voit dans le noir.
+  Tenue en main, une lampe éclaire autour du joueur (tout le monde voit sa lumière). À sa mort, il la laisse tomber.
+- **La coupure du Neveu** éteint vraiment tous les luminaires (après un dernier vacillement) : tout le monde est dans le noir,
+  sauf les porteurs de lampe. Le Neveu voit un peu mieux que les autres grâce à une faible lumière que lui seul voit.
+  Pendant la coupure, impossible de rallumer quoi que ce soit. Quand le courant revient, les lumières se rallument par vagues.
+- Si le serveur s'arrête en pleine partie, les luminaires éteints sont remis en place au redémarrage (`lumieres-eteintes.yml`).
 
 ## Régler la partie : `/mafia config`
 

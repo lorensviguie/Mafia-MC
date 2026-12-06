@@ -59,6 +59,12 @@ public class GameListener implements Listener {
         if (gp == null) {
             return;
         }
+        // Interrupteurs : clic droit sur un luminaire pour l'allumer ou l'éteindre
+        if (event.getClickedBlock() != null && game.cfg().getBoolean("nuit.interrupteurs")
+                && game.night().toggle(gp, game.night().lights().at(event.getClickedBlock()))) {
+            event.setCancelled(true);
+            return;
+        }
         if (game.powers().interactWorld(gp)) {
             event.setCancelled(true);
             return;
@@ -72,7 +78,17 @@ public class GameListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onInteractEntity(PlayerInteractEntityEvent event) {
-        if (event.getHand() != EquipmentSlot.HAND || !(event.getRightClicked() instanceof Player target)) {
+        if (event.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
+        if (event.getRightClicked() instanceof org.bukkit.entity.Interaction hitbox) {
+            GamePlayer gp = active(event.getPlayer());
+            if (gp != null && game.night().toggle(gp, game.night().lights().byEntity(hitbox))) {
+                event.setCancelled(true);
+            }
+            return;
+        }
+        if (!(event.getRightClicked() instanceof Player target)) {
             return;
         }
         GamePlayer gp = active(event.getPlayer());

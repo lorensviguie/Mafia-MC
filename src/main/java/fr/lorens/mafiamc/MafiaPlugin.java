@@ -18,6 +18,7 @@ public final class MafiaPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        fr.lorens.mafiamc.night.Lights.recover(this);
         Items.init(this);
         pack = new ResourcePack(this);
         pack.start();
