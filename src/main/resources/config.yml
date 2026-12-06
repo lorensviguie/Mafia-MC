@@ -106,11 +106,12 @@ passages:
   # et de celui qui trouve la clé ancienne). Noms des rôles comme dans la section composition.
   acces:
     # La salle secrète du registre : le conseiller de la famille connaît la maison.
-    bibliotheque-bureau: [consigliere]
+    # Le Comptable (Traître) et l'Agent infiltré (Police) connaissent les trois passages.
+    bibliotheque-bureau: [consigliere, comptable, agent]
     # Le tunnel des contrebandiers : le Soldat garde la cave, le Garagiste (Traître) le garage.
-    cave-garage: [soldat, chauffeur]
+    cave-garage: [soldat, chauffeur, comptable, agent]
     # Le tunnel de la colline : il débouche dans le jardin (Jardinier) ; le Paparazzi s'y faufile.
-    fumoir-terrasse: [jardinier, paparazzi]
+    fumoir-terrasse: [jardinier, paparazzi, comptable, agent]
   # Vitesse dans les tunnels (niveau de l'effet Vitesse, 0 = aucune).
   vitesse: 2
   # Le mécanisme grince des deux côtés quand quelqu'un passe : on l'entend dans la pièce.
@@ -181,6 +182,7 @@ composition:
     cuisinier: 1
     consigliere: 1
     soldat: 1
+    membre: 0
     neveu: 1
     comptable: 1
     chauffeur: 1
