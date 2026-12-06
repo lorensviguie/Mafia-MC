@@ -10,6 +10,7 @@ import java.util.Locale;
 /**
  * Compose la table selon le nombre de joueurs.
  * Mode auto : exemple à 12, 6 Mafia, 3 Traîtres, 2 Police, 1 Cambrioleur (comme dans le game design),
+ * les places en plus deviennent des Membres de la famille (Mafia) ou des Complices (Traîtres),
  * en sautant les rôles désactivés dans /mafia config.
  * Mode manuel : le nombre de chaque rôle est réglé dans /mafia config.
  */
@@ -73,7 +74,7 @@ public final class RoleAssigner {
         int mafia = players - police.size() - neutral.size() - traitors;
 
         List<Role> roles = new ArrayList<>();
-        roles.addAll(fill(MAFIA_ORDER, mafia, Role.SOLDAT, cfg));
+        roles.addAll(fill(MAFIA_ORDER, mafia, Role.MEMBRE, cfg));
         roles.addAll(fill(TRAITOR_ORDER, traitors, Role.COMPLICE, cfg));
         roles.addAll(police);
         roles.addAll(neutral);

@@ -3,6 +3,7 @@ package fr.lorens.mafiamc.game;
 import fr.lorens.mafiamc.MafiaPlugin;
 import fr.lorens.mafiamc.ambiance.Ambiance;
 import fr.lorens.mafiamc.arena.Arena;
+import fr.lorens.mafiamc.arena.Passage;
 import fr.lorens.mafiamc.hud.Hud;
 import fr.lorens.mafiamc.night.Night;
 import fr.lorens.mafiamc.night.Weather;
@@ -471,14 +472,18 @@ public class Game {
                 }
             }
         }
-        if (gp.role() == Role.GARDE) {
-            List<String> names = new ArrayList<>();
-            for (var passage : arena.passages().values()) {
-                names.add(passage.displayName());
+        List<String> known = new ArrayList<>();
+        for (Passage passage : arena.passages().values()) {
+            if (knowsPassage(gp, passage)) {
+                known.add(passage.displayName());
             }
-            Msg.raw(p, "<light_purple>✦ Passages secrets :</light_purple> <white>" + String.join(", ", names)
-                    + ". <gray>Leurs entrées sont marquées en violet pour toi.");
         }
+        if (!known.isEmpty()) {
+            Msg.raw(p, "<light_purple>✦ Tu connais " + (known.size() > 1 ? "ces passages secrets" : "ce passage secret")
+                    + " :</light_purple> <white>" + String.join(", ", known)
+                    + ". <gray>Clic droit près de l'entrée ; on y court plus vite.");
+        }
+        Msg.raw(p, "<gray>Une <aqua>flamme bleue</aqua> marque l'entrée d'un passage secret.");
         Msg.raw(p, "<gray>Missions : suis la <gold>flèche</gold> en bas de l'écran et le <yellow>faisceau</yellow> au-dessus de la pièce.");
         int max = t("sanctions.expulsion-a");
         Msg.raw(p, "<gray>Chaque mission ou event raté = un avertissement"
@@ -1054,8 +1059,28 @@ public class Game {
         return false;
     }
 
+    /** Vrai si le joueur peut ouvrir au moins un passage secret. */
     public boolean canUsePassages(GamePlayer gp) {
-        return gp.role() == Role.GARDE || gp.hasAncientKey() || passagesOpenUntil > second;
+        for (Passage passage : arena.passages().values()) {
+            if (canUsePassage(gp, passage)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Garde du corps, clé ancienne, passages ouverts à tous, ou rôle qui connaît ce passage (passages.acces). */
+    public boolean canUsePassage(GamePlayer gp, Passage passage) {
+        return gp.hasAncientKey() || passagesOpenUntil > second || knowsPassage(gp, passage);
+    }
+
+    /** Le rôle connaît ce passage depuis le début de la partie. */
+    public boolean knowsPassage(GamePlayer gp, Passage passage) {
+        if (gp.role() == null) {
+            return false;
+        }
+        return gp.role() == Role.GARDE
+                || cfg().getStringList("passages.acces." + passage.id()).contains(RoleAssigner.key(gp.role()));
     }
 
     /** Vrai si personne d'autre (vivant) que l'acteur et la cible éventuelle n'est dans la zone. */
