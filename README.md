@@ -44,7 +44,7 @@ et tous les bruits sont composés par `tools/pack/sounds.py` (synthèse, aucun s
 | Départ, coupure de courant | battements de cœur et cordes dissonantes |
 | Dans chaque pièce | brouhaha au salon, à la salle à manger et au bar ; pendule du hall ; friture en cuisine ; gouttes dans la cave ; feu au fumoir, à la bibliothèque et au bureau ; grillons et lucioles dehors ; vent dans les vignes |
 | Events | cloche du dîner, verres qui trinquent (toasts), coup de théâtre et éclaboussure à chaque mort, courant qui saute puis revient, sirènes de la descente de police |
-| Dessert | un orage éclate (pluie, éclairs au loin, sans dégâts) |
+| Dessert | un orage éclate (pluie, éclairs au loin, sans dégâts), si la météo aléatoire est désactivée |
 | Révélation | montée orchestrale finale |
 
 **Réglages** (`resource-pack` dans `config.yml`) : le pack est servi par un petit serveur web intégré, sur le port **8165**.
@@ -59,6 +59,36 @@ ouvre-le aussi sur ta box. L'adresse donnée aux joueurs est celle qu'ils ont ta
 
 **Modifier le pack** : tout est dessiné par `tools/pack/generate.py` (pixel art et modèles en cubes).
 Lance `python3 tools/pack/generate.py` (il faut Pillow, numpy et ffmpeg), puis recompile : Gradle range `src/main/pack` dans le jar.
+
+## Le chat vocal de proximité (Simple Voice Chat)
+
+Le jeu se joue à la voix : on entend les invités autour de soi, comme à un vrai dîner.
+Le vocal passe par [Simple Voice Chat](https://modrinth.com/plugin/simple-voice-chat), gratuit et hébergé sur ton serveur.
+C'est **le seul ajout à installer côté joueurs** : le mod ne se lance pas dans un navigateur.
+
+**Sur le serveur**
+1. Télécharge la version **Bukkit/Paper** de Simple Voice Chat (même version de Minecraft que le serveur) et mets-la dans `plugins/`.
+2. Ouvre le port **UDP 24454** : avec Docker, ajoute `- "24454:24454/udp"` aux `ports` ; pour des amis à distance, ouvre-le aussi sur ta box.
+3. Au premier démarrage, Simple Voice Chat crée `plugins/voicechat/voicechat-server.properties`. Conseillé :
+   `max_voice_distance=24` (au moins `vocal.distance`) et `enable_groups=false`.
+
+Sans le plugin Simple Voice Chat, le jeu marche comme avant, simplement sans vocal.
+
+**Chez chaque joueur** (une seule fois) : installer [Fabric](https://fabricmc.net/use/installer/) pour la même version de Minecraft,
+puis mettre le mod Simple Voice Chat (version Fabric) dans le dossier `mods`. Touche **V** pour les réglages du micro.
+Ceux qui n'ont pas le mod reçoivent un message avec le lien en arrivant.
+
+**Règles pendant une partie** (section `vocal` de `config.yml`) :
+
+| Qui | Entend qui |
+|---|---|
+| Vivants | les vivants à 20 blocs ou moins (`distance`) ; 6 blocs pendant la coupure de courant (`distance-coupure`) ; 4 blocs en chuchotant |
+| Morts et arrêtés | uniquement les autres fantômes, partout dans la villa, sans distance ; ils entendent aussi les vivants autour d'eux (`morts-entendent-vivants`) |
+| Prisonniers | uniquement les autres prisonniers ; les vivants ne les entendent plus |
+
+Les groupes privés de Simple Voice Chat sont bloqués pendant la partie. Dans la salle d'attente, le vocal marche normalement.
+
+**Pour les développeurs** : `plugin.voice().jail(uuid)` / `release(uuid)` mettent un joueur dans le canal de la prison.
 
 ## La villa toute prête : `/mafia admin villa`
 
@@ -97,8 +127,25 @@ blocs **et remplit `arena.yml`** : pièces, points et passages secrets sont prê
 - **En haut** : la **villa** (rez-de-chaussée : hall sur deux niveaux, salon, salle de bain, salon de musique,
   billard ; étage : bibliothèque, salle secrète, bureau du Parrain, chambre), la **terrasse** (piscine, asado,
   pergola, bar de la piscine, grotte), la vigne du plateau et un poste de garde devant la villa.
-- **Sous la villa** : la **cave** (fermée à clé), par l'escalier du hall.
-- Des caméras de surveillance sont posées sur les bâtiments principaux (décor).
+- **Sous la villa** : la **cave** (fermée à clé), par l'escalier du hall, et à côté la **prison** (4 cellules,
+  on n'y entre qu'en y étant envoyé ; une grille dans le mur de la cave laisse voir le couloir).
+- Des caméras de surveillance sont posées sur les bâtiments principaux. Sept d'entre elles se regardent depuis
+  le mur d'écrans du poste de sécurité (voir plus bas).
+
+**Caméras, météo et prison** (sections `cameras`, `meteo` et `prison` de `config.yml`) :
+
+- **Caméras de sécurité** : clic droit sur le mur d'écrans du poste de sécurité, à l'entrée, puis choix d'une
+  caméra (portail, parking, grand escalier, hall, terrasse, jardin du pavillon, chai du Marchand). On voit par
+  l'œil de la caméra 15 s (accroupis-toi pour revenir) ; un mannequin à ta tête garde ta place devant les écrans.
+  Les caméras balayent lentement de gauche à droite, et les étages, la cave, le fumoir, la cuisine, le bar,
+  la salle à manger, les vignes et les passages n'en ont pas : ce sont les angles morts. Écrans noirs pendant la coupure.
+- **Météo** tirée au hasard à chaque soirée, et qui ne joue que dehors : **orage** (pluie, chaque éclair
+  illumine tout un instant), **brouillard** (on ne voit que ce qui est éclairé) ou **pleine lune** (on voit loin).
+  `meteo.forcee` impose une météo. Elle remplace l'orage du dessert.
+- **Prison** : au 2e avertissement, 1 min en cellule au sous-sol (pas de mission à rater pendant ce temps),
+  puis retour là où on était avec 1 avertissement. Tout le monde sort au départ de la soirée.
+
+Caméras et prison ont besoin des nouveaux points de la villa : refais `/mafia admin villa` une fois.
 
 **Les events obligatoires traversent tout le domaine.** Trajets à pied mesurés sur le plan :
 
@@ -132,6 +179,33 @@ près de la Ferrari dans le garage.
 Le plan est décrit dans `src/main/java/fr/lorens/mafiamc/villa/VillaPlan.java` : on peut y changer une pièce,
 puis relancer la commande.
 
+## La salle d'attente : `/mafia admin lobby`
+
+Une salle à part (« l'Antichambre », 35 × 25 blocs) où les joueurs attendent la soirée et reviennent après les
+révélations : sol en damier, grande table de 38 couverts avec la place du Parrain, cheminée et fauteuils, petit salon,
+bar, cave à vin, et au fond le **tableau des camps** (Mafia, Traîtres, Police, Neutres : objectif et exemples de rôles).
+
+![Salle d'attente](docs/lobby/apercu.png)
+
+1. `/mafia admin lobby` montre où la salle sera posée : **toute seule, à l'écart du domaine** (40 blocs à l'ouest,
+   30 blocs en hauteur), sans rien toucher de la villa. `/mafia admin lobby confirmer` la construit et enregistre le point `lobby`.
+2. `/mafia admin lobby ici [confirmer]` la pose à ta position à la place, mais refuse si elle empiète sur le domaine.
+3. Reconstruire la villa garde la salle et son point. `/mafia admin villa reconstruire confirmer` refait la villa à sa
+   place actuelle (utile pour réparer ce qu'une ancienne salle d'attente aurait abîmé).
+
+Dans la salle :
+- à la connexion, chaque joueur arrive dans la salle et prend place à table d'office (sauf en créatif/spectateur) ;
+- une barre en haut dit combien de joueurs sont à table et combien il en manque ;
+- objets de la barre : **à table / se lever** (colorant), **les rôles et les camps** (livre : tous les rôles,
+  ceux qui seront en jeu au nombre de joueurs actuel, et les règles), et pour l'hôte une **horloge** pour lancer
+  (accroupi + clic droit : forcer dès 2 joueurs) ou suspendre le lancement ;
+- dès qu'il y a `joueurs.minimum` invités, un compte à rebours de 45 s démarre (10 s si la table est complète) ;
+- personne ne peut se taper, casser ni ouvrir le décor ; après la partie, tout le monde revient à table pour la suivante.
+
+Au lancement, chaque joueur voit son titre puis sa **fiche de rôle** s'ouvre (un livre : rôle et camp, objectif,
+pouvoir et objets, ce qu'il sait sur ses alliés, rappels). Il la garde dans sa barre et `/mafia role` la rouvre.
+Tout se règle dans les sections `lobby` et `fiche-role` de `config.yml`.
+
 ## Préparer une autre villa à la main
 
 Si tu préfères ta propre map, pas besoin de toucher au code : toute la villa se règle en jeu (permission `mafia.admin`, op par défaut)
@@ -164,9 +238,9 @@ et s'enregistre dans `plugins/MafiaMC/arena.yml`.
 ## Jouer
 
 - `/mafia join` / `/mafia leave` : s'asseoir à table ou partir.
-- `/mafia start` (admin) : lance la soirée avec les inscrits. `/mafia start force` permet de tester à partir de 2 joueurs.
+- `/mafia start` (admin) : lance la soirée avec les inscrits, après un compte à rebours de 5 s. `/mafia start force` permet de tester à partir de 2 joueurs.
 - `/mafia stop` (admin) : arrête tout, sans écran de fin.
-- `/mafia role` : revoir son rôle et ce qu'on sait.
+- `/mafia role` : rouvrir sa fiche de rôle.
 - `/mafia indic <joueur>` : l'Inspecteur envoie ses soupçons à l'Agent infiltré.
 
 Les pouvoirs passent par un objet de rôle dans l'inventaire (clic droit). Les actions qui tuent,
@@ -223,15 +297,16 @@ Clic droit sur le Marchand pour ouvrir sa boutique (fermée pendant les events) 
 
 | Objet | Prix | Effet |
 |---|---|---|
-| Revolver | 10 | 1 balle, sur un joueur à moins de 8 blocs et en vue. Le tir s'entend partout, le tireur brille 30 s |
+| Revolver | 10 | 2 en vente par soirée. 1 balle, sur un joueur à moins de 8 blocs et en vue. Le tir s'entend partout, le tireur brille 30 s |
 | Deuxième usage | 7 | Recharge un pouvoir à usage unique déjà utilisé (Femme, Cuisinier, Neveu, Garagiste, Garde, Médecin, Agent, Jardinier) |
 | Lampe torche | 3 | La même que celles cachées dans la villa (2 max) |
 | Gilet pare-balles | 4 | Survit à une balle (revolver ou pistolet du Neveu) |
 | Pot-de-vin | 3 | Efface un avertissement de mission ratée |
 | Passe pour la cave | 2 | Ouvre la cave pour soi seul pendant 30 s |
+| Jeton de téléphone | 5 | 1 seul par soirée. Au bureau, seul : appel anonyme, puis la rumeur écrite dans le chat est envoyée à tous sans le nom |
 
 Tout se règle dans `marchand` de `config.yml` ou dans `/mafia config` → bouton émeraude « Le Marchand et l'or » :
-or gagné, prix, nombre d'achats max (0 = retiré de la vente), qui peut acheter le revolver, portée, brillance du tireur.
+or gagné, prix, nombre d'achats max par joueur (0 = retiré de la vente), stock de la soirée (0 = illimité), qui peut acheter le revolver, portée, brillance du tireur.
 
 ## Régler la partie : `/mafia config`
 

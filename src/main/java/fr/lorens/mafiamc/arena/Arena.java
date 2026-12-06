@@ -36,6 +36,9 @@ public class Arena {
             "code-voiture"  // partie 3 du code (boîte à gants)
     };
 
+    /** Coin de la salle d'attente construite avec /mafia admin lobby (clé de arena.yml). */
+    public static final String LOBBY_ROOM_KEY = "salle-attente";
+
     public static final String[] PASSAGES = {"bibliotheque-bureau", "cave-garage", "fumoir-terrasse"};
 
     private final JavaPlugin plugin;
@@ -44,6 +47,7 @@ public class Arena {
     private final Map<String, Location> points = new LinkedHashMap<>();
     private final Map<String, Passage> passages = new LinkedHashMap<>();
     private final List<Location> lampSpots = new ArrayList<>();
+    private Location lobbyRoom;
 
     public Arena(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -55,6 +59,7 @@ public class Arena {
         points.clear();
         passages.clear();
         lampSpots.clear();
+        lobbyRoom = null;
         for (String id : PASSAGES) {
             passages.put(id, new Passage(id));
         }
@@ -62,6 +67,7 @@ public class Arena {
             return;
         }
         YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
+        lobbyRoom = yaml.getLocation(LOBBY_ROOM_KEY);
         ConfigurationSection roomSec = yaml.getConfigurationSection("pieces");
         if (roomSec != null) {
             for (String key : roomSec.getKeys(false)) {
@@ -141,6 +147,21 @@ public class Arena {
             case "dedans-b" -> p.insideB(loc);
             default -> throw new IllegalArgumentException(part);
         }
+    }
+
+    /** Enregistre la salle d'attente construite (son coin) et son point d'arrivée. */
+    public void setLobbyRoom(Location corner, Location spawn) {
+        YamlConfiguration yaml = yaml();
+        yaml.set(LOBBY_ROOM_KEY, corner);
+        yaml.set("points.lobby", spawn);
+        save(yaml);
+        lobbyRoom = corner;
+        points.put("lobby", spawn);
+    }
+
+    /** Coin de la salle d'attente construite, ou null si le point lobby a été posé à la main. */
+    public Location lobbyRoom() {
+        return lobbyRoom;
     }
 
     /** Remplace tout arena.yml (utilisé par la génération automatique de la villa). */

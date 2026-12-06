@@ -6,6 +6,8 @@ import fr.lorens.mafiamc.arena.Arena;
 import fr.lorens.mafiamc.arena.Passage;
 import fr.lorens.mafiamc.hud.Hud;
 import fr.lorens.mafiamc.night.Night;
+import fr.lorens.mafiamc.night.Weather;
+import fr.lorens.mafiamc.surveillance.Cameras;
 import fr.lorens.mafiamc.shop.Merchant;
 import fr.lorens.mafiamc.pack.Corpses;
 import fr.lorens.mafiamc.pack.Glyphs;
@@ -99,12 +101,16 @@ public class Game {
     private final Merchant merchant = new Merchant(this);
     private final Corpses corpses = new Corpses();
     private final Ambiance ambiance = new Ambiance(this);
+    private final Weather weather = new Weather(this);
+    private final Prison prison = new Prison(this);
+    private final Cameras cameras;
 
     public Game(MafiaPlugin plugin, Arena arena) {
         this.plugin = plugin;
         this.arena = arena;
         this.night = new Night(this);
         this.powers = new Powers(this);
+        this.cameras = new Cameras(this);
     }
 
     // ------------------------------------------------------------------
@@ -118,6 +124,9 @@ public class Game {
     public Night night() { return night; }
     public Merchant merchant() { return merchant; }
     public Ambiance ambiance() { return ambiance; }
+    public Weather weather() { return weather; }
+    public Prison prison() { return prison; }
+    public Cameras cameras() { return cameras; }
     public Set<GameLog.Kill> photographed() { return photographed; }
     public State state() { return state; }
     public boolean running() { return state == State.RUNNING; }
@@ -177,26 +186,38 @@ public class Game {
     // ------------------------------------------------------------------
 
     public void join(Player p) {
-        if (state != State.LOBBY) {
-            Msg.send(p, "<red>Une partie est déjà en cours.");
+        if (state != State.LOBBY && get(p) != null) {
+            Msg.send(p, "<red>Tu es déjà à table pour cette soirée.");
+            return;
+        }
+        if (lobby.contains(p.getUniqueId())) {
             return;
         }
         if (lobby.size() >= t("joueurs.maximum")) {
             Msg.send(p, "<red>La table est complète.");
             return;
         }
-        if (lobby.add(p.getUniqueId())) {
+        lobby.add(p.getUniqueId());
+        if (state != State.LOBBY) {
+            Msg.send(p, "<gray>Une soirée est en cours : tu es inscrit(e) pour la suivante.");
+        } else {
             Location l = arena.point("lobby");
-            if (l != null) {
+            if (l != null && !arena.near(p.getLocation(), l, 40)) {
                 p.teleport(l);
             }
             broadcastLobby("<yellow>" + p.getName() + "</yellow> s'installe à table (" + lobby.size() + "/" + t("joueurs.maximum") + ").");
+        }
+        if (plugin.lobbyRoom() != null) {
+            plugin.lobbyRoom().refresh(p);
         }
     }
 
     public void leave(Player p) {
         if (lobby.remove(p.getUniqueId())) {
-            Msg.send(p, "Tu as quitté la file d'attente.");
+            Msg.send(p, "Tu t'es levé(e) de table : tu ne joueras pas la prochaine soirée.");
+            if (plugin.lobbyRoom() != null) {
+                plugin.lobbyRoom().refresh(p);
+            }
         }
     }
 
@@ -213,14 +234,7 @@ public class Game {
     // Début de partie
     // ------------------------------------------------------------------
 
-    public String start(boolean force) {
-        if (state != State.LOBBY) {
-            return "Une partie est déjà en cours.";
-        }
-        List<String> missing = arena.missing();
-        if (!missing.isEmpty()) {
-            return "La villa n'est pas prête. Il manque : " + String.join(", ", missing);
-        }
+    private List<Player> seatedOnline() {
         List<Player> online = new ArrayList<>();
         for (UUID uuid : lobby) {
             Player p = Bukkit.getPlayer(uuid);
@@ -228,16 +242,38 @@ public class Game {
                 online.add(p);
             }
         }
-        int min = force ? 2 : t("joueurs.minimum");
-        if (online.size() < min) {
-            return "Il faut au moins " + min + " joueurs (" + online.size() + " inscrits).";
-        }
+        return online;
+    }
 
-        List<Role> roles = RoleAssigner.composition(online.size(), cfg());
-        if (roles.size() != online.size()) {
-            return "La composition manuelle compte " + roles.size() + " rôles pour " + online.size()
+    /** Vérifie qu'une soirée peut commencer ; renvoie la raison sinon, ou null. */
+    public String precheck(boolean force) {
+        if (state != State.LOBBY) {
+            return "Une partie est déjà en cours.";
+        }
+        List<String> missing = arena.missing();
+        if (!missing.isEmpty()) {
+            return "La villa n'est pas prête. Il manque : " + String.join(", ", missing);
+        }
+        int count = seatedOnline().size();
+        int min = force ? 2 : t("joueurs.minimum");
+        if (count < min) {
+            return "Il faut au moins " + min + " joueurs (" + count + " inscrits).";
+        }
+        int roles = RoleAssigner.composition(count, cfg()).size();
+        if (roles != count) {
+            return "La composition manuelle compte " + roles + " rôles pour " + count
                     + " joueurs. Ajuste-la avec /mafia config.";
         }
+        return null;
+    }
+
+    public String start(boolean force) {
+        String error = precheck(force);
+        if (error != null) {
+            return error;
+        }
+        List<Player> online = seatedOnline();
+        List<Role> roles = RoleAssigner.composition(online.size(), cfg());
         Collections.shuffle(roles, random);
         Collections.shuffle(online, random);
         players.clear();
@@ -263,6 +299,21 @@ public class Game {
             giveRoleItems(gp);
             merchant.giveStartingGold(gp);
             revealRole(gp);
+            if (cfg().getBoolean("fiche-role.active")) {
+                RoleSheet.give(this, gp);
+            }
+        }
+        if (cfg().getBoolean("fiche-role.active") && cfg().getBoolean("fiche-role.ouvrir-au-debut")) {
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (state != State.RUNNING) {
+                    return;
+                }
+                for (GamePlayer gp : players.values()) {
+                    if (gp.isAlive()) {
+                        RoleSheet.open(this, gp);
+                    }
+                }
+            }, Math.max(0, t("fiche-role.delai")) * 20L);
         }
         broadcast("<gold>Accueil des invités.</gold> Le Parrain vous reçoit pour le dîner. Bonne soirée…");
         merchant.announce();
@@ -273,6 +324,9 @@ public class Game {
         hud.secondTick();
         night.start();
         ambiance.start();
+        weather.start();
+        cameras.start();
+        prison.clear();
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         return null;
     }
@@ -406,7 +460,7 @@ public class Game {
         Msg.raw(p, "<dark_gray>――――――――――――――――――――――");
     }
 
-    private String objective(Camp camp) {
+    public String objective(Camp camp) {
         return switch (camp) {
             case MAFIA -> cfg().getBoolean("regles.mafia-doit-tuer-tous-les-traitres")
                     ? "garder le Parrain vivant et libre, et tuer tous les Traîtres."
@@ -441,6 +495,9 @@ public class Game {
         tickChannels();
         tickDrinks();
         tickSpecial();
+        prison.secondTick();
+        weather.secondTick();
+        cameras.secondTick();
         updateHud();
         if (second >= t("deroule.fin")) {
             end();
@@ -584,11 +641,17 @@ public class Game {
     }
 
     private void startGathering(TimedEvent e, int deadline) {
+        if (e.key().equals("depart")) {
+            prison.releaseAll(true); // tout le monde sort de prison pour le départ
+        }
         activeGathering = e;
         gatheringDeadline = deadline;
         absentees.clear();
         int seconds = deadline - second;
         for (GamePlayer gp : alive()) {
+            if (prison.jailed(gp)) {
+                continue; // en prison : excusé
+            }
             gp.mission(new Mission(e.name(), e.room(), deadline, true));
             Player p = gp.player();
             p.showTitle(Title.title(
@@ -622,6 +685,9 @@ public class Game {
 
     private void assignMissions() {
         for (GamePlayer gp : alive()) {
+            if (prison.jailed(gp)) {
+                continue;
+            }
             Mission current = gp.mission();
             if (current != null && !current.done() && (current.gathering() || current.carMission())) {
                 continue; // on ne remplace pas un rassemblement ou la mission de la voiture
@@ -651,7 +717,7 @@ public class Game {
         int stay = t("missions.temps-sur-place");
         for (GamePlayer gp : alive()) {
             Mission m = gp.mission();
-            if (m == null || m.done()) {
+            if (m == null || m.done() || prison.jailed(gp)) {
                 continue;
             }
             Player p = gp.player();
@@ -713,7 +779,7 @@ public class Game {
         sanction(gp, m.label());
     }
 
-    /** Avertissement qui monte : brillance, puis lenteur, puis expulsion de la soirée. */
+    /** Avertissement qui monte : brillance, puis prison du sous-sol (ou lenteur sans prison), puis expulsion. */
     private void sanction(GamePlayer gp, String missed) {
         gp.addWarning();
         int warnings = gp.warnings();
@@ -729,17 +795,23 @@ public class Game {
         int glow = t("sanctions.brillance");
         p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, glow * 20, 0, false, false, true));
         String extra = "";
-        if (warnings >= 2) {
+        // Prison du sous-sol (2 avertissements par défaut) : 1 min en cellule, puis retour à 1 avertissement
+        boolean jailed = prison.enabled() && warnings >= prison.threshold() && prison.jail(gp);
+        if (jailed) {
+            extra = " et tu pars en prison";
+        } else if (warnings >= 2) {
             int slow = t("sanctions.lenteur");
             p.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, slow * 20, 1, false, false, true));
             extra = " et tu es ralenti(e) " + slow + " s";
         }
         String counter = max > 0 ? warnings + "/" + max : String.valueOf(warnings);
-        p.showTitle(Title.title(Msg.mm("<red>Avertissement " + counter),
-                Msg.mm("<gray>Mission ratée : " + missed),
-                Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(500))));
+        if (!jailed) { // la prison affiche déjà son propre titre
+            p.showTitle(Title.title(Msg.mm("<red>Avertissement " + counter),
+                    Msg.mm("<gray>Mission ratée : " + missed),
+                    Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(500))));
+        }
         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 0.8f);
-        String next = max <= 0 ? "" : (max - warnings == 1
+        String next = jailed ? "" : max <= 0 ? "" : (max - warnings == 1
                 ? " <dark_red>Au prochain raté, tu es expulsé(e) de la soirée !"
                 : " <gray>Au " + max + "e avertissement, tu es expulsé(e).");
         Msg.send(p, "<red>Mission ratée (" + missed + ").</red> Tu brilles " + glow + " s" + extra
@@ -1050,6 +1122,7 @@ public class Game {
         if (!victim.isAlive()) {
             return;
         }
+        cameras.leave(victim.uuid(), null); // revient devant les écrans : le corps tombe là
         victim.status(GamePlayer.Status.DEAD);
         if (killer != null) {
             killer.addKill();
@@ -1081,6 +1154,7 @@ public class Game {
     }
 
     public void arrest(GamePlayer target, GamePlayer agent) {
+        cameras.leave(target.uuid(), null);
         target.status(GamePlayer.Status.ARRESTED);
         channels.remove(target.uuid());
         Player p = target.player();
@@ -1127,6 +1201,7 @@ public class Game {
     }
 
     public void onQuit(Player p) {
+        cameras.leave(p.getUniqueId(), null);
         lobby.remove(p.getUniqueId());
         GamePlayer gp = get(p);
         if (gp != null && running() && gp.isAlive()) {
@@ -1139,7 +1214,13 @@ public class Game {
 
     public void onJoin(Player p) {
         GamePlayer gp = get(p);
-        if (gp != null && state != State.LOBBY) {
+        if (gp == null || state == State.LOBBY) {
+            if (plugin.lobbyRoom() != null) {
+                plugin.lobbyRoom().onJoin(p);
+            }
+            return;
+        }
+        if (state != State.LOBBY) {
             p.setGameMode(GameMode.SPECTATOR);
             if (bossBar != null) {
                 p.showBossBar(bossBar);
@@ -1159,6 +1240,8 @@ public class Game {
             return;
         }
         state = State.ENDING;
+        cameras.stop();
+        prison.releaseAll(true);
         channels.clear();
         descentAgent = null;
         ambiance.revelation();
@@ -1186,8 +1269,11 @@ public class Game {
             task.cancel();
             task = null;
         }
+        cameras.stop();
+        prison.clear();
         if (hud != null) {
             hud.stop();
+            weather.stop();
             night.stop();
             ambiance.stop();
             hud = null;
@@ -1212,9 +1298,24 @@ public class Game {
                 p.teleport(lobbyPoint);
             }
         }
+        List<Player> back = new ArrayList<>();
+        for (GamePlayer gp : players.values()) {
+            if (gp.player() != null) {
+                back.add(gp.player());
+            }
+        }
         players.clear();
         channels.clear();
         state = State.LOBBY;
+        // Retour dans la salle d'attente : objets du lobby, et réinscription pour la prochaine soirée.
+        for (Player p : back) {
+            if (cfg().getBoolean("lobby.reinscription-auto") && lobby.size() < t("joueurs.maximum")) {
+                lobby.add(p.getUniqueId());
+            }
+            if (plugin.lobbyRoom() != null) {
+                plugin.lobbyRoom().prepare(p);
+            }
+        }
     }
 
     // ------------------------------------------------------------------

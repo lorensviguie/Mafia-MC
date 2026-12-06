@@ -80,7 +80,7 @@ public final class VillaBuilder {
         busy = true;
         VillaPlan plan = VillaPlan.create();
         Voxels v = plan.voxels();
-        BlockData[] palette = resolve(v.palette());
+        BlockData[] palette = resolve(plugin, v.palette());
         World world = origin.getWorld();
         int ox = origin.getBlockX(), oy = origin.getBlockY(), oz = origin.getBlockZ();
 
@@ -136,6 +136,9 @@ public final class VillaBuilder {
     public Location originFromArena() {
         VillaPlan plan = VillaPlan.create();
         for (Map.Entry<String, double[]> e : plan.points.entrySet()) {
+            if (e.getKey().equals("lobby")) {
+                continue; // le point lobby peut être dans la salle d'attente, hors de la villa
+            }
             Location at = arena.point(e.getKey());
             if (at != null && at.getWorld() != null) {
                 double[] rel = e.getValue();
@@ -146,7 +149,7 @@ public final class VillaBuilder {
         return null;
     }
 
-    private BlockData[] resolve(List<String> names) {
+    static BlockData[] resolve(JavaPlugin plugin, List<String> names) {
         BlockData[] out = new BlockData[names.size()];
         List<String> fixed = new ArrayList<>();
         for (int i = 0; i < names.size(); i++) {
@@ -208,6 +211,13 @@ public final class VillaBuilder {
             lamps.add(new Location(w, ox + l[0], oy + l[1], oz + l[2]));
         }
         yaml.set("lampes", lamps);
+        // La salle d'attente construite à part reste le point d'arrivée des joueurs.
+        Location lobbyRoom = arena.lobbyRoom();
+        Location lobbySpawn = arena.point("lobby");
+        if (lobbyRoom != null && lobbySpawn != null) {
+            yaml.set(Arena.LOBBY_ROOM_KEY, lobbyRoom);
+            yaml.set("points.lobby", lobbySpawn);
+        }
         arena.replaceAll(yaml);
     }
 

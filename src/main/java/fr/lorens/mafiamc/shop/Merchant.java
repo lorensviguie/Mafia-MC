@@ -39,7 +39,9 @@ public class Merchant {
         POT_DE_VIN("pot-de-vin", Material.GOLD_INGOT, "Pot-de-vin",
                 "Efface un avertissement", "de mission ratée."),
         PASSE_CAVE("passe-cave", Material.TRIPWIRE_HOOK, "Passe pour la cave",
-                "Clic droit : la cave s'ouvre", "pour toi seul quelques instants.");
+                "Clic droit : la cave s'ouvre", "pour toi seul quelques instants."),
+        TELEPHONE("telephone", Material.CLOCK, "Jeton de téléphone",
+                "Au bureau, seul : un appel anonyme", "pour glisser une rumeur à tout le monde.");
 
         private final String key;
         private final Material icon;
@@ -72,6 +74,10 @@ public class Merchant {
 
     private final Game game;
     private Villager npc;
+    /** Ventes de la soirée, tous joueurs confondus (pour le stock). */
+    private final java.util.Map<Offer, Integer> sold = new java.util.EnumMap<>(Offer.class);
+    /** Joueurs au téléphone : seconde de la partie jusqu'à laquelle ils peuvent écrire leur rumeur. */
+    private final java.util.Map<java.util.UUID, Integer> rumorUntil = new java.util.concurrent.ConcurrentHashMap<>();
 
     public Merchant(Game game) {
         this.game = game;
@@ -87,6 +93,8 @@ public class Merchant {
 
     public void spawn() {
         remove();
+        sold.clear();
+        rumorUntil.clear();
         if (!enabled()) {
             return;
         }
@@ -199,6 +207,15 @@ public class Merchant {
         return game.cfg().getInt("marchand.objets." + o.key() + ".max");
     }
 
+    /** Stock de la soirée (0 = illimité). */
+    public int stock(Offer o) {
+        return game.cfg().getInt("marchand.objets." + o.key() + ".stock");
+    }
+
+    public int left(Offer o) {
+        return Math.max(0, stock(o) - sold.getOrDefault(o, 0));
+    }
+
     /** Raison pour laquelle le joueur ne peut pas acheter l'objet, ou null s'il peut. */
     public String refusal(GamePlayer gp, Offer o) {
         if (max(o) <= 0) {
@@ -206,6 +223,9 @@ public class Merchant {
         }
         if (gp.purchases(o.key()) >= max(o)) {
             return "Tu en as déjà acheté le maximum";
+        }
+        if (stock(o) > 0 && left(o) <= 0) {
+            return "Rupture de stock";
         }
         switch (o) {
             case REVOLVER -> {
@@ -270,6 +290,7 @@ public class Merchant {
         int cost = price(o);
         gp.addGold(-cost);
         gp.addPurchase(o.key());
+        sold.merge(o, 1, Integer::sum);
         switch (o) {
             case REVOLVER -> p.getInventory().addItem(Items.create(Items.REVOLVER));
             case DEUXIEME_USAGE -> recharge(gp);
@@ -281,6 +302,7 @@ public class Merchant {
                 p.removePotionEffect(PotionEffectType.SLOWNESS);
             }
             case PASSE_CAVE -> p.getInventory().addItem(Items.create(Items.PASSE_CAVE));
+            case TELEPHONE -> p.getInventory().addItem(Items.create(Items.JETON_TELEPHONE));
         }
         game.log().add(game.second(), gp.name() + " achète « " + o.label() + " » au Marchand (" + cost + " or).");
         Msg.send(p, "<gold>Le Marchand :</gold> <i>« Affaire conclue. »</i> <gray>Tu achètes " + o.label().toLowerCase()
@@ -326,6 +348,46 @@ public class Merchant {
         }
         game.log().add(game.second(), "Le gilet pare-balles de <b>" + target.name() + "</b> arrête une balle.");
         return true;
+    }
+
+    // ------------------------------------------------------------------
+    // Téléphone de la villa : la rumeur anonyme
+    // ------------------------------------------------------------------
+
+    public boolean awaitingRumor(GamePlayer gp) {
+        Integer until = rumorUntil.get(gp.uuid());
+        return until != null && until > game.second() && gp.isAlive();
+    }
+
+    /** L'appel est passé : le joueur a quelques secondes pour écrire sa rumeur dans le chat. */
+    public void startRumor(GamePlayer gp) {
+        Player p = gp.player();
+        int seconds = game.t("marchand.telephone.temps-pour-ecrire");
+        rumorUntil.put(gp.uuid(), game.second() + seconds);
+        p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 0.7f);
+        Msg.send(p, "<gold>Une voix grésille au bout du fil…</gold> Écris ta rumeur dans le chat (" + seconds
+                + " s). <gray>Personne ne saura qu'elle vient de toi, et ton message ne s'affichera pas.");
+    }
+
+    /** Message de chat du joueur au téléphone : il devient la rumeur, envoyée à tous sans le nom. */
+    public void spreadRumor(GamePlayer gp, String text) {
+        if (!awaitingRumor(gp)) {
+            return;
+        }
+        rumorUntil.remove(gp.uuid());
+        int maxLength = Math.max(10, game.t("marchand.telephone.longueur-max"));
+        String rumor = text.strip();
+        if (rumor.length() > maxLength) {
+            rumor = rumor.substring(0, maxLength) + "…";
+        }
+        Player p = gp.player();
+        if (p != null) {
+            p.getInventory().removeItem(Items.create(Items.JETON_TELEPHONE));
+        }
+        String safe = net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(rumor);
+        game.playAll(Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 1.2f);
+        game.broadcast("<gold>☎ Un appel anonyme résonne dans la villa :</gold> <yellow><i>« " + safe + " »");
+        game.log().add(game.second(), gp.name() + " passe un appel anonyme : « " + safe + " ».");
     }
 
     public void useCavePass(GamePlayer gp) {
