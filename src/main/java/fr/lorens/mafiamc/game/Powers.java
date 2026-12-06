@@ -123,15 +123,45 @@ public class Powers {
         channel(gp, "Piégeage de la Ferrari", () -> {
             gp.powerUsed(true);
             game.trapCar(gp);
-            game.log().add(game.second(), "Le Chauffeur (" + gp.name() + ") piège la Ferrari.");
-            Msg.send(gp.player(), "<green>La Ferrari est piégée. Le premier qui monte dedans explose.");
-            GamePlayer parrain = game.byRole(Role.PARRAIN);
-            if (parrain != null && parrain.isAlive()) {
-                int deadline = game.second() + game.t("roles.chauffeur.mission-parrain");
-                parrain.mission(new Mission("Déplacer la voiture (monter dans la Ferrari)", Room.GARAGE, deadline, false).carMission(true));
-                Msg.send(parrain.player(), "Nouvelle mission : <yellow>déplacer la Ferrari</yellow> <gray>(monte dedans, au garage)");
-            }
+            game.log().add(game.second(), "Le Garagiste (" + gp.name() + ") piège la Ferrari.");
+            gp.player().getInventory().addItem(Items.create(Items.CLES_FERRARI));
+            Msg.send(gp.player(), "<green>La Ferrari est piégée.</green> Donne maintenant les clés à ta cible "
+                    + "<gray>(clic droit sur elle avec les clés)</gray> : elle sera obligée d'aller déplacer la voiture.");
         });
+    }
+
+    /** Le Garagiste tend les clés de la Ferrari piégée à un invité : il doit aller la déplacer. */
+    private void giveCarKeys(GamePlayer gp, GamePlayer target) {
+        Player p = gp.player();
+        if (!game.carTrapped()) {
+            Msg.send(p, "<red>La Ferrari n'est plus piégée.");
+            return;
+        }
+        if (target == gp) {
+            return;
+        }
+        Mission current = target.mission();
+        if (current != null && !current.done() && current.carMission()) {
+            Msg.send(p, "<red>Cet invité doit déjà déplacer la Ferrari.");
+            return;
+        }
+        removeOne(p, Items.CLES_FERRARI);
+        int deadline = game.second() + game.t("roles.chauffeur.mission-cible");
+        target.mission(new Mission("Déplacer la Ferrari (monter dedans, au garage)", Room.GARAGE, deadline, false).carMission(true));
+        target.player().playSound(target.player().getLocation(), Sound.BLOCK_CHAIN_PLACE, 1f, 1.2f);
+        Msg.send(target.player(), "<gold>On te met les clés de la Ferrari dans la main.</gold> Nouvelle mission obligatoire : "
+                + "<yellow>déplacer la Ferrari</yellow> <gray>(monte dedans, au garage, avant " + Msg.time(deadline) + ")");
+        Msg.send(p, "<green>" + target.name() + " a les clés.</green> <gray>Il doit aller déplacer la Ferrari…");
+        game.log().add(game.second(), "Le Garagiste (" + gp.name() + ") donne les clés de la Ferrari piégée à " + target.name() + ".");
+    }
+
+    private static void removeOne(Player p, String id) {
+        for (org.bukkit.inventory.ItemStack stack : p.getInventory().getContents()) {
+            if (stack != null && id.equals(Items.idOf(stack))) {
+                stack.setAmount(stack.getAmount() - 1);
+                return;
+            }
+        }
     }
 
     private void openPassages(GamePlayer gp) {
@@ -349,6 +379,10 @@ public class Powers {
     public void useOnPlayer(GamePlayer gp, String item, GamePlayer target) {
         Player p = gp.player();
         if (!target.isAlive() || game.channeling(gp)) {
+            return;
+        }
+        if (Items.CLES_FERRARI.equals(item) && gp.role() == Role.CHAUFFEUR) {
+            giveCarKeys(gp, target);
             return;
         }
         if (Items.PISTOLET.equals(item) && gp.role() == Role.NEVEU) {

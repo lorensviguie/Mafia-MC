@@ -339,6 +339,25 @@ public class Hud {
         }
     }
 
+    /** Cache les pseudos au-dessus des têtes : chaque joueur a son propre tableau, donc une équipe par tableau. */
+    private void hideNames(Scoreboard board) {
+        if (!game.cfg().getBoolean("guidage.cacher-pseudos", true)) {
+            return;
+        }
+        org.bukkit.scoreboard.Team team = board.getTeam("mafia-pseudos");
+        if (team == null) {
+            team = board.registerNewTeam("mafia-pseudos");
+            team.setOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY, org.bukkit.scoreboard.Team.OptionStatus.NEVER);
+            team.setCanSeeFriendlyInvisibles(false);
+        }
+        for (GamePlayer other : game.players()) {
+            Player op = other.player();
+            if (op != null && !team.hasEntry(op.getName())) {
+                team.addEntry(op.getName());
+            }
+        }
+    }
+
     private void updateBoard(GamePlayer gp, Player p) {
         Scoreboard board = boards.computeIfAbsent(gp.uuid(), u -> {
             Scoreboard b = Bukkit.getScoreboardManager().getNewScoreboard();
@@ -350,6 +369,7 @@ public class Hud {
         if (p.getScoreboard() != board) {
             p.setScoreboard(board);
         }
+        hideNames(board);
         Objective o = board.getObjective("mafia");
         if (o == null) {
             return;
