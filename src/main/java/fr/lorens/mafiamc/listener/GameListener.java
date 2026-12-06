@@ -229,6 +229,13 @@ public class GameListener implements Listener {
             return;
         }
         GamePlayer sender = game.get(event.getPlayer());
+        if (sender != null && game.merchant().awaitingRumor(sender)) {
+            // Rumeur anonyme : le message ne s'affiche pas, il est relayé sans le nom.
+            event.setCancelled(true);
+            String text = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(event.message());
+            org.bukkit.Bukkit.getScheduler().runTask(game.plugin(), () -> game.merchant().spreadRumor(sender, text));
+            return;
+        }
         if (sender == null || sender.isAlive()) {
             return;
         }

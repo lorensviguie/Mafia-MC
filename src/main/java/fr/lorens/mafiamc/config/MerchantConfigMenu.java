@@ -50,12 +50,14 @@ public class MerchantConfigMenu implements InventoryHolder {
         settings.put(4, new Setting("marchand.ferme-pendant-events", Material.IRON_DOOR, "Boutique fermée pendant les events", "", true, 0, 0, 0));
         settings.put(7, new Setting("marchand.revolver.portee", Material.SPYGLASS, "Portée du revolver", " blocs", false, 1, 2, 40));
         settings.put(8, new Setting("marchand.revolver.brillance-tireur", Material.GLOWSTONE_DUST, "Le tireur brille pendant", " s", false, 5, 0, 120));
+        settings.put(16, new Setting("marchand.telephone.temps-pour-ecrire", Material.CLOCK, "Temps pour écrire la rumeur", " s", false, 5, 10, 120));
         settings.put(17, new Setting("marchand.passe-cave.duree", Material.TRIPWIRE_HOOK, "Durée du passe pour la cave", " s", false, 5, 5, 120));
         int i = 0;
         for (Merchant.Offer o : Merchant.Offer.values()) {
             String base = "marchand.objets." + o.key();
             settings.put(19 + i, new Setting(base + ".prix", o.icon(), "Prix : " + o.label(), " or", false, 1, 0, 50));
-            settings.put(28 + i, new Setting(base + ".max", Material.HOPPER, "Achats max : " + o.label(), " (0 = pas en vente)", false, 1, 0, 9));
+            settings.put(28 + i, new Setting(base + ".max", Material.HOPPER, "Achats max par joueur : " + o.label(), " (0 = pas en vente)", false, 1, 0, 9));
+            settings.put(37 + i, new Setting(base + ".stock", Material.CHEST, "Stock de la soirée : " + o.label(), " (0 = illimité)", false, 1, 0, 20));
             i++;
         }
         this.inventory = Bukkit.createInventory(this, 54, Msg.mm("<dark_gray>Réglages du Marchand"));
