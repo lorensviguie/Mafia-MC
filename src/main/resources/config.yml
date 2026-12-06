@@ -176,16 +176,14 @@ nuit:
   # Heure Minecraft au début (12300 = coucher du soleil) et à la fin (18000 = minuit).
   heure-debut: 12300
   heure-fin: 18000
-  # Dehors (ces pièces, ou à ciel ouvert hors des pièces), sans lumière on ne voit presque rien.
-  pieces-exterieures: [terrasse, vignoble]
-  # Lumière des blocs en dessous de laquelle il fait noir (0 à 15).
-  seuil-lumiere: 7
-  # Effet dehors dans le noir : BLINDNESS (brouillard noir, conseillé), DARKNESS (obscurité qui pulse) ou AUCUN.
-  effet-dehors: BLINDNESS
+  # La nuit, tout le monde voit bien jusqu'à une dizaine de blocs, puis plus rien (effet Obscurité).
+  # Pendant la coupure du Neveu, tout le monde a l'effet Cécité, sauf le Neveu.
+  # Vision nocturne en plus de l'Obscurité, pour bien voir de près (false = nuit plus sombre).
+  vision-nocturne: true
   # Puissance de la lumière d'une lampe torche (1 à 15).
   lampe-lumiere: 14
-  # Pendant la coupure, le Neveu voit un peu autour de lui (lumière que lui seul voit, 0 = rien).
-  neveu-lumiere: 7
+  # Lumière perso du Neveu pendant la coupure (0 = rien ; inutile avec la vision nocturne).
+  neveu-lumiere: 0
   # Les invités peuvent allumer et éteindre les luminaires d'un clic droit.
   interrupteurs: true
   # Nombre de lampes torches cachées au hasard parmi les cachettes de arena.yml.

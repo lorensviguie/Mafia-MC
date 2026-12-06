@@ -122,6 +122,7 @@ public class Night {
             if (p != null) {
                 p.removePotionEffect(PotionEffectType.DARKNESS);
                 p.removePotionEffect(PotionEffectType.BLINDNESS);
+                p.removePotionEffect(PotionEffectType.NIGHT_VISION);
             }
         }
         darkened.clear();
@@ -144,7 +145,7 @@ public class Night {
         } else if (!blackout && lightsOff) {
             restoreLights();
         }
-        if (!active && !blackout) {
+        if (!active && !blackout && darkened.isEmpty()) {
             return;
         }
         if (active) {
@@ -153,59 +154,46 @@ public class Night {
             int fin = Math.max(1, game.t("deroule.fin"));
             world.setTime(start + (end - start) * Math.min(game.second(), fin) / fin);
         }
-        PotionEffectType effect = darknessEffect();
-        int threshold = game.t("nuit.seuil-lumiere");
-        for (GamePlayer gp : game.alive()) {
+        applyVision(blackout);
+    }
+
+    /**
+     * La vue, simple et lisible :
+     * <ul>
+     *   <li>la nuit, tout le monde voit bien jusqu'à une dizaine de blocs, puis plus rien
+     *       (effet Obscurité = brouillard à ~15 blocs, plus Vision nocturne pour bien voir de près) ;</li>
+     *   <li>pendant la coupure, tout le monde a l'effet Cécité, sauf le Neveu qui garde la vue de nuit.</li>
+     * </ul>
+     * Les effets sont infinis : ils ne clignotent pas et ne repartent pas de zéro.
+     */
+    private void applyVision(boolean blackout) {
+        boolean nightVision = game.cfg().getBoolean("nuit.vision-nocturne", true);
+        for (GamePlayer gp : game.players()) {
             Player p = gp.player();
-            boolean dark;
-            if (blackout) {
-                // Coupure : tout le monde dans le noir, sauf les porteurs de lampe.
-                // Le Neveu n'a pas d'effet, juste une petite lumière à lui (voir updateLamps).
-                dark = gp.role() != Role.NEVEU && !holdsLamp(p);
-            } else if (holdsLamp(p) || !isOutside(p)) {
-                dark = false;
+            if (p == null) {
+                continue;
+            }
+            boolean alive = gp.isAlive();
+            boolean blind = alive && blackout && gp.role() != Role.NEVEU;
+            boolean fog = alive && active && !blind;
+            setEffect(p, PotionEffectType.BLINDNESS, blind);
+            setEffect(p, PotionEffectType.DARKNESS, fog);
+            setEffect(p, PotionEffectType.NIGHT_VISION, (fog || (alive && blackout && !blind)) && nightVision);
+            if (blind || fog) {
+                darkened.add(gp.uuid());
             } else {
-                // Un peu d'hystérésis pour éviter que l'effet clignote au bord d'un réverbère.
-                int light = p.getLocation().getBlock().getLightFromBlocks();
-                boolean wasDark = darkened.contains(gp.uuid());
-                dark = wasDark ? light < threshold + 2 : light < threshold;
-            }
-            PotionEffectType type = blackout ? PotionEffectType.DARKNESS : effect;
-            if (dark && type != null) {
-                PotionEffect current = p.getPotionEffect(type);
-                if (current == null || current.getDuration() < 40) {
-                    p.addPotionEffect(new PotionEffect(type, 100, 0, false, false, false));
-                }
-                if (darkened.add(gp.uuid()) && !blackout) {
-                    p.sendActionBar(fr.lorens.mafiamc.util.Msg.mm("<dark_gray>Il fait nuit noire… <gray>reste près des lumières ou trouve une lampe."));
-                }
-            } else if (darkened.remove(gp.uuid())) {
-                p.removePotionEffect(PotionEffectType.DARKNESS);
-                p.removePotionEffect(PotionEffectType.BLINDNESS);
+                darkened.remove(gp.uuid());
             }
         }
     }
 
-    /** L'effet utilisé dehors dans le noir : BLINDNESS (brouillard noir), DARKNESS (pulse) ou AUCUN. */
-    private PotionEffectType darknessEffect() {
-        String name = game.cfg().getString("nuit.effet-dehors", "BLINDNESS").toUpperCase(Locale.ROOT);
-        return switch (name) {
-            case "DARKNESS" -> PotionEffectType.DARKNESS;
-            case "AUCUN", "NONE" -> null;
-            default -> PotionEffectType.BLINDNESS;
-        };
-    }
-
-    private boolean isOutside(Player p) {
-        Location loc = p.getLocation();
-        Room room = game.arena().roomAt(loc);
-        if (room != null) {
-            return game.cfg().getStringList("nuit.pieces-exterieures").contains(room.key());
+    private static void setEffect(Player p, PotionEffectType type, boolean on) {
+        PotionEffect current = p.getPotionEffect(type);
+        if (on && (current == null || !current.isInfinite())) {
+            p.addPotionEffect(new PotionEffect(type, PotionEffect.INFINITE_DURATION, 0, false, false, false));
+        } else if (!on && current != null && current.isInfinite()) {
+            p.removePotionEffect(type);
         }
-        if (game.arena().passageAt(loc) != null) {
-            return false;
-        }
-        return loc.getBlock().getLightFromSky() >= 12;
     }
 
     public static boolean holdsLamp(Player p) {
