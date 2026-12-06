@@ -1,6 +1,7 @@
 package fr.lorens.mafiamc.game;
 
 import fr.lorens.mafiamc.model.GamePlayer;
+import fr.lorens.mafiamc.pack.Glyphs;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
@@ -27,7 +28,7 @@ public class TargetMenu implements InventoryHolder {
         this.targets = new ArrayList<>(targets);
         this.onPick = onPick;
         int size = Math.max(9, Math.min(54, ((targets.size() + 8) / 9) * 9));
-        this.inventory = Bukkit.createInventory(this, size, Component.text(title));
+        this.inventory = Bukkit.createInventory(this, size, Glyphs.menuTitle(title, size / 9));
         for (int i = 0; i < this.targets.size() && i < size; i++) {
             GamePlayer gp = this.targets.get(i);
             ItemStack head = new ItemStack(Material.PLAYER_HEAD);

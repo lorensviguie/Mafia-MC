@@ -145,3 +145,17 @@ regles:
 
 # Temps d'affichage de l'écran de fin avant le retour au lobby.
 fin-retour-lobby: 30
+
+# Resource pack du jeu (décor 3D, cadavres, icônes, menus, objets de rôle).
+# Il est rangé dans le plugin et envoyé à chaque joueur qui se connecte : rien à installer.
+resource-pack:
+  actif: true
+  # Les joueurs qui refusent le pack sont déconnectés.
+  obligatoire: true
+  # Port du petit serveur web qui envoie le pack. Il doit être joignable par les joueurs
+  # (avec Docker : ajoute -p 8165:8165, et ouvre-le sur ta box si tes amis jouent de chez eux).
+  port: 8165
+  # Adresse à donner aux joueurs. Vide = celle qu'ils ont tapée pour rejoindre le serveur.
+  hote: ""
+  # Pour héberger le pack ailleurs (ex. lien direct vers le zip) : le serveur web n'est alors pas démarré.
+  url-publique: ""

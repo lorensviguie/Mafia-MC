@@ -29,3 +29,16 @@ tasks.processResources {
         expand("version" to project.version)
     }
 }
+
+// Le resource pack (src/main/pack) est zippé et rangé dans le jar sous le nom mafia-pack.zip.
+val resourcePackZip by tasks.registering(Zip::class) {
+    from("src/main/pack")
+    archiveFileName.set("mafia-pack.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("generated/pack"))
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+}
+
+tasks.processResources {
+    from(resourcePackZip)
+}

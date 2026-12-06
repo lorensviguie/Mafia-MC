@@ -10,6 +10,7 @@ import fr.lorens.mafiamc.model.GamePlayer;
 import fr.lorens.mafiamc.model.Mission;
 import fr.lorens.mafiamc.model.Role;
 import fr.lorens.mafiamc.model.Room;
+import fr.lorens.mafiamc.pack.Glyphs;
 import fr.lorens.mafiamc.util.Msg;
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
 import net.kyori.adventure.text.Component;
@@ -341,7 +342,7 @@ public class Hud {
     private void updateBoard(GamePlayer gp, Player p) {
         Scoreboard board = boards.computeIfAbsent(gp.uuid(), u -> {
             Scoreboard b = Bukkit.getScoreboardManager().getNewScoreboard();
-            Objective o = b.registerNewObjective("mafia", Criteria.DUMMY, Msg.mm("<gold><b>Repas de la Mafia"));
+            Objective o = b.registerNewObjective("mafia", Criteria.DUMMY, Msg.mm("<white>" + Glyphs.glass() + "</white><gold><b>Repas de la Mafia"));
             o.setDisplaySlot(DisplaySlot.SIDEBAR);
             o.numberFormat(NumberFormat.blank());
             return b;
@@ -370,8 +371,8 @@ public class Hud {
         int now = game.second();
         int end = game.t("deroule.fin");
         String c = gp.camp().colorTag();
-        l.add("<gray>Rôle : <" + c + ">" + Game.capitalize(gp.role().displayName()));
-        l.add("<gray>" + game.course().displayName() + " <dark_gray>•</dark_gray> <white>" + Msg.time(Math.max(0, end - now)));
+        l.add("<white>" + Glyphs.camp(gp.camp()) + "</white><gray>Rôle : <" + c + ">" + Game.capitalize(gp.role().displayName()));
+        l.add("<white>" + Glyphs.clock() + "</white><gray>" + game.course().displayName() + " <dark_gray>•</dark_gray> <white>" + Msg.time(Math.max(0, end - now)));
         l.add(" ");
         if (!gp.isAlive()) {
             l.add("<dark_gray>Tu es un fantôme.");

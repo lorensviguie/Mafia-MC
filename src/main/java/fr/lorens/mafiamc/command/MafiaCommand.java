@@ -9,6 +9,8 @@ import fr.lorens.mafiamc.model.Role;
 import fr.lorens.mafiamc.model.Room;
 import fr.lorens.mafiamc.util.Msg;
 import fr.lorens.mafiamc.villa.VillaBuilder;
+import fr.lorens.mafiamc.villa.VillaDecor;
+import fr.lorens.mafiamc.pack.Glyphs;
 import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -103,6 +105,9 @@ public class MafiaCommand implements TabExecutor {
         if (s.hasPermission("mafia.admin")) {
             Msg.raw(s, "<yellow>/mafia start [force]</yellow> <gray>| <yellow>stop</yellow>");
             Msg.raw(s, "<yellow>/mafia admin villa</yellow> <gray>: construit la villa toute prête depuis ta position");
+            Msg.raw(s, "<yellow>/mafia admin decor [retirer]</yellow> <gray>: pose (ou retire) les objets 3D sur les tables");
+            Msg.raw(s, "<yellow>/mafia admin cadavre [retirer]</yellow> <gray>: pose un cadavre de test à tes pieds");
+            Msg.raw(s, "<yellow>/mafia admin pack</yellow> <gray>: te renvoie le resource pack");
             Msg.raw(s, "<yellow>/mafia admin pos1|pos2</yellow> <gray>: sélection à ta position");
             Msg.raw(s, "<yellow>/mafia admin piece <nom></yellow> <gray>: enregistre la sélection comme pièce");
             Msg.raw(s, "<yellow>/mafia admin point <nom></yellow> <gray>: enregistre ta position comme point");
@@ -229,6 +234,42 @@ public class MafiaCommand implements TabExecutor {
                 }
                 villa.build(p, origin);
             }
+            case "decor" -> {
+                if (!Glyphs.enabled()) {
+                    Msg.send(p, "<red>Le resource pack n'est pas actif (voir resource-pack dans config.yml).");
+                    return;
+                }
+                Location origin = villa.originFromArena();
+                if (origin == null) {
+                    Msg.send(p, "<red>Aucune villa enregistrée dans arena.yml : construis-la d'abord avec /mafia admin villa.");
+                    return;
+                }
+                boolean remove = args.length > 1 && args[1].equalsIgnoreCase("retirer");
+                if (remove) {
+                    VillaDecor.remove(origin.getWorld(), origin.getBlockX(), origin.getBlockY(), origin.getBlockZ());
+                    Msg.send(p, "<green>Décor retiré.");
+                } else {
+                    int n = VillaDecor.place(origin.getWorld(), origin.getBlockX(), origin.getBlockY(), origin.getBlockZ());
+                    Msg.send(p, "<green>" + n + " objets de décor posés sur les tables de la villa.");
+                }
+            }
+            case "cadavre" -> {
+                if (!Glyphs.enabled()) {
+                    Msg.send(p, "<red>Le resource pack n'est pas actif (voir resource-pack dans config.yml).");
+                    return;
+                }
+                if (args.length > 1 && args[1].equalsIgnoreCase("retirer")) {
+                    game.corpses().clear();
+                    Msg.send(p, "<green>Cadavres retirés.");
+                    return;
+                }
+                game.corpses().spawn(here, p.getUniqueId(), "<dark_red>" + Glyphs.skull() + " " + p.getName(), true);
+                Msg.send(p, "<green>Cadavre de test posé à tes pieds.</green> <gray>/mafia admin cadavre retirer pour l'enlever.");
+            }
+            case "pack" -> {
+                plugin.resourcePack().send(p);
+                Msg.send(p, "<green>Resource pack renvoyé.");
+            }
             default -> help(p);
         }
     }
@@ -258,13 +299,14 @@ public class MafiaCommand implements TabExecutor {
             }
         } else if (args[0].equalsIgnoreCase("admin") && admin) {
             if (args.length == 2) {
-                options.addAll(List.of("villa", "pos1", "pos2", "piece", "point", "passage", "check", "reload"));
+                options.addAll(List.of("villa", "decor", "cadavre", "pack", "pos1", "pos2", "piece", "point", "passage", "check", "reload"));
             } else if (args.length == 3) {
                 switch (args[1].toLowerCase(Locale.ROOT)) {
                     case "piece" -> options.addAll(roomKeys());
                     case "point" -> options.addAll(List.of(Arena.POINTS));
                     case "passage" -> options.addAll(List.of(Arena.PASSAGES));
                     case "villa" -> options.add("confirmer");
+                    case "decor", "cadavre" -> options.add("retirer");
                     default -> {
                     }
                 }

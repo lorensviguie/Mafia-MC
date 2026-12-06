@@ -18,6 +18,35 @@ Il faut Java 21.
 Le plugin sort dans `build/libs/mafia-mc-<version>.jar`. Copie-le dans le dossier
 `plugins/` d'un serveur **Paper 1.21.4 ou plus**.
 
+## Le resource pack (décor, cadavres, interface)
+
+Le plugin envoie lui-même un resource pack à chaque joueur qui se connecte : **personne n'a rien à installer**.
+Il ajoute :
+
+- **des cadavres** : quand un joueur meurt, son corps en costume reste allongé là où il est tombé
+  (avec sa tête, une flaque de sang sauf poison ou strangulation, et son nom si les morts sont annoncées) jusqu'à la fin de la partie ;
+- **du décor 3D** sur les tables de la villa : assiettes de pâtes, verres et bouteilles de Malbec, chandeliers,
+  cendriers et cigares, jetons de poker, liasses de billets, téléphone et revolver dans le bureau du Parrain ;
+- **une interface plus soignée** : carte de rôle géante à l'annonce des rôles, icônes de camp et d'horloge dans le tableau,
+  menus de choix de cible façon table de poker, sprites dédiés pour tous les objets de rôle (fiole, pistolet, corde, insigne…).
+
+| Modèles 3D | Interface |
+|---|---|
+| ![Modèles](docs/pack/apercu-modeles.png) | ![Interface](docs/pack/apercu-interface.png) |
+
+**Réglages** (`resource-pack` dans `config.yml`) : le pack est servi par un petit serveur web intégré, sur le port **8165**.
+Ce port doit être joignable par les joueurs : avec Docker, ajoute `- "8165:8165"` aux `ports` ; pour des amis à distance,
+ouvre-le aussi sur ta box. L'adresse donnée aux joueurs est celle qu'ils ont tapée pour rejoindre le serveur
+(change `hote` si besoin, ou mets un lien direct vers le zip dans `url-publique`).
+
+**Commandes** :
+- `/mafia admin decor` pose les objets sur les tables d'une villa déjà construite (`/mafia admin villa` le fait tout seul) ; `decor retirer` les enlève.
+- `/mafia admin cadavre` pose un cadavre de test à tes pieds ; `cadavre retirer` l'enlève.
+- `/mafia admin pack` te renvoie le pack.
+
+**Modifier le pack** : tout est dessiné par `tools/pack/generate.py` (pixel art et modèles en cubes).
+Lance `python3 tools/pack/generate.py` (il faut Pillow), puis recompile : Gradle range `src/main/pack` dans le jar.
+
 ## La villa toute prête : `/mafia admin villa`
 
 Le plugin sait construire lui-même la villa, la **Finca Don Vittorio** : un grand domaine viticole à flanc de

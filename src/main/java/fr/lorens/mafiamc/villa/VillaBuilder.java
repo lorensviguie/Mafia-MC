@@ -114,6 +114,10 @@ public final class VillaBuilder {
                 if (i >= v.volume()) {
                     cancel();
                     writeArena(plan, world, ox, oy, oz);
+                    int decor = VillaDecor.place(world, ox, oy, oz);
+                    if (decor > 0) {
+                        Msg.send(admin, "<gray>" + decor + " objets de décor posés sur les tables.");
+                    }
                     busy = false;
                     Location hall = arena.point("hall");
                     Msg.send(admin, "<green>La villa est prête et arena.yml est rempli.</green> <gray>/mafia admin check pour vérifier.");
@@ -123,6 +127,23 @@ public final class VillaBuilder {
                 }
             }
         }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    /**
+     * Retrouve le coin du plan d'une villa déjà construite, grâce aux points enregistrés dans arena.yml.
+     * @return {x, y, z} ou null si aucun point de la villa n'est enregistré
+     */
+    public Location originFromArena() {
+        VillaPlan plan = VillaPlan.create();
+        for (Map.Entry<String, double[]> e : plan.points.entrySet()) {
+            Location at = arena.point(e.getKey());
+            if (at != null && at.getWorld() != null) {
+                double[] rel = e.getValue();
+                return new Location(at.getWorld(), Math.round(at.getX() - rel[0]), Math.round(at.getY() - rel[1]),
+                        Math.round(at.getZ() - rel[2]));
+            }
+        }
+        return null;
     }
 
     private BlockData[] resolve(List<String> names) {
