@@ -115,6 +115,9 @@ public final class EndScreen {
                 lines.add("L'Amant perd : son âme sœur" + (mate == null ? "" : ", " + mate.name() + ",") + " n'a pas survécu.");
             }
         }
+        if (game.byRole(Role.USURPATEUR) != null) {
+            lines.add("L'Usurpateur perd : il n'a pris la place de personne.");
+        }
         return new Result(winners, String.join("\n", lines), neutralWinners);
     }
 
@@ -130,7 +133,8 @@ public final class EndScreen {
         out.add("<yellow><b>Les rôles</b>");
         for (GamePlayer gp : game.players()) {
             String c = gp.camp().colorTag();
-            out.add(" <" + c + ">" + gp.name() + "</" + c + "> <gray>: " + gp.role().displayName() + statusText(gp));
+            out.add(" <" + c + ">" + gp.name() + "</" + c + "> <gray>: " + gp.role().displayName()
+                    + (gp.usurper() && gp.role() != Role.USURPATEUR ? " <dark_gray>(Usurpateur)" : "") + statusText(gp));
         }
         out.add("");
         out.add("<yellow><b>Qui a tué qui</b>");
@@ -193,7 +197,7 @@ public final class EndScreen {
     /** Vrai si ce joueur a gagné (son camp, ou son propre objectif pour un neutre). */
     public static boolean won(GamePlayer gp, Result result) {
         return gp.camp() == Camp.NEUTRE
-                ? result.neutralWinners().contains(gp.role())
+                ? result.neutralWinners().contains(gp.role()) && (gp.role() == Role.AMANT || gp.isAlive())
                 : result.winners().contains(gp.camp());
     }
 

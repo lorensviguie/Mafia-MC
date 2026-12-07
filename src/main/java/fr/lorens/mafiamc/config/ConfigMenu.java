@@ -90,6 +90,7 @@ public class ConfigMenu implements InventoryHolder {
         ICONS.put(Role.CAMBRIOLEUR, Material.FLINT);
         ICONS.put(Role.PAPARAZZI, Material.SPYGLASS);
         ICONS.put(Role.AMANT, Material.POPPY);
+        ICONS.put(Role.USURPATEUR, Material.NAME_TAG);
     }
 
     private final MafiaPlugin plugin;

@@ -8,11 +8,11 @@ public enum Role {
     CONSIGLIERE(Camp.MAFIA, "le Consigliere",
             "À chaque plat servi, tu découvres l'identité d'un membre de la Mafia."),
     GARDE(Camp.MAFIA, "le Garde du corps",
-            "Tu ouvres les passages secrets. Tu peux étrangler un invité, seulement dans un passage secret."),
+            "Tu ouvres les passages secrets. Tu peux étrangler un invité, seulement dans un passage secret. Par la grille de la cave, tu entres dans la prison et tu libères un détenu toutes les 2 min."),
     CUISINIER(Camp.MAFIA, "le Cuisinier",
             "En cuisine, avant le plat principal, empoisonne l'assiette d'un invité (Plat du chef)."),
     SOLDAT(Camp.MAFIA, "le Soldat",
-            "Tu gardes la clé de la cave et peux l'ouvrir quelques instants."),
+            "Tu gardes la clé de la cave : tu peux l'ouvrir à tous, pour le reste de la soirée."),
     MEDECIN(Camp.MAFIA, "le Médecin",
             "Une fois par partie, donne ton antidote à un invité : il survivra au prochain poison."),
     VEILLEUR(Camp.MAFIA, "le Veilleur de nuit",
@@ -38,7 +38,9 @@ public enum Role {
     PAPARAZZI(Camp.NEUTRE, "le Paparazzi",
             "Photographie la scène d'un meurtre juste après qu'il a eu lieu, et sois encore en vie à la fin."),
     AMANT(Camp.NEUTRE, "l'Amant",
-            "Ton âme sœur est tirée au hasard parmi les invités : tu gagnes si elle survit à la soirée. Une fois, offre-lui ta rose (clic droit sur elle) : elle échappera à la prochaine mort.");
+            "Ton âme sœur est tirée au hasard parmi les invités : tu gagnes si elle survit à la soirée. Une fois, offre-lui ta rose (clic droit sur elle) : elle échappera à la prochaine mort."),
+    USURPATEUR(Camp.NEUTRE, "l'Usurpateur",
+            "Une fois, fais un clic droit sur un cadavre avec ton masque : tu prends le rôle du mort, son camp et son pouvoir (sauf le Parrain). Le Marchand peut recharger ton masque.");
 
     private final Camp camp;
     private final String displayName;

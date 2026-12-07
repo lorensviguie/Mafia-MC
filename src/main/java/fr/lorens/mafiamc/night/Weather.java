@@ -200,7 +200,8 @@ public class Weather {
     /** Vrai si le joueur est sous le ciel (rien au-dessus de sa tête). */
     public static boolean outside(Player p) {
         Location at = p.getLocation();
-        return at.getBlockY() > at.getWorld().getHighestBlockYAt(at);
+        // Les feuilles ne comptent pas : sinon la vue clignote en marchant sous les arbres et dans les vignes.
+        return at.getBlockY() > at.getWorld().getHighestBlockYAt(at, org.bukkit.HeightMap.MOTION_BLOCKING_NO_LEAVES);
     }
 
     /** Ce que la météo fait à la vue de ce joueur (appelé par la nuit chaque seconde). */

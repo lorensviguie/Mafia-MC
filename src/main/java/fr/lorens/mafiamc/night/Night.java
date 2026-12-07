@@ -9,6 +9,7 @@ import fr.lorens.mafiamc.model.Room;
 import fr.lorens.mafiamc.util.Items;
 import org.bukkit.Bukkit;
 import org.bukkit.ChunkSnapshot;
+import org.bukkit.GameMode;
 import org.bukkit.GameRule;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -169,13 +170,34 @@ public class Night {
      * Les effets sont infinis : ils ne clignotent pas et ne repartent pas de zéro.
      */
     private void applyVision(boolean blackout) {
-        boolean nightVision = game.cfg().getBoolean("nuit.vision-nocturne", true);
         for (GamePlayer gp : game.players()) {
-            Player p = gp.player();
-            if (p == null) {
-                continue;
-            }
-            boolean alive = gp.isAlive();
+            applyVision(gp, blackout);
+        }
+    }
+
+    /** Remet tout de suite la bonne vue à un joueur (quand il regarde une caméra ou en revient). */
+    public void refresh(GamePlayer gp) {
+        boolean blackout = game.blackout();
+        if (active || blackout) {
+            applyVision(gp, blackout);
+        }
+    }
+
+    /** Enlève les effets de vue : fin de soirée, ou joueur qui se déconnecte (sinon ils lui restent). */
+    public void clearVision(Player p) {
+        darkened.remove(p.getUniqueId());
+        p.removePotionEffect(PotionEffectType.DARKNESS);
+        p.removePotionEffect(PotionEffectType.BLINDNESS);
+        p.removePotionEffect(PotionEffectType.NIGHT_VISION);
+    }
+
+    private void applyVision(GamePlayer gp, boolean blackout) {
+        boolean nightVision = game.cfg().getBoolean("nuit.vision-nocturne", true);
+        Player p = gp.player();
+        if (p != null) {
+            // Un admin passé à la main en spectateur ou en créatif voit tout.
+            boolean alive = gp.isAlive() && (game.cameras().watching(gp.uuid())
+                    || (p.getGameMode() != GameMode.SPECTATOR && p.getGameMode() != GameMode.CREATIVE));
             boolean blind = alive && blackout && gp.role() != Role.NEVEU;
             boolean fog = alive && active && !blind;
             boolean seeClose = (fog || (alive && blackout && !blind)) && nightVision;
@@ -433,7 +455,7 @@ public class Night {
         int nephewLevel = game.t("nuit.neveu-lumiere");
         for (GamePlayer gp : game.players()) {
             Player p = gp.player();
-            boolean lamp = p != null && gp.isAlive() && holdsLamp(p);
+            boolean lamp = p != null && gp.isAlive() && holdsLamp(p) && !game.cameras().watching(gp.uuid());
             // Pendant la coupure, le Neveu voit un peu mieux que les autres : une faible lumière que lui seul voit.
             boolean nephew = !lamp && p != null && gp.isAlive() && lightsOff && gp.role() == Role.NEVEU && nephewLevel > 0;
             if (!lamp && !nephew) {

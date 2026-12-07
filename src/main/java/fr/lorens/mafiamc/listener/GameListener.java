@@ -58,7 +58,7 @@ public class GameListener implements Listener {
             return;
         }
         GamePlayer gp = active(event.getPlayer());
-        if (gp == null) {
+        if (gp == null || game.cameras().watching(gp.uuid())) {
             return;
         }
         // Interrupteurs : clic droit sur un luminaire pour l'allumer ou l'éteindre
@@ -109,8 +109,17 @@ public class GameListener implements Listener {
             UUID body = game.corpses().victimOf(hitbox);
             if (body != null) {
                 event.setCancelled(true);
-                if (gp != null) {
+                if (gp != null && Items.MASQUE.equals(Items.idOf(event.getPlayer().getInventory().getItemInMainHand()))) {
+                    game.usurp(gp, body);
+                } else if (gp != null) {
                     game.searchBody(gp, body);
+                }
+                return;
+            }
+            if (game.vineyardRevolver().is(hitbox)) {
+                event.setCancelled(true);
+                if (gp != null) {
+                    game.vineyardRevolver().pickUp(gp);
                 }
                 return;
             }
@@ -189,7 +198,7 @@ public class GameListener implements Listener {
             return;
         }
         GamePlayer gp = active(event.getPlayer());
-        if (gp == null) {
+        if (gp == null || game.cameras().watching(gp.uuid())) {
             return;
         }
         Room target = game.arena().roomAt(to);

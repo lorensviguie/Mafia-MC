@@ -234,6 +234,12 @@ public class Merchant {
                 }
             }
             case DEUXIEME_USAGE -> {
+                if (gp.usurper() && gp.maskUsed()) {
+                    break; // recharge le masque de l'Usurpateur
+                }
+                if (gp.role() == Role.USURPATEUR) {
+                    return "Ton pouvoir est encore prêt";
+                }
                 if (!RECHARGEABLE.contains(gp.role())) {
                     return "Ton rôle n'a pas de pouvoir à usage unique";
                 }
@@ -244,6 +250,11 @@ public class Merchant {
             case GILET -> {
                 if (gp.vest()) {
                     return "Tu portes déjà un gilet";
+                }
+            }
+            case PASSE_CAVE -> {
+                if (game.caveOpen()) {
+                    return "La cave est déjà ouverte à tous";
                 }
             }
             case POT_DE_VIN -> {
@@ -313,6 +324,11 @@ public class Merchant {
 
     private void recharge(GamePlayer gp) {
         Player p = gp.player();
+        if (gp.usurper() && gp.maskUsed()) {
+            gp.maskUsed(false);
+            Msg.send(p, "<green>Ton masque est rechargé</green> <gray>: tu peux prendre le rôle d'un autre mort.");
+            return;
+        }
         switch (gp.role()) {
             case JARDINIER -> gp.addBonusUse();
             case NEVEU -> {

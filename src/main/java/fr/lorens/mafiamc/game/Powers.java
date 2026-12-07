@@ -61,6 +61,7 @@ public class Powers {
             case Items.PASSE_CAVE -> game.merchant().useCavePass(gp);
             case Items.JETON_TELEPHONE -> anonymousCall(gp);
             case Items.SECATEUR -> Msg.send(p, "<gray>Dans les vignes, sans témoin : clic droit sur un invité qui n'a pas de lampe.");
+            case Items.MASQUE -> Msg.send(p, "<gray>Fais un clic droit sur un cadavre avec le masque pour prendre son rôle.");
             case Items.ROSE -> Msg.send(p, "<gray>Approche-toi de ton âme sœur et fais un clic droit sur elle avec la rose.");
             case Items.VERRE_TOAST -> game.raiseToast(gp);
             case Items.DERNIERE_BALLE -> Msg.send(p, "<gray>Pendant le toast final : clic droit sur le Parrain.");
@@ -200,16 +201,13 @@ public class Powers {
         if (gp.role() != Role.SOLDAT) {
             return;
         }
-        long cooldown = game.t("roles.soldat.recharge") * 1000L;
-        long since = System.currentTimeMillis() - gp.lastKeyUseMillis();
-        if (gp.lastKeyUseMillis() > 0 && since < cooldown) {
-            Msg.send(p, "<red>Attends encore " + ((cooldown - since) / 1000 + 1) + " s.");
+        if (game.caveOpen()) {
+            Msg.send(p, "<gray>La cave est déjà ouverte.");
             return;
         }
-        gp.lastKeyUseMillis(System.currentTimeMillis());
-        int seconds = game.t("roles.soldat.cave-ouverte");
-        game.openCave(seconds);
-        game.broadcast("<gold>La porte de la cave est ouverte</gold> pendant " + seconds + " s.");
+        game.openCave();
+        game.broadcast("<gold>La porte de la cave est ouverte</gold> pour le reste de la soirée.");
+        game.log().add(game.second(), "Le Soldat (" + gp.name() + ") ouvre la cave.");
     }
 
     private void policeRaid(GamePlayer gp) {
@@ -233,6 +231,7 @@ public class Powers {
             game.broadcast("<blue><b>Descente de police !</b></blue> Tout le monde dans le hall d'entrée.");
             Location hall = arena().point("hall");
             for (GamePlayer other : game.alive()) {
+                game.cameras().leave(other.uuid(), null);
                 other.player().teleport(hall);
             }
             game.log().add(game.second(), "L'Agent infiltré (" + gp.name() + ") lance la descente de police.");
@@ -358,7 +357,7 @@ public class Powers {
             Msg.send(p, "<gray>Les caméras ne trouvent plus le Parrain nulle part…");
             return;
         }
-        Room where = arena().roomAt(parrain.player().getLocation());
+        Room where = arena().roomAt(game.where(parrain));
         Msg.send(p, "<gold>Caméras :</gold> le Parrain est " + (where == null ? "dehors, hors des pièces surveillées" : "dans " + where.displayName()) + ".");
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.6f, 1.6f);
     }
@@ -600,6 +599,11 @@ public class Powers {
                 }
                 return true;
             }
+        }
+
+        // Prison : la grille de la cave et le couloir (Garde du corps)
+        if (game.prison().interact(gp, r)) {
+            return true;
         }
 
         // Cambrioleur : parties du code et coffre

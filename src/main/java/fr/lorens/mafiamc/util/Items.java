@@ -33,6 +33,7 @@ public final class Items {
     public static final String TALKIE = "talkie";
     public static final String APPAREIL_PHOTO = "appareil-photo";
     // Objets du Marchand
+    public static final String MASQUE = "masque";
     public static final String REVOLVER = "revolver";
     public static final String PASSE_CAVE = "passe-cave";
     // Amant, toast final, indices
@@ -68,7 +69,7 @@ public final class Items {
             case PASSE_PARTOUT -> item(id, Material.GOLDEN_HOE, "Passe-partout",
                     "Clic droit : ouvre les passages secrets", "pour tout le monde (une fois).");
             case CLE_CAVE -> item(id, Material.TRIPWIRE_HOOK, "Clé de la cave",
-                    "Clic droit : ouvre la cave pour tout le monde", "pendant quelques instants.");
+                    "Clic droit : ouvre la cave pour tout le monde,", "pour le reste de la soirée.");
             case INSIGNE -> item(id, Material.GOLD_NUGGET, "Insigne de police",
                     "Au bureau, pendant le dessert, seul :", "clic droit pour lancer la descente de police.");
             case CARNET -> item(id, Material.BOOK, "Carnet de l'inspecteur",
@@ -85,10 +86,12 @@ public final class Items {
                     "Au poste de sécurité : clic droit", "pour voir où est le Parrain sur les caméras.");
             case APPAREIL_PHOTO -> item(id, Material.SPYGLASS, "Appareil photo",
                     "Clic droit près d'un mort récent", "pour photographier la scène du crime.");
-            case REVOLVER -> item(id, Material.IRON_NUGGET, "Revolver du Marchand",
+            case REVOLVER -> item(id, Material.IRON_NUGGET, "Revolver",
                     "Une seule balle. Clic droit sur un joueur proche.", "Le coup de feu s'entend dans toute la villa.");
             case PASSE_CAVE -> item(id, Material.TRIPWIRE_HOOK, "Passe pour la cave",
                     "Clic droit : la porte de la cave s'ouvre", "pour toi seul pendant quelques instants.");
+            case MASQUE -> item(id, Material.NAME_TAG, "Masque de l'Usurpateur",
+                    "Clic droit sur un cadavre : tu prends", "le rôle du mort (une fois).");
             case ROSE -> item(id, Material.POPPY, "Rose rouge",
                     "Clic droit sur ton âme sœur : elle échappera", "à la prochaine mort (une fois).");
             case VERRE_TOAST -> item(id, Material.HONEY_BOTTLE, "Verre du toast final",

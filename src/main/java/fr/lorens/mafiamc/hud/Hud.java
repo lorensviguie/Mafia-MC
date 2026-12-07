@@ -243,6 +243,13 @@ public class Hud {
         if (gp.camp() == Camp.POLICE && !gp.readRegister() && arena().point("registre") != null) {
             points.add(arena().point("registre"));
         }
+        if (gp.role() == Role.GARDE && game.prison().enabled() && game.prison().gate() != null) {
+            points.add(game.prison().gate());
+        }
+        Location revolver = game.vineyardRevolver().location();
+        if (revolver != null && arena().near(gp.player().getLocation(), revolver, 6)) {
+            points.add(revolver.clone().add(0, -0.8, 0)); // un éclat dans les vignes, vu seulement de tout près
+        }
         return points;
     }
 
@@ -266,6 +273,20 @@ public class Hud {
                         ? "<light_purple>✦ Clic droit</light_purple> <white>: passage secret vers " + door.leadsTo()
                         : "<dark_aqua>✦ Ce mur sonne creux…</dark_aqua> <gray>un passage secret, fermé pour toi";
             }
+        }
+        if (game.prison().inCorridor(here)) {
+            if (arena().near(here, game.prison().corridor(), radius)) {
+                return "<aqua>Clic droit</aqua> <white>: ressortir vers la cave";
+            }
+            int wait = game.prison().freeCooldown(gp);
+            return gp.role() != Role.GARDE ? null : wait > 0 ? "<gray>Prochaine libération dans " + wait + " s"
+                    : "<aqua>Clic droit</aqua> <white>: libérer un détenu";
+        }
+        if (gp.role() == Role.GARDE && game.prison().enabled() && arena().near(here, game.prison().gate(), radius)) {
+            return "<aqua>Clic droit</aqua> <white>: entrer dans la prison";
+        }
+        if (arena().near(here, game.vineyardRevolver().location(), 3)) {
+            return "<gold>Quelque chose brille au pied de la vigne…</gold> <white>clic droit";
         }
         if (gp.role() == Role.CAMBRIOLEUR) {
             for (String part : new String[]{"code-tableau", "code-cave", "code-voiture"}) {
@@ -462,6 +483,9 @@ public class Hud {
             }
             if (game.merchant().enabled()) {
                 l.add("<gray>Or : <gold>" + gp.gold() + (gp.vest() ? " <gray>• <white>gilet" : ""));
+            }
+            if (gp.usurper()) {
+                l.add(gp.maskUsed() ? "<gray>Masque : utilisé" : "<green>Masque : prêt <gray>(un cadavre)");
             }
             String power = powerLine(gp);
             if (power != null) {

@@ -153,7 +153,8 @@ public class Voice implements Listener {
             return;
         }
         for (Player p : Bukkit.getOnlinePlayers()) {
-            Location l = p.getLocation();
+            Location seat = game.cameras().seat(p.getUniqueId());
+            Location l = seat != null ? seat : p.getLocation();
             snapshots.put(p.getUniqueId(), new Snapshot(modeOf(p), l.getWorld().getUID(), l.getX(), l.getY(), l.getZ()));
         }
         snapshots.keySet().removeIf(id -> Bukkit.getPlayer(id) == null);

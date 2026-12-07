@@ -22,7 +22,7 @@ public class Arena {
 
     /** Points d'intérêt nommés. */
     /** Points facultatifs : la partie se lance sans eux (le Marchand s'installe alors à l'accueil). */
-    public static final String[] OPTIONAL_POINTS = {"marchand"};
+    public static final String[] OPTIONAL_POINTS = {"marchand", "revolver-vignes"};
 
     public static final String[] POINTS = {
             "lobby",        // où attendent les joueurs avant et après la partie

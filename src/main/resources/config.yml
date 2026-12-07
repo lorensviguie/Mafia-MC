@@ -16,6 +16,8 @@ joueurs:
   paparazzi-a-partir-de: 14
   # À partir de ce nombre de joueurs, l'Amant (neutre) est ajouté : il gagne si son âme sœur, tirée au hasard, survit.
   amant-a-partir-de: 13
+  # À partir de ce nombre de joueurs, l'Usurpateur (neutre) est ajouté : il peut prendre le rôle d'un mort.
+  usurpateur-a-partir-de: 10
   # Nombre de Traîtres = arrondi(joueurs * ratio), au moins 2.
   ratio-traitres: 0.25
 
@@ -59,8 +61,6 @@ deroule:
   rassemblement: 60
   # Rappel envoyé à tout le monde avant chaque event.
   annonce-avant: 15
-  cave-ouverte-livraison: 60
-  fumoir-ouvert-cartes: 120
 
 # Events obligatoires : la pièce où tout le monde doit se rendre.
 # Clés de pièce possibles : hall, salon, salle-a-manger, cuisine, bar, cave, bureau,
@@ -72,7 +72,16 @@ rassemblements:
   service-dessert: salle-a-manger
   depart: hall
 
-# Pièces fermées à clé hors events (clés : voir arena.yml).
+# Event : un revolver (une balle) caché au pied d'un cep, dans les vignes autour de la cabane de vendange.
+# Pour imposer sa cachette : /mafia admin point revolver-vignes
+revolver-vignes:
+  actif: true
+  seconde: 360
+  # Distance max autour de la cabane (blocs).
+  rayon: 30
+
+# Pièces fermées à clé au début. La cave s'ouvre à la livraison du vin (ou avec la clé du Soldat),
+# le fumoir à la partie de cartes, et elles restent ouvertes jusqu'à la fin.
 pieces-fermees: [cave, fumoir]
 
 missions:
@@ -186,9 +195,8 @@ roles:
   garde:
     passages-ouverts: 60
     etranglements-max: 1
-  soldat:
-    cave-ouverte: 30
-    recharge: 120
+    # Temps entre deux libérations de prisonniers.
+    liberation-recharge: 120
   veilleur:
     # Pièce des écrans de surveillance (bureau si elle n'existe pas sur la carte).
     piece: securite
@@ -226,6 +234,7 @@ composition:
     inspecteur: 1
     cambrioleur: 1
     amant: 0
+    usurpateur: 0
 
 # La soirée se passe de nuit.
 nuit:

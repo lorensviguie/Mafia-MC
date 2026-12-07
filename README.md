@@ -254,8 +254,8 @@ sinon l'action est annulée et pourra être retentée.
 | Cuisinier | Poison du chef | En cuisine, juste avant le plat (5:00 à 7:00) : la victime meurt au service du plat |
 | Neveu | Pistolet | Dans la cave, après l'apéritif : coupure de courant de 20 s, puis clic droit sur un joueur de la même pièce |
 | Garagiste | Explosif, puis clés | Au garage, entrée ou plat : piège la Ferrari, puis donne les clés à un invité (clic droit) qui doit aller la déplacer… et explose |
-| Garde du corps | Corde, Passe-partout | Étrangle dans un passage secret ; ouvre les passages à tous pendant 1 min (une fois) |
-| Soldat | Clé de la cave | Ouvre la cave à tous pendant 30 s (recharge 2 min) |
+| Garde du corps | Corde, Passe-partout | Étrangle dans un passage secret ; ouvre les passages à tous pendant 1 min (une fois) ; entre dans la prison par la grille de la cave et libère un détenu toutes les 2 min |
+| Soldat | Clé de la cave | Ouvre la cave à tous, pour le reste de la soirée |
 | Agent infiltré | Insigne | Au bureau, au dessert : descente de police, tout le monde au hall, il arrête un joueur |
 | Inspecteur | Carnet | Au bureau : 1er appel = 3 noms dont l'Agent, 2e appel = le nom exact |
 | Cambrioleur | (main) | Clic droit sur les 3 cachettes du code, puis sur le coffre |
@@ -267,6 +267,7 @@ sinon l'action est annulée et pourra être retentée.
 | Jardinier (Traîtres) | Sécateur | Dans les vignes, personne à moins de 12 blocs, cible sans lampe : clic droit sur elle |
 | Paparazzi (Neutre) | Appareil photo | Photographier un mort de moins de 45 s (à moins de 8 blocs) ; gagne s'il a sa photo et survit |
 | Amant (Neutre) | Rose rouge | Une âme sœur tirée au hasard (qui ne le sait pas) ; une fois, offre-lui la rose (clic droit) : elle échappe à la prochaine mort. Gagne si elle survit |
+| Usurpateur (Neutre) | Masque | Une fois, clic droit sur un cadavre : prend le rôle, le camp et le pouvoir du mort (sauf le Parrain). Rechargeable chez le Marchand |
 
 Composition : Police (Agent + Inspecteur) à partir de 7 joueurs, Cambrioleur à partir de 9, Amant à partir de 13,
 Traîtres = 25 % des joueurs (au moins 2). Au-delà des rôles prévus, la Mafia reçoit des Soldats
@@ -376,7 +377,8 @@ Les questions ouvertes du game design ont reçu une réponse par défaut, à val
 
 Autres choix faits pour combler le game design :
 
-- La cave et le fumoir sont **fermés à clé** hors events (livraison du vin, partie de cartes, clé du Soldat).
+- La cave et le fumoir sont **fermés à clé** jusqu'à leur ouverture (livraison du vin ou clé du Soldat, partie de cartes), puis restent ouverts.
+- À 6:00, un **revolver** est caché au pied d'un cep dans les vignes du bas : le premier qui le trouve le garde.
   Les passages secrets permettent d'y entrer quand même.
 - La partie de cartes donne la **clé ancienne** au premier joueur qui entre au fumoir. Une mission réussie
   a aussi 10 % de chance de la donner, tant que personne ne l'a trouvée.

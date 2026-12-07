@@ -25,11 +25,13 @@ import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Minecart;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
@@ -67,8 +69,8 @@ public class Game {
     private BossBar bossBar;
 
     // Ouvertures temporaires (seconde de fin)
-    private int caveOpenUntil;
-    private int fumoirOpenUntil;
+    private boolean caveOpen;    // une fois ouverts, la cave et le fumoir le restent
+    private boolean fumoirOpen;
     private int passagesOpenUntil;
 
     // Toasts à venir : seconde -> nom du toast
@@ -108,6 +110,7 @@ public class Game {
     private final Ambiance ambiance = new Ambiance(this);
     private final Weather weather = new Weather(this);
     private final Prison prison = new Prison(this);
+    private final VineyardRevolver vineyardRevolver = new VineyardRevolver(this);
     private final Cameras cameras;
 
     public Game(MafiaPlugin plugin, Arena arena) {
@@ -132,6 +135,13 @@ public class Game {
     public Weather weather() { return weather; }
     public Prison prison() { return prison; }
     public Cameras cameras() { return cameras; }
+    public VineyardRevolver vineyardRevolver() { return vineyardRevolver; }
+
+    /** Où est vraiment ce joueur : devant les écrans s'il regarde une caméra, pas là où elle filme. */
+    public Location where(GamePlayer gp) {
+        Location seat = cameras.seat(gp.uuid());
+        return seat != null ? seat : gp.player().getLocation();
+    }
     public Set<GameLog.Kill> photographed() { return photographed; }
     public State state() { return state; }
     public boolean running() { return state == State.RUNNING; }
@@ -164,6 +174,11 @@ public class Game {
     }
 
     public GamePlayer byRole(Role role) {
+        for (GamePlayer gp : players.values()) {
+            if (gp.role() == role && gp.isAlive()) {
+                return gp; // avec l'Usurpateur, deux joueurs peuvent avoir le même rôle : le vivant d'abord
+            }
+        }
         for (GamePlayer gp : players.values()) {
             if (gp.role() == role) {
                 return gp;
@@ -342,8 +357,8 @@ public class Game {
         log = new GameLog();
         second = 0;
         course = Course.APERITIF;
-        caveOpenUntil = 0;
-        fumoirOpenUntil = 0;
+        caveOpen = false;
+        fumoirOpen = false;
         passagesOpenUntil = 0;
         drinks.clear();
         platePoisonSecond = t("deroule.service-plat") + t("deroule.rassemblement");
@@ -436,6 +451,7 @@ public class Game {
             }
             case PAPARAZZI -> inv.addItem(Items.create(Items.APPAREIL_PHOTO));
             case AMANT -> inv.addItem(Items.create(Items.ROSE));
+            case USURPATEUR -> inv.addItem(Items.create(Items.MASQUE));
             default -> {
             }
         }
@@ -498,7 +514,7 @@ public class Game {
                     : "garder le Parrain vivant et libre jusqu'au départ de la soirée.";
             case TRAITRES -> "tuer le Parrain avant la fin de la soirée.";
             case POLICE -> "arrêter le Parrain pendant la descente de police.";
-            case NEUTRE -> "chacun son objectif secret : ouvrir le coffre, photographier un crime ou sauver son âme sœur.";
+            case NEUTRE -> "chacun son objectif secret : ouvrir le coffre, photographier un crime, sauver son âme sœur ou prendre la place d'un mort.";
         };
     }
 
@@ -507,6 +523,7 @@ public class Game {
         return switch (gp.role()) {
             case CAMBRIOLEUR -> "ouvrir le coffre-fort et repartir avec le butin.";
             case PAPARAZZI -> "photographier un meurtre et survivre.";
+            case USURPATEUR -> "prendre le rôle d'un mort, puis gagner à sa place.";
             case AMANT -> {
                 GamePlayer mate = gp.soulmate() == null ? null : players.get(gp.soulmate());
                 yield "que ton âme sœur" + (mate == null ? "" : ", " + mate.name() + ",") + " survive à la soirée.";
@@ -588,6 +605,9 @@ public class Game {
         list.add(new TimedEvent("dernier-toast", t("deroule.service-dessert") + t("deroule.dernier-toast-apres"), "Dernier toast", null));
         list.add(new TimedEvent("depart", t("deroule.depart"), "Départ de la soirée", gatherRoom("depart", Room.HALL)));
         list.add(new TimedEvent("fin", t("deroule.fin"), "Fin et révélations", null));
+        if (cfg().getBoolean("revolver-vignes.actif", true) && vineyardRevolver.possible()) {
+            list.add(new TimedEvent("revolver-vignes", t("revolver-vignes.seconde"), "Un revolver caché dans les vignes", null));
+        }
         list.sort((a, b) -> Integer.compare(a.second(), b.second()));
         return list;
     }
@@ -661,14 +681,15 @@ public class Game {
     private void startEvent(TimedEvent e) {
         switch (e.key()) {
             case "livraison-vin" -> {
-                caveOpenUntil = second + t("deroule.cave-ouverte-livraison");
-                announce(e.name(), "La cave est ouverte à tous pendant " + t("deroule.cave-ouverte-livraison") + " s");
+                caveOpen = true;
+                announce(e.name(), "La cave est ouverte à tous, pour le reste de la soirée");
                 log.add(second, "Livraison du vin : la cave est ouverte.");
             }
             case "partie-de-cartes" -> {
-                fumoirOpenUntil = second + t("deroule.fumoir-ouvert-cartes");
-                announce(e.name(), "Le premier arrivé au fumoir gagne un petit quelque chose…");
+                fumoirOpen = true;
+                announce(e.name(), "Le fumoir reste ouvert. Le premier arrivé au fumoir gagne un petit quelque chose…");
             }
+            case "revolver-vignes" -> vineyardRevolver.hide();
             case "dernier-toast" -> {
                 announce("Dernier toast !", "Levez vos verres");
                 ambiance.toast();
@@ -741,7 +762,7 @@ public class Game {
             }
             List<MissionPool.Entry> options = new ArrayList<>();
             for (MissionPool.Entry e : missionPool) {
-                if (arena.cuboid(e.room()) != null && canEnter(gp, e.room()) && arena.roomAt(gp.player().getLocation()) != e.room()) {
+                if (arena.cuboid(e.room()) != null && canEnter(gp, e.room()) && arena.roomAt(where(gp)) != e.room()) {
                     options.add(e);
                 }
             }
@@ -768,7 +789,7 @@ public class Game {
                 continue;
             }
             Player p = gp.player();
-            if (!m.carMission() && arena.roomAt(p.getLocation()) == m.room()) {
+            if (!m.carMission() && arena.roomAt(where(gp)) == m.room()) {
                 m.tickInRoom();
                 if (m.secondsInRoom() >= stay) {
                     completeMission(gp, m);
@@ -890,7 +911,7 @@ public class Game {
                 remove.run();
                 continue;
             }
-            String zone = arena.zoneAt(p.getLocation());
+            String zone = arena.zoneAt(where(actor));
             if (!c.zone().equals(zone)) {
                 Msg.send(p, "<red>Tu as quitté la pièce : action annulée.");
                 remove.run();
@@ -898,7 +919,7 @@ public class Game {
             }
             if (c.companion() != null) {
                 Player target = c.companion().player();
-                if (!c.companion().isAlive() || target == null || !c.zone().equals(arena.zoneAt(target.getLocation()))) {
+                if (!c.companion().isAlive() || target == null || !c.zone().equals(arena.zoneAt(where(c.companion())))) {
                     Msg.send(p, "<red>Ta cible s'est éloignée : action annulée.");
                     remove.run();
                     continue;
@@ -972,9 +993,9 @@ public class Game {
             ambiance.blackoutEnd();
         }
         // Bonus de la partie de cartes : la clé ancienne pour le premier arrivé au fumoir
-        if (fumoirOpenUntil > second && !cardsBonusGiven) {
+        if (fumoirOpen && !cardsBonusGiven) {
             for (GamePlayer gp : alive()) {
-                if (arena.roomAt(gp.player().getLocation()) == Room.FUMOIR) {
+                if (arena.roomAt(where(gp)) == Room.FUMOIR) {
                     cardsBonusGiven = true;
                     if (!ancientKeyFound) {
                         giveAncientKey(gp, "en gagnant la partie de cartes");
@@ -1051,10 +1072,10 @@ public class Game {
             return true;
         }
         if (room == Room.CAVE) {
-            return caveOpenUntil > second || gp.role() == Role.SOLDAT || gp.caveAccessUntil() > second;
+            return caveOpen || gp.role() == Role.SOLDAT || gp.caveAccessUntil() > second;
         }
         if (room == Room.FUMOIR) {
-            return fumoirOpenUntil > second;
+            return fumoirOpen;
         }
         return false;
     }
@@ -1092,7 +1113,7 @@ public class Game {
             if (other == actor || other == companion) {
                 continue;
             }
-            if (zone.equals(arena.zoneAt(other.player().getLocation()))) {
+            if (zone.equals(arena.zoneAt(where(other)))) {
                 return false;
             }
         }
@@ -1107,9 +1128,8 @@ public class Game {
         channels.put(channel.actor().uuid(), channel);
     }
 
-    public void openCave(int seconds) {
-        caveOpenUntil = Math.max(caveOpenUntil, second + seconds);
-    }
+    public boolean caveOpen() { return caveOpen; }
+    public void openCave() { caveOpen = true; }
 
     public void openPassages(int seconds) {
         passagesOpenUntil = Math.max(passagesOpenUntil, second + seconds);
@@ -1191,7 +1211,7 @@ public class Game {
         if (p != null && !expelled) {
             corpses.spawn(p.getLocation(), victim.uuid(),
                     announce ? "<dark_red>" + Glyphs.skull() + " " + victim.name() : null, blood);
-            if (cfg().getBoolean("indices.actifs", true)) {
+            if (cfg().getBoolean("indices.actifs", true) || hasUsurper()) {
                 corpses.makeSearchable(p.getLocation(), victim.uuid());
             }
             ambiance.death(p, announce, blood);
@@ -1243,7 +1263,7 @@ public class Game {
     public void searchBody(GamePlayer gp, UUID victimId) {
         Player p = gp.player();
         GamePlayer victim = players.get(victimId);
-        if (p == null || victim == null || victim == gp) {
+        if (p == null || victim == null || victim == gp || !cfg().getBoolean("indices.actifs", true)) {
             return;
         }
         if (!gp.searchedBodies().add(victimId)) {
@@ -1265,6 +1285,67 @@ public class Game {
         Msg.send(p, "<gold>Tu fouilles le corps de " + victim.name() + "</gold> et trouves <yellow>" + clue.shortName()
                 + "</yellow>. <gray>" + clue.meaning());
         log.add(second, gp.name() + " fouille le corps de " + victim.name() + " et trouve " + clue.shortName() + ".");
+    }
+
+    // ------------------------------------------------------------------
+    // Usurpateur : prendre le rôle d'un mort
+    // ------------------------------------------------------------------
+
+    private boolean hasUsurper() {
+        for (GamePlayer gp : players.values()) {
+            if (gp.usurper()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Clic droit sur un cadavre avec le masque : l'Usurpateur prend le rôle, le camp et le pouvoir du mort. */
+    public void usurp(GamePlayer gp, UUID victimId) {
+        Player p = gp.player();
+        GamePlayer victim = players.get(victimId);
+        if (p == null || victim == null || victim == gp || !gp.usurper()) {
+            return;
+        }
+        if (gp.maskUsed()) {
+            Msg.send(p, "<red>Ton masque a déjà servi.</red> <gray>Le Marchand peut le recharger (Deuxième usage).");
+            return;
+        }
+        Role taken = victim.role();
+        if (taken == Role.PARRAIN || taken == Role.USURPATEUR) {
+            Msg.send(p, "<red>Impossible de prendre la place de " + victim.name() + ".</red> <gray>Ton masque n'est pas utilisé.");
+            return;
+        }
+        channels.remove(gp.uuid());
+        removeRoleItems(p);
+        gp.maskUsed(true);
+        gp.takeRole(taken);
+        gp.known().addAll(victim.known());
+        gp.known().remove(gp.uuid());
+        gp.soulmate(victim.soulmate());
+        giveRoleItems(gp);
+        revealRole(gp);
+        if (cfg().getBoolean("fiche-role.active")) {
+            RoleSheet.give(this, gp);
+        }
+        p.playSound(p.getLocation(), Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.8f, 0.8f);
+        log.add(second, "L'Usurpateur (" + gp.name() + ") prend le rôle de <b>" + victim.name() + "</b> : " + taken.displayName() + ".");
+    }
+
+    /** Retire les objets du rôle actuel et l'ancienne fiche de rôle (le masque et la lampe torche restent). */
+    private void removeRoleItems(Player p) {
+        Set<String> roleItems = Set.of(Items.POISON_VERRE, Items.POISON_ASSIETTE, Items.PISTOLET, Items.PIEGE, Items.CLES_FERRARI,
+                Items.CORDE, Items.PASSE_PARTOUT, Items.CLE_CAVE, Items.INSIGNE, Items.CARNET, Items.ANTIDOTE, Items.SECATEUR,
+                Items.TALKIE, Items.APPAREIL_PHOTO, Items.ROSE);
+        for (ItemStack stack : p.getInventory().getContents()) {
+            if (stack == null) {
+                continue;
+            }
+            String id = Items.idOf(stack);
+            if (stack.getType() == Material.WRITTEN_BOOK || (id != null && roleItems.contains(id))) {
+                p.getInventory().remove(stack);
+            }
+        }
     }
 
     // ------------------------------------------------------------------
@@ -1446,6 +1527,9 @@ public class Game {
         cameras.leave(p.getUniqueId(), null);
         lobby.remove(p.getUniqueId());
         GamePlayer gp = get(p);
+        if (gp != null) {
+            night.clearVision(p); // sinon l'Obscurité lui reste à sa prochaine connexion
+        }
         if (gp != null && running() && gp.isAlive()) {
             gp.status(GamePlayer.Status.LEFT);
             channels.remove(gp.uuid());
@@ -1486,6 +1570,11 @@ public class Game {
         prison.releaseAll(true);
         channels.clear();
         descentAgent = null;
+        for (GamePlayer gp : players.values()) {
+            if (gp.player() != null) {
+                night.clearVision(gp.player());
+            }
+        }
         ambiance.revelation();
         EndScreen.reveal(this);
         int delay = t("fin-retour-lobby");
@@ -1494,7 +1583,7 @@ public class Game {
 
     public boolean inHall(GamePlayer gp) {
         Player p = gp.player();
-        return p != null && arena.roomAt(p.getLocation()) == Room.HALL;
+        return p != null && arena.roomAt(where(gp)) == Room.HALL;
     }
 
     /** Arrêt immédiat, sans écran de fin. */
@@ -1513,6 +1602,7 @@ public class Game {
         }
         cameras.stop();
         prison.clear();
+        vineyardRevolver.clear();
         if (hud != null) {
             hud.stop();
             weather.stop();
