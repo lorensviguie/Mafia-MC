@@ -17,8 +17,8 @@ import java.util.Locale;
 public final class RoleAssigner {
 
     private static final Role[] MAFIA_ORDER = {
-            Role.PARRAIN, Role.FEMME, Role.GARDE, Role.CUISINIER, Role.CONSIGLIERE, Role.SOLDAT, Role.MEDECIN, Role.VEILLEUR};
-    private static final Role[] TRAITOR_ORDER = {Role.NEVEU, Role.COMPTABLE, Role.CHAUFFEUR, Role.JARDINIER};
+            Role.PARRAIN, Role.FEMME, Role.GARDE, Role.CUISINIER, Role.CONSIGLIERE, Role.SOLDAT, Role.MEDECIN, Role.USURPATEUR, Role.VEILLEUR};
+    private static final Role[] TRAITOR_ORDER = {Role.NEVEU, Role.COMPTABLE, Role.CHAUFFEUR, Role.JARDINIER, Role.PICKPOCKET};
 
     private RoleAssigner() {
     }
@@ -56,6 +56,12 @@ public final class RoleAssigner {
             police.add(Role.AGENT);
             if (enabled(cfg, Role.INSPECTEUR)) {
                 police.add(Role.INSPECTEUR);
+            }
+            if (players >= cfg.getInt("joueurs.legiste-a-partir-de") && enabled(cfg, Role.LEGISTE)) {
+                police.add(Role.LEGISTE);
+            }
+            if (players >= cfg.getInt("joueurs.brigadier-a-partir-de") && enabled(cfg, Role.BRIGADIER)) {
+                police.add(Role.BRIGADIER);
             }
         }
         List<Role> neutral = new ArrayList<>();

@@ -4,6 +4,7 @@ import com.destroystokyo.paper.ParticleBuilder;
 import fr.lorens.mafiamc.arena.Arena;
 import fr.lorens.mafiamc.arena.Cuboid;
 import fr.lorens.mafiamc.arena.Passage;
+import fr.lorens.mafiamc.game.Finds;
 import fr.lorens.mafiamc.game.Game;
 import fr.lorens.mafiamc.model.Camp;
 import fr.lorens.mafiamc.model.GamePlayer;
@@ -240,8 +241,16 @@ public class Hud {
                 points.add(arena().point("coffre"));
             }
         }
-        if (gp.camp() == Camp.POLICE && !gp.readRegister() && arena().point("registre") != null) {
+        if (game.finds().canReadRegister(gp) && arena().point("registre") != null) {
             points.add(arena().point("registre"));
+        }
+        if (gp.role() == Role.SOLDAT && game.prison().enabled() && game.prison().gate() != null) {
+            points.add(game.prison().gate());
+        }
+        points.addAll(game.finds().sparkles(gp, gp.player().getLocation()));
+        Location revolver = game.vineyardRevolver().location();
+        if (revolver != null && arena().near(gp.player().getLocation(), revolver, 6)) {
+            points.add(revolver.clone().add(0, -0.8, 0)); // un éclat dans les vignes, vu seulement de tout près
         }
         return points;
     }
@@ -267,6 +276,24 @@ public class Hud {
                         : "<dark_aqua>✦ Ce mur sonne creux…</dark_aqua> <gray>un passage secret, fermé pour toi";
             }
         }
+        if (game.prison().inCorridor(here)) {
+            if (arena().near(here, game.prison().corridor(), radius)) {
+                return "<aqua>Clic droit</aqua> <white>: ressortir vers la cave";
+            }
+            int wait = game.prison().freeCooldown(gp);
+            return gp.role() != Role.SOLDAT ? null : wait > 0 ? "<gray>Prochaine libération dans " + wait + " s"
+                    : "<aqua>Clic droit</aqua> <white>: libérer un détenu";
+        }
+        if (gp.role() == Role.SOLDAT && game.prison().enabled() && arena().near(here, game.prison().gate(), radius)) {
+            return "<aqua>Clic droit</aqua> <white>: entrer dans la prison";
+        }
+        String find = game.finds().hint(gp, here);
+        if (find != null) {
+            return find;
+        }
+        if (arena().near(here, game.vineyardRevolver().location(), 3)) {
+            return "<gold>Quelque chose brille au pied de la vigne…</gold> <white>clic droit";
+        }
         if (gp.role() == Role.CAMBRIOLEUR) {
             for (String part : new String[]{"code-tableau", "code-cave", "code-voiture"}) {
                 if (!gp.codeParts().contains(part) && arena().near(here, arena().point(part), radius)) {
@@ -279,10 +306,11 @@ public class Hud {
                         : "<gray>Le coffre : il te manque " + (3 - gp.codeParts().size()) + " partie(s) du code";
             }
         }
-        if (gp.camp() == Camp.POLICE && !gp.readRegister() && arena().near(here, arena().point("registre"), radius)) {
+        if (game.finds().canReadRegister(gp) && arena().near(here, arena().point("registre"), radius)) {
             return "<aqua>Clic droit</aqua> <white>: lire le registre de la famille (seul)";
         }
-        return null;
+        Location cross = game.finds().mapTarget(gp);
+        return cross == null ? null : "<gold>✗ Le trésor</gold> " + direction(here, cross);
     }
 
     private Location missionTarget(Mission m) {
@@ -456,12 +484,17 @@ public class Hud {
             l.add("   ");
             int max = game.t("sanctions.expulsion-a");
             String color = gp.warnings() == 0 ? "green" : "red";
-            l.add("<gray>Avertissements : <" + color + ">" + gp.warnings() + (max > 0 ? "/" + max : ""));
+            l.add("<gray>Avertissements : <" + color + ">" + gp.warnings() + (max > 0 ? "/" + max : "")
+                    + (game.merchant().enabled() ? " <gray>• Or : <gold>" + gp.gold() + (gp.vest() ? " <gray>• <white>gilet" : "") : ""));
             if (game.prison().jailed(gp)) {
                 l.add("<dark_gray>En prison : <white>" + game.prison().remaining(gp) + " s");
             }
-            if (game.merchant().enabled()) {
-                l.add("<gray>Or : <gold>" + gp.gold() + (gp.vest() ? " <gray>• <white>gilet" : ""));
+            Finds finds = game.finds();
+            if (Finds.races(gp.camp()) && finds.pagesNeeded() > 0) {
+                l.add(finds.registerRead() ? "<gray>Registre : déchiffré"
+                        : finds.registerWinner() == null ? "<gray>Registre : <blue>Police " + finds.pages(Camp.POLICE) + "</blue> • <red>Traîtres "
+                        + finds.pages(Camp.TRAITRES) + "</red> /" + finds.pagesNeeded()
+                        : finds.registerWinner() == gp.camp() ? "<green>Registre : va le lire !" : "<gray>Registre : perdu");
             }
             String power = powerLine(gp);
             if (power != null) {
@@ -492,6 +525,9 @@ public class Hud {
             case CHAUFFEUR -> window(gp, "roles.chauffeur", "garage");
             case AGENT -> window(gp, "roles.agent", "bureau");
             case GARDE -> gp.powerUsed() ? "<gray>Passe-partout : utilisé" : "<green>Passe-partout : prêt";
+            case BRIGADIER -> gp.powerUsed() ? "<gray>Menottes : utilisées" : "<green>Menottes : prêtes";
+            case PICKPOCKET -> gp.nextSteal() > game.second() ? "<gray>Vol dans <white>" + (gp.nextSteal() - game.second()) + " s" : "<green>Vol : prêt";
+            case USURPATEUR -> gp.powerUsed() ? "<gray>Masque : utilisé" : "<green>Masque : prêt <gray>(un cadavre)";
             case INSPECTEUR -> "<gray>Appels : <white>" + gp.calls() + "/2 <gray>(bureau)";
             case MEDECIN -> gp.powerUsed() ? "<gray>Antidote : donné" : "<green>Antidote : prêt";
             case VEILLEUR -> "<gray>Caméras : <white>" + game.cfg().getString("roles.veilleur.piece", "securite");

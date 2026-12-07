@@ -255,11 +255,14 @@ sinon l'action est annulée et pourra être retentée.
 | Neveu | Pistolet | Dans la cave, après l'apéritif : coupure de courant de 20 s, puis clic droit sur un joueur de la même pièce |
 | Garagiste | Explosif, puis clés | Au garage, entrée ou plat : piège la Ferrari, puis donne les clés à un invité (clic droit) qui doit aller la déplacer… et explose |
 | Garde du corps | Corde, Passe-partout | Étrangle dans un passage secret ; ouvre les passages à tous pendant 1 min (une fois) |
-| Soldat | Clé de la cave | Ouvre la cave à tous pendant 30 s (recharge 2 min) |
+| Soldat | Clé de la cave | Ouvre la cave à tous, pour le reste de la soirée ; entre dans la prison par la grille de la cave et libère un détenu toutes les 2 min |
 | Agent infiltré | Insigne | Au bureau, au dessert : descente de police, tout le monde au hall, il arrête un joueur |
 | Inspecteur | Carnet | Au bureau : 1er appel = 3 noms dont l'Agent, 2e appel = le nom exact |
 | Cambrioleur | (main) | Clic droit sur les 3 cachettes du code, puis sur le coffre |
-| Police | (main) | Clic droit sur le registre : 2 noms dont celui du Parrain |
+| Légiste (Police) | Trousse | Clic droit sur un cadavre : apprend le camp du tueur |
+| Brigadier (Police) | Menottes | Une fois : clic droit sur un invité, il part en prison. Rechargeable chez le Marchand |
+| Pickpocket (Traîtres) | Gants de velours | Clic droit dans le dos d'un invité : lui vole 2 or, toutes les 90 s |
+| Police ou Traîtres | (main) | Le premier camp qui réunit 5 pages lit le registre : 2 noms dont celui du Parrain |
 | Consigliere | — | Apprend un membre de la Mafia à chaque plat servi |
 | Comptable | — | Connaît les autres Traîtres dès le début |
 | Médecin (Mafia) | Antidote | Une fois : protège un invité (ou lui-même) contre le prochain poison, verre ou assiette |
@@ -267,6 +270,7 @@ sinon l'action est annulée et pourra être retentée.
 | Jardinier (Traîtres) | Sécateur | Dans les vignes, personne à moins de 12 blocs, cible sans lampe : clic droit sur elle |
 | Paparazzi (Neutre) | Appareil photo | Photographier un mort de moins de 45 s (à moins de 8 blocs) ; gagne s'il a sa photo et survit |
 | Amant (Neutre) | Rose rouge | Une âme sœur tirée au hasard (qui ne le sait pas) ; une fois, offre-lui la rose (clic droit) : elle échappe à la prochaine mort. Gagne si elle survit |
+| Usurpateur | Masque | Une fois, clic droit sur un cadavre : apprend le rôle du mort. Rechargeable chez le Marchand |
 
 Composition : Police (Agent + Inspecteur) à partir de 7 joueurs, Cambrioleur à partir de 9, Amant à partir de 13,
 Traîtres = 25 % des joueurs (au moins 2). Au-delà des rôles prévus, la Mafia reçoit des Soldats
@@ -312,7 +316,7 @@ Clic droit sur le Marchand pour ouvrir sa boutique (fermée pendant les events) 
 | Objet | Prix | Effet |
 |---|---|---|
 | Revolver | 10 | 2 en vente par soirée. 1 balle, sur un joueur à moins de 8 blocs et en vue. Le tir s'entend partout, le tireur brille 30 s |
-| Deuxième usage | 7 | Recharge un pouvoir à usage unique déjà utilisé (Femme, Cuisinier, Neveu, Garagiste, Garde, Médecin, Agent, Jardinier) |
+| Deuxième usage | 7 | Recharge un pouvoir à usage unique déjà utilisé (Femme, Cuisinier, Neveu, Garagiste, Garde, Médecin, Agent, Jardinier, Usurpateur, Brigadier) |
 | Lampe torche | 3 | La même que celles cachées dans la villa (2 max) |
 | Gilet pare-balles | 4 | Survit à une balle (revolver ou pistolet du Neveu) |
 | Pot-de-vin | 3 | Efface un avertissement de mission ratée |
@@ -321,6 +325,21 @@ Clic droit sur le Marchand pour ouvrir sa boutique (fermée pendant les events) 
 
 Tout se règle dans `marchand` de `config.yml` ou dans `/mafia config` → bouton émeraude « Le Marchand et l'or » :
 or gagné, prix, nombre d'achats max par joueur (0 = retiré de la vente), stock de la soirée (0 = illimité), qui peut acheter le revolver, portée, brillance du tireur.
+
+## Les trouvailles
+
+Elles sont cachées à des endroits tirés au hasard à chaque soirée (sections `trouvailles` et `registre` de `config.yml`).
+On les ramasse d'un clic droit ; elles scintillent quand on passe tout près. Un mort laisse les siennes par terre.
+
+- **10 pièces d'or** (2 or chacune), dans les coins où les missions ne mènent pas.
+- **Une lettre compromettante** : on choisit un invité et on obtient 3 rôles, dont le sien.
+- **La chasse au trésor** : avec la pelle et la carte, on déterre une clé dans les vignes. Elle ouvre le vieux coffre de la cave,
+  qui contient au hasard le médaillon de la Madone (survit à une mort), un pistolet à silencieux (une balle sans bruit,
+  mort non annoncée) ou une fiole de résurrection (clic droit sur un cadavre).
+- **Une bouteille millésimée**, sous terre : en vie dans le hall avec elle à la fin du toast, elle vaut 2 points au classement.
+- **Les pages du registre** (9) : le premier camp, Police ou Traîtres, qui en réunit 5 peut lire le registre, une seule fois.
+
+**Échanger de l'or** : dans le hall d'entrée seulement, clic droit sur un invité sans objet de rôle en main.
 
 ## Régler la partie : `/mafia config`
 
@@ -376,7 +395,8 @@ Les questions ouvertes du game design ont reçu une réponse par défaut, à val
 
 Autres choix faits pour combler le game design :
 
-- La cave et le fumoir sont **fermés à clé** hors events (livraison du vin, partie de cartes, clé du Soldat).
+- La cave et le fumoir sont **fermés à clé** jusqu'à leur ouverture (livraison du vin ou clé du Soldat, partie de cartes), puis restent ouverts.
+- À 6:00, un **revolver** est caché au pied d'un cep dans les vignes du bas : le premier qui le trouve le garde.
   Les passages secrets permettent d'y entrer quand même.
 - La partie de cartes donne la **clé ancienne** au premier joueur qui entre au fumoir. Une mission réussie
   a aussi 10 % de chance de la donner, tant que personne ne l'a trouvée.

@@ -61,6 +61,18 @@ public class Powers {
             case Items.PASSE_CAVE -> game.merchant().useCavePass(gp);
             case Items.JETON_TELEPHONE -> anonymousCall(gp);
             case Items.SECATEUR -> Msg.send(p, "<gray>Dans les vignes, sans témoin : clic droit sur un invité qui n'a pas de lampe.");
+            case Items.MASQUE -> Msg.send(p, "<gray>Fais un clic droit sur un cadavre avec le masque pour apprendre son rôle.");
+            case Items.TROUSSE -> Msg.send(p, "<gray>Fais un clic droit sur un cadavre avec ta trousse.");
+            case Items.MENOTTES -> Msg.send(p, "<gray>Fais un clic droit sur un invité tout proche pour le menotter.");
+            case Items.GANTS -> Msg.send(p, "<gray>Fais un clic droit sur un invité qui te tourne le dos.");
+            case Items.LETTRE -> game.finds().readLetter(gp);
+            case Items.PELLE -> game.finds().dig(gp);
+            case Items.CARTE -> Msg.send(p, "<gray>Garde la carte en main : la flèche te mène à la croix, dans les vignes.");
+            case Items.CLE_COFFRE -> Msg.send(p, "<gray>Cette clé ouvre le vieux coffre de la cave.");
+            case Items.BOUTEILLE -> Msg.send(p, "<gray>Garde-la jusqu'au toast final, dans " + game.toastRoom().displayName() + ".");
+            case Items.MEDAILLON -> Msg.send(p, "<gray>Garde-le sur toi : il te sauvera de ta prochaine mort.");
+            case Items.SILENCIEUX -> Msg.send(p, "<gray>Clic droit sur un joueur proche, en vue, pour tirer sans bruit.");
+            case Items.FIOLE -> Msg.send(p, "<gray>Fais un clic droit sur un cadavre avec la fiole.");
             case Items.ROSE -> Msg.send(p, "<gray>Approche-toi de ton âme sœur et fais un clic droit sur elle avec la rose.");
             case Items.VERRE_TOAST -> game.raiseToast(gp);
             case Items.DERNIERE_BALLE -> Msg.send(p, "<gray>Pendant le toast final : clic droit sur le Parrain.");
@@ -200,16 +212,13 @@ public class Powers {
         if (gp.role() != Role.SOLDAT) {
             return;
         }
-        long cooldown = game.t("roles.soldat.recharge") * 1000L;
-        long since = System.currentTimeMillis() - gp.lastKeyUseMillis();
-        if (gp.lastKeyUseMillis() > 0 && since < cooldown) {
-            Msg.send(p, "<red>Attends encore " + ((cooldown - since) / 1000 + 1) + " s.");
+        if (game.caveOpen()) {
+            Msg.send(p, "<gray>La cave est déjà ouverte.");
             return;
         }
-        gp.lastKeyUseMillis(System.currentTimeMillis());
-        int seconds = game.t("roles.soldat.cave-ouverte");
-        game.openCave(seconds);
-        game.broadcast("<gold>La porte de la cave est ouverte</gold> pendant " + seconds + " s.");
+        game.openCave();
+        game.broadcast("<gold>La porte de la cave est ouverte</gold> pour le reste de la soirée.");
+        game.log().add(game.second(), "Le Soldat (" + gp.name() + ") ouvre la cave.");
     }
 
     private void policeRaid(GamePlayer gp) {
@@ -233,6 +242,7 @@ public class Powers {
             game.broadcast("<blue><b>Descente de police !</b></blue> Tout le monde dans le hall d'entrée.");
             Location hall = arena().point("hall");
             for (GamePlayer other : game.alive()) {
+                game.cameras().leave(other.uuid(), null);
                 other.player().teleport(hall);
             }
             game.log().add(game.second(), "L'Agent infiltré (" + gp.name() + ") lance la descente de police.");
@@ -358,7 +368,7 @@ public class Powers {
             Msg.send(p, "<gray>Les caméras ne trouvent plus le Parrain nulle part…");
             return;
         }
-        Room where = arena().roomAt(parrain.player().getLocation());
+        Room where = arena().roomAt(game.where(parrain));
         Msg.send(p, "<gold>Caméras :</gold> le Parrain est " + (where == null ? "dehors, hors des pièces surveillées" : "dans " + where.displayName()) + ".");
         p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 0.6f, 1.6f);
     }
@@ -429,6 +439,18 @@ public class Powers {
             shootRevolver(gp, target);
             return;
         }
+        if (Items.SILENCIEUX.equals(item)) {
+            shootSilenced(gp, target);
+            return;
+        }
+        if (Items.MENOTTES.equals(item) && gp.role() == Role.BRIGADIER) {
+            handcuff(gp, target);
+            return;
+        }
+        if (Items.GANTS.equals(item) && gp.role() == Role.PICKPOCKET) {
+            steal(gp, target);
+            return;
+        }
         if (Items.DERNIERE_BALLE.equals(item)) {
             game.fireLastBullet(gp, target);
             return;
@@ -493,6 +515,87 @@ public class Powers {
         if (gp.role() == Role.NEVEU || gp.role() == Role.JARDINIER || gp.role() == Role.GARDE) {
             gp.addBonusUse(); // ce meurtre au revolver ne consomme pas l'arme de son rôle
         }
+    }
+
+    /** Le pistolet à silencieux du trésor : une balle, sans bruit, et la mort n'est pas annoncée. */
+    private void shootSilenced(GamePlayer gp, GamePlayer target) {
+        Player p = gp.player();
+        Player victim = target.player();
+        double range = game.cfg().getDouble("marchand.revolver.portee", 8);
+        if (victim == null || !victim.getWorld().equals(p.getWorld())
+                || victim.getLocation().distance(p.getLocation()) > range || !p.hasLineOfSight(victim)) {
+            Msg.send(p, "<red>Trop loin : il faut être à moins de " + (int) range + " blocs, ta cible en vue.");
+            return;
+        }
+        Finds.removeOne(p, Items.SILENCIEUX);
+        p.playSound(p.getLocation(), Sound.ENTITY_SHULKER_SHOOT, 0.4f, 1.8f);
+        if (game.merchant().stopBullet(target)) {
+            game.log().add(game.second(), gp.name() + " (" + gp.role().displayName() + ") tire au silencieux sur "
+                    + target.name() + ", qui survit grâce à son gilet.");
+            Msg.send(p, "<red>Ta cible se relève : elle portait un gilet pare-balles !");
+            return;
+        }
+        game.kill(target, gp, "abattu(e) d'une balle silencieuse", "est abattu(e) d'une balle silencieuse", true);
+        if (gp.role() == Role.NEVEU || gp.role() == Role.JARDINIER || gp.role() == Role.GARDE) {
+            gp.addBonusUse(); // ce meurtre ne consomme pas l'arme de son rôle
+        }
+    }
+
+    /** Le Brigadier passe les menottes à un invité : direction la prison. */
+    private void handcuff(GamePlayer gp, GamePlayer target) {
+        Player p = gp.player();
+        Player victim = target.player();
+        if (gp.powerUsed()) {
+            Msg.send(p, "<red>Tu as déjà utilisé tes menottes.</red> <gray>Le Marchand peut t'en redonner (Deuxième usage).");
+            return;
+        }
+        if (game.second() >= game.t("deroule.depart") || game.descentAgent() != null) {
+            Msg.send(p, "<red>Trop tard : plus personne ne va en prison maintenant.");
+            return;
+        }
+        if (victim == null || game.cameras().watching(target.uuid()) || !arena().near(p.getLocation(), victim.getLocation(), 4)) {
+            Msg.send(p, "<red>Approche-toi de ta cible.");
+            return;
+        }
+        if (!game.prison().enabled() || game.prison().jailed(gp) || !game.prison().jail(target, "On te passe les menottes :")) {
+            Msg.send(p, "<red>Impossible de l'envoyer en prison.");
+            return;
+        }
+        gp.powerUsed(true);
+        Msg.send(p, "<blue>Tu passes les menottes à " + target.name() + ".</blue> <gray>Direction la prison.");
+        game.log().add(game.second(), "Le Brigadier (" + gp.name() + ") menotte " + target.name() + ".");
+    }
+
+    /** Le Pickpocket vole de l'or dans le dos d'un invité. */
+    private void steal(GamePlayer gp, GamePlayer target) {
+        Player p = gp.player();
+        Player victim = target.player();
+        int wait = gp.nextSteal() - game.second();
+        if (wait > 0) {
+            Msg.send(p, "<red>Fais-toi oublier encore " + wait + " s.");
+            return;
+        }
+        if (victim == null || game.cameras().watching(target.uuid()) || !arena().near(p.getLocation(), victim.getLocation(), 4)) {
+            Msg.send(p, "<red>Approche-toi de ta cible.");
+            return;
+        }
+        org.bukkit.util.Vector look = victim.getLocation().getDirection().setY(0);
+        org.bukkit.util.Vector toThief = p.getLocation().toVector().subtract(victim.getLocation().toVector()).setY(0);
+        if (look.dot(toThief) > 0) {
+            Msg.send(p, "<red>Il te verrait faire : passe dans son dos.");
+            return;
+        }
+        gp.nextSteal(game.second() + game.t("roles.pickpocket.recharge"));
+        int amount = Math.min(target.gold(), Math.max(1, game.t("roles.pickpocket.or-vole")));
+        if (amount <= 0) {
+            Msg.send(p, "<gray>Les poches de " + target.name() + " sont vides.");
+            return;
+        }
+        target.addGold(-amount);
+        gp.addGold(amount);
+        p.playSound(p.getLocation(), Sound.BLOCK_CHAIN_PLACE, 0.3f, 1.8f);
+        Msg.send(p, "<gold>Tu voles " + amount + " or à " + target.name() + "</gold> <gray>(" + gp.gold() + " en poche).");
+        game.log().add(game.second(), "Le Pickpocket (" + gp.name() + ") vole " + amount + " or à " + target.name() + ".");
     }
 
     /** L'Amant offre sa rose à son âme sœur : elle échappera à la prochaine mort. */
@@ -602,6 +705,11 @@ public class Powers {
             }
         }
 
+        // Prison : la grille de la cave et le couloir (Soldat)
+        if (game.prison().interact(gp, r)) {
+            return true;
+        }
+
         // Cambrioleur : parties du code et coffre
         if (gp.role() == Role.CAMBRIOLEUR) {
             for (String part : new String[]{"code-tableau", "code-cave", "code-voiture"}) {
@@ -626,8 +734,8 @@ public class Powers {
             }
         }
 
-        // Police : registre de la famille
-        if (gp.camp() == Camp.POLICE && arena().near(loc, arena().point("registre"), r)) {
+        // Police et Traîtres : registre de la famille
+        if (Finds.races(gp.camp()) && arena().near(loc, arena().point("registre"), r)) {
             readRegister(gp);
             return true;
         }
@@ -667,8 +775,13 @@ public class Powers {
 
     private void readRegister(GamePlayer gp) {
         Player p = gp.player();
-        if (gp.readRegister()) {
-            Msg.send(p, "<gray>Tu as déjà lu le registre.");
+        Finds finds = game.finds();
+        if (!finds.canReadRegister(gp)) {
+            Msg.send(p, finds.registerRead() ? "<gray>Le registre a déjà été déchiffré : il n'y a plus rien à en tirer."
+                    : finds.registerWinner() != null ? "<gray>L'autre camp a percé le code avant vous : tu n'y comprends rien."
+                    : finds.pagesNeeded() <= 0 ? "<gray>Tu n'y comprends rien."
+                    : "<gray>Le registre est chiffré. Ton camp a <white>" + finds.pages(gp.camp()) + "/" + finds.pagesNeeded()
+                    + "</white> pages : cherche les autres dans les pièces du domaine.");
             return;
         }
         String zone = arena().zoneAt(p.getLocation());
@@ -677,21 +790,26 @@ public class Powers {
             return;
         }
         channel(gp, "Lecture du registre", () -> {
+            if (!finds.canReadRegister(gp)) {
+                return;
+            }
+            finds.registerRead(true);
             gp.readRegister(true);
             GamePlayer parrain = game.byRole(Role.PARRAIN);
             if (parrain == null) {
                 return;
             }
             List<GamePlayer> pool = others(gp);
-            pool.remove(parrain);
+            pool.removeIf(other -> other == parrain || other.camp() == gp.camp());
+            Collections.shuffle(pool, game.random());
             List<String> names = new ArrayList<>();
             names.add(parrain.name());
-            if (!pool.isEmpty()) {
-                names.add(pool.get(game.random().nextInt(pool.size())).name());
+            for (int i = 0; i < pool.size() && names.size() < game.t("registre.noms"); i++) {
+                names.add(pool.get(i).name());
             }
             Collections.shuffle(names, game.random());
-            Msg.send(p, "<blue>Le registre de la famille</blue> désigne le Parrain parmi : <yellow>" + String.join(", ", names));
-            game.log().add(game.second(), gp.role().displayName() + " (" + gp.name() + ") lit le registre de la famille.");
+            finds.tellCamp(gp.camp(), "<aqua><b>Le registre est déchiffré !</b></aqua> Le Parrain est parmi : <yellow>" + String.join(", ", names));
+            game.log().add(game.second(), gp.role().displayName() + " (" + gp.name() + ") déchiffre le registre de la famille.");
         });
     }
 

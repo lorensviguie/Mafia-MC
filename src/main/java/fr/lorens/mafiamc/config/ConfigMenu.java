@@ -66,6 +66,8 @@ public class ConfigMenu implements InventoryHolder {
         SETTINGS.put(46, new Setting("ambiance.sons", Material.JUKEBOX, "Musiques et bruits d'ambiance", "", true, 0, 0, 0));
         SETTINGS.put(47, new Setting("ambiance.orage", Material.LIGHTNING_ROD, "Orage au dessert", "", true, 0, 0, 0));
         SETTINGS.put(48, new Setting("ambiance.particules", Material.FIREWORK_STAR, "Particules d'ambiance", "", true, 0, 0, 0));
+        SETTINGS.put(50, new Setting("trouvailles.pieces-or", Material.GOLD_NUGGET, "Pièces d'or cachées", "", false, 1, 0, 30));
+        SETTINGS.put(51, new Setting("registre.pour-dechiffrer", Material.MAP, "Pages pour déchiffrer le registre", "", false, 1, 1, 10));
     }
 
     private static final Map<Role, Material> ICONS = new EnumMap<>(Role.class);
@@ -90,6 +92,10 @@ public class ConfigMenu implements InventoryHolder {
         ICONS.put(Role.CAMBRIOLEUR, Material.FLINT);
         ICONS.put(Role.PAPARAZZI, Material.SPYGLASS);
         ICONS.put(Role.AMANT, Material.POPPY);
+        ICONS.put(Role.USURPATEUR, Material.NAME_TAG);
+        ICONS.put(Role.PICKPOCKET, Material.RABBIT_HIDE);
+        ICONS.put(Role.LEGISTE, Material.BRUSH);
+        ICONS.put(Role.BRIGADIER, Material.CHAIN);
     }
 
     private final MafiaPlugin plugin;

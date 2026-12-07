@@ -5,6 +5,7 @@ import fr.lorens.mafiamc.arena.Cuboid;
 import fr.lorens.mafiamc.game.Game;
 import fr.lorens.mafiamc.model.GamePlayer;
 import fr.lorens.mafiamc.model.Room;
+import fr.lorens.mafiamc.util.Items;
 import fr.lorens.mafiamc.util.Msg;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -22,6 +23,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -68,6 +70,10 @@ public class Cameras implements Listener {
     private static final Set<Material> SCREENS = Set.of(Material.LIME_STAINED_GLASS, Material.LIGHT_BLUE_STAINED_GLASS,
             Material.CYAN_STAINED_GLASS, Material.BLACK_CONCRETE);
 
+    /** Objets qui s'utilisent sur un joueur, donc aussi sur le mannequin d'un joueur qui regarde une caméra. */
+    private static final Set<String> ON_PLAYER = Set.of(Items.PISTOLET, Items.REVOLVER, Items.DERNIERE_BALLE,
+            Items.CLES_FERRARI, Items.ROSE);
+
     private final Game game;
     /** Repère invisible par caméra (l'œil), créé à la demande. */
     private final Map<String, ArmorStand> eyes = new HashMap<>();
@@ -78,6 +84,9 @@ public class Cameras implements Listener {
     private static final class Session {
         Spot spot;
         int until;
+        /** Le client voit bien par l'œil de la caméra (sinon on attend qu'il connaisse le repère). */
+        boolean attached;
+        int waited;
         final Location back;
         final ArmorStand body;
 
@@ -106,6 +115,12 @@ public class Cameras implements Listener {
     /** Vrai si ce joueur regarde une caméra en ce moment. */
     public boolean watching(UUID uuid) {
         return sessions.containsKey(uuid);
+    }
+
+    /** Le siège devant les écrans de ce joueur s'il regarde une caméra, sinon null. */
+    public Location seat(UUID uuid) {
+        Session s = sessions.get(uuid);
+        return s == null ? null : s.back;
     }
 
     /** Les caméras installées sur la carte (celles dont le point existe dans arena.yml). */
@@ -206,17 +221,14 @@ public class Cameras implements Listener {
         } else {
             s.spot = spot;
             s.until = game.second() + duration;
+            s.attached = false;
+            s.waited = 0;
         }
         p.setGameMode(GameMode.SPECTATOR);
         p.teleport(eye.getLocation());
-        attach(p, eye);
-        // Le client doit d'abord voir le repère : on s'y accroche une seconde fois juste après.
-        Bukkit.getScheduler().runTaskLater(game.plugin(), () -> {
-            Session now = sessions.get(gp.uuid());
-            if (now != null && now.spot == spot) {
-                attach(p, eye);
-            }
-        }, 3L);
+        // On ne s'accroche au repère que quand le client le connaît (voir attachWaiting) : trop tôt, il ignore
+        // l'ordre et le joueur se retrouve en spectateur libre.
+        game.night().refresh(gp);
         p.showTitle(net.kyori.adventure.title.Title.title(Msg.mm("<gray>" + spot.name()),
                 Msg.mm("<dark_gray>Accroupis-toi pour revenir"),
                 net.kyori.adventure.title.Title.Times.times(java.time.Duration.ZERO,
@@ -225,8 +237,25 @@ public class Cameras implements Listener {
     }
 
     private static void attach(Player p, Entity eye) {
-        if (p.isOnline() && eye.isValid() && p.getSpectatorTarget() != eye) {
+        if (p.isOnline() && eye.isValid() && p.getGameMode() == GameMode.SPECTATOR && p.getSpectatorTarget() != eye) {
             p.setSpectatorTarget(eye);
+        }
+    }
+
+    /** Accroche à leur caméra les joueurs dont le client vient de recevoir le repère. */
+    private void attachWaiting() {
+        for (Map.Entry<UUID, Session> e : sessions.entrySet()) {
+            Session s = e.getValue();
+            Player p = Bukkit.getPlayer(e.getKey());
+            ArmorStand eye = eyes.get(s.spot.point());
+            if (s.attached || p == null || eye == null || !eye.isValid()) {
+                continue;
+            }
+            s.waited += 2;
+            if (s.waited >= 4 && (eye.getTrackedBy().contains(p) || s.waited >= 60)) {
+                s.attached = true;
+                attach(p, eye);
+            }
         }
     }
 
@@ -310,6 +339,10 @@ public class Cameras implements Listener {
         }
         p.setGameMode(GameMode.ADVENTURE);
         p.teleport(s.back);
+        GamePlayer gp = game.get(uuid);
+        if (gp != null && game.running()) {
+            game.night().refresh(gp); // la vue de nuit revient tout de suite
+        }
         if (why != null) {
             p.sendActionBar(Msg.mm("<gray>" + why));
         }
@@ -329,7 +362,7 @@ public class Cameras implements Listener {
             Session s = e.getValue();
             GamePlayer gp = game.get(uuid);
             Player p = Bukkit.getPlayer(uuid);
-            if (p == null || gp == null || !gp.isAlive()) {
+            if (p == null || gp == null || !gp.isAlive() || p.getGameMode() != GameMode.SPECTATOR) {
                 leave(uuid, null);
             } else if (blackout) {
                 leave(uuid, "Coupure de courant : les écrans s'éteignent.");
@@ -340,7 +373,9 @@ public class Cameras implements Listener {
                 if (eye == null || !eye.isValid()) {
                     leave(uuid, "La caméra a perdu le signal.");
                 } else {
-                    attach(p, eye);
+                    if (s.attached) {
+                        attach(p, eye);
+                    }
                     p.sendActionBar(Msg.mm("<red>● REC</red> <gray>" + s.spot.name() + " • "
                             + (s.until - game.second()) + " s • accroupis-toi pour revenir"));
                 }
@@ -351,6 +386,7 @@ public class Cameras implements Listener {
     /** Chaque caméra tourne lentement d'un côté puis de l'autre : ce qui sort du champ n'est pas filmé. */
     private void sweep() {
         ticks += 2;
+        attachWaiting();
         double amplitude = cfg().getDouble("balayage", 35);
         double period = Math.max(2, cfg().getDouble("periode", 12)) * 20;
         for (Map.Entry<String, ArmorStand> e : eyes.entrySet()) {
@@ -398,8 +434,33 @@ public class Cameras implements Listener {
         if (event.getClickedInventory() == event.getView().getTopInventory()) {
             Spot spot = menu.spotAt(event.getSlot());
             if (spot != null) {
-                watch(menu.viewer(), spot);
+                // Pas pendant le clic : fermer un menu et changer de mode ici peut désynchroniser le client.
+                Bukkit.getScheduler().runTask(game.plugin(), () -> watch(menu.viewer(), spot));
             }
+        }
+    }
+
+    /** Clic droit avec un objet de rôle sur le mannequin : c'est le joueur assis là qui est visé. */
+    @EventHandler
+    public void onHitBody(PlayerInteractAtEntityEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND || !event.getRightClicked().getScoreboardTags().contains(TAG)) {
+            return;
+        }
+        for (Map.Entry<UUID, Session> e : sessions.entrySet()) {
+            if (!e.getValue().body.equals(event.getRightClicked())) {
+                continue;
+            }
+            event.setCancelled(true);
+            Player p = event.getPlayer();
+            GamePlayer gp = game.get(p);
+            GamePlayer target = game.get(e.getKey());
+            String item = Items.idOf(p.getInventory().getItemInMainHand());
+            if (gp == null || !gp.isAlive() || target == null || item == null || !ON_PLAYER.contains(item) || !game.running()) {
+                return;
+            }
+            leave(e.getKey(), "Quelqu'un est derrière toi !");
+            game.powers().useOnPlayer(gp, item, target);
+            return;
         }
     }
 

@@ -31,7 +31,7 @@ public class Merchant {
                 "Le coup de feu s'entend partout, et le tireur brille."),
         DEUXIEME_USAGE("deuxieme-usage", Material.EXPERIENCE_BOTTLE, "Deuxième usage",
                 "Recharge ton pouvoir à usage unique",
-                "(poison, coupure, piège, antidote, passe-partout, descente…)."),
+                "(poison, coupure, piège, antidote, masque, menottes…)."),
         LAMPE("lampe-torche", Material.LANTERN, "Lampe torche",
                 "Tiens-la en main pour éclairer", "autour de toi dans le noir."),
         GILET("gilet", Material.LEATHER_CHESTPLATE, "Gilet pare-balles",
@@ -66,7 +66,7 @@ public class Merchant {
 
     /** Rôles dont le pouvoir s'utilise une fois, et qu'on peut recharger. */
     private static final List<Role> RECHARGEABLE = List.of(Role.FEMME, Role.CUISINIER, Role.NEVEU, Role.CHAUFFEUR,
-            Role.GARDE, Role.MEDECIN, Role.AGENT, Role.JARDINIER);
+            Role.GARDE, Role.MEDECIN, Role.AGENT, Role.JARDINIER, Role.USURPATEUR, Role.BRIGADIER);
 
     /** Rôles qui tuent déjà (option « tueurs » du revolver). */
     private static final List<Role> KILLERS = List.of(Role.FEMME, Role.CUISINIER, Role.NEVEU, Role.CHAUFFEUR,
@@ -244,6 +244,11 @@ public class Merchant {
             case GILET -> {
                 if (gp.vest()) {
                     return "Tu portes déjà un gilet";
+                }
+            }
+            case PASSE_CAVE -> {
+                if (game.caveOpen()) {
+                    return "La cave est déjà ouverte à tous";
                 }
             }
             case POT_DE_VIN -> {

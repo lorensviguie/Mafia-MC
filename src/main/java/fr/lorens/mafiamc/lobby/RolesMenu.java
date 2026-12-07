@@ -28,11 +28,11 @@ public class RolesMenu implements InventoryHolder {
     public RolesMenu(Game game, int seated) {
         int players = Math.max(seated, game.t("joueurs.minimum"));
         List<Role> composition = RoleAssigner.composition(players, game.cfg());
-        this.inventory = Bukkit.createInventory(this, 45, Glyphs.menuTitle("Les rôles de la soirée", 5));
+        this.inventory = Bukkit.createInventory(this, 54, Glyphs.menuTitle("Les rôles de la soirée", 6));
 
         Camp[] camps = Camp.values();
-        for (int row = 0; row < camps.length; row++) {
-            Camp camp = camps[row];
+        int row = 0;
+        for (Camp camp : camps) {
             long inGame = composition.stream().filter(r -> r.camp() == camp).count();
             List<String> lore = new ArrayList<>();
             lore.add("<gray>Objectif : <white>" + game.objective(camp));
@@ -44,8 +44,12 @@ public class RolesMenu implements InventoryHolder {
 
             int col = 1;
             for (Role role : Role.values()) {
-                if (role.camp() != camp || col > 8) {
+                if (role.camp() != camp) {
                     continue;
+                }
+                if (col > 8) { // camp nombreux (la Mafia) : on continue sur la ligne suivante
+                    row++;
+                    col = 1;
                 }
                 long count = composition.stream().filter(r -> r == role).count();
                 List<String> roleLore = new ArrayList<>(wrap(role.description(), 38));
@@ -56,6 +60,7 @@ public class RolesMenu implements InventoryHolder {
                 inventory.setItem(row * 9 + col, item(icon(role), "<" + camp.colorTag() + ">" + Game.capitalize(role.displayName()), roleLore, count > 0));
                 col++;
             }
+            row++;
         }
         List<String> rules = List.of(
                 "<gray>• Personne ne peut taper : seuls certains rôles",
@@ -65,7 +70,7 @@ public class RolesMenu implements InventoryHolder {
                 "<gray>  sinon tu reçois des avertissements.",
                 "<gray>• La soirée finit au départ, dans le hall :",
                 "<gray>  puis on révèle tout.");
-        inventory.setItem(40, item(Material.CLOCK, "<gold>Règles de la soirée", rules, false));
+        inventory.setItem(49, item(Material.CLOCK, "<gold>Règles de la soirée", rules, false));
     }
 
     private static Material banner(Camp camp) {
@@ -98,6 +103,10 @@ public class RolesMenu implements InventoryHolder {
             case CAMBRIOLEUR -> Material.IRON_DOOR;
             case PAPARAZZI -> Material.SPYGLASS;
             case AMANT -> Material.POPPY;
+            case USURPATEUR -> Material.NAME_TAG;
+            case PICKPOCKET -> Material.RABBIT_HIDE;
+            case LEGISTE -> Material.BRUSH;
+            case BRIGADIER -> Material.CHAIN;
         };
     }
 

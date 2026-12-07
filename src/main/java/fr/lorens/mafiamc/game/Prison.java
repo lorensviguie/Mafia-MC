@@ -2,6 +2,7 @@ package fr.lorens.mafiamc.game;
 
 import fr.lorens.mafiamc.model.GamePlayer;
 import fr.lorens.mafiamc.model.Mission;
+import fr.lorens.mafiamc.model.Role;
 import fr.lorens.mafiamc.util.Msg;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Location;
@@ -31,6 +32,9 @@ public class Prison {
 
     private final Game game;
     private final Map<UUID, Stay> inmates = new LinkedHashMap<>();
+
+    /** Seconde à partir de laquelle chaque Soldat peut de nouveau libérer quelqu'un. */
+    private final Map<UUID, Integer> nextFree = new LinkedHashMap<>();
 
     Prison(Game game) {
         this.game = game;
@@ -67,8 +71,13 @@ public class Prison {
         return s == null ? 0 : Math.max(0, s.until() - game.second());
     }
 
-    /** Envoie le joueur en cellule. Renvoie false s'il n'y a pas de prison sur la carte. */
+    /** Trop de missions ratées. Renvoie false s'il n'y a pas de prison sur la carte. */
     public boolean jail(GamePlayer gp) {
+        return jail(gp, "Trop de missions ratées : le Parrain t'envoie");
+    }
+
+    /** Envoie le joueur en cellule. Renvoie false s'il n'y a pas de prison sur la carte. */
+    public boolean jail(GamePlayer gp, String reason) {
         Player p = gp.player();
         List<String> cells = cells();
         if (p == null || !gp.isAlive() || cells.isEmpty() || jailed(gp)) {
@@ -102,11 +111,10 @@ public class Prison {
         p.showTitle(Title.title(Msg.mm("<dark_gray>" + "Au trou !"),
                 Msg.mm("<gray>" + duration + " s de prison au sous-sol"),
                 Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(3), Duration.ofMillis(500))));
-        Msg.send(p, "<gray>Trop de missions ratées : le Parrain t'envoie <white>" + duration
-                + " s</white> en prison, au sous-sol. Tu ressortiras avec <white>" + back() + "</white> avertissement"
-                + (back() > 1 ? "s" : "") + ".");
+        Msg.send(p, "<gray>" + reason + " <white>" + duration + " s</white> en prison, au sous-sol."
+                + (gp.warnings() > back() ? " Tu ressortiras avec <white>" + back() + "</white> avertissement" + (back() > 1 ? "s" : "") + "." : ""));
         game.broadcast("<dark_gray>" + gp.name() + " est conduit(e) en prison, au sous-sol, pour " + duration + " s.");
-        game.log().add(game.second(), gp.name() + " passe " + duration + " s en prison (" + gp.warnings() + " avertissements).");
+        game.log().add(game.second(), gp.name() + " passe " + duration + " s en prison.");
         return true;
     }
 
@@ -154,6 +162,126 @@ public class Prison {
             }
         }
         inmates.clear();
+        nextFree.clear();
+    }
+
+    // ------------------------------------------------------------------
+    // Le Soldat : il entre par la grille de la cave et libère un détenu
+    // ------------------------------------------------------------------
+
+    /** Côté cave, devant la grille (se déduit de la première cellule de la villa). */
+    public Location gate() {
+        return fromCell(13.5, 9.9, 90f);
+    }
+
+    /** Côté couloir, derrière la grille. */
+    public Location corridor() {
+        return fromCell(9.5, 9.0, 180f);
+    }
+
+    private Location fromCell(double dx, double dz, float yaw) {
+        Location cell = game.arena().point(CELLS[0]);
+        if (cell == null || cell.getWorld() == null) {
+            return null;
+        }
+        Location at = cell.clone().add(dx, 0, dz);
+        at.setYaw(yaw);
+        return at.getBlock().isPassable() && at.clone().add(0, 1, 0).getBlock().isPassable() ? at : null;
+    }
+
+    /** Vrai dans le couloir de garde (devant les cellules, pas dedans). */
+    public boolean inCorridor(Location loc) {
+        Location cell = game.arena().point(CELLS[0]);
+        if (cell == null || loc.getWorld() != cell.getWorld()) {
+            return false;
+        }
+        double dx = loc.getX() - cell.getX();
+        double dy = loc.getY() - cell.getY();
+        double dz = loc.getZ() - cell.getZ();
+        return dx > -1.5 && dx < 12 && dy > -1 && dy < 4 && dz > 4.4 && dz < 10.5;
+    }
+
+    /** Secondes avant que ce Soldat puisse libérer quelqu'un (0 = prêt). */
+    public int freeCooldown(GamePlayer guard) {
+        return Math.max(0, nextFree.getOrDefault(guard.uuid(), 0) - game.second());
+    }
+
+    /** Clic droit dans la prison ou devant sa grille. @return true si l'interaction a été prise en charge. */
+    boolean interact(GamePlayer gp, double radius) {
+        Player p = gp.player();
+        Location gate = gate();
+        Location corridor = corridor();
+        if (!enabled() || gate == null || corridor == null || jailed(gp)) {
+            return false;
+        }
+        Location loc = p.getLocation();
+        if (inCorridor(loc)) {
+            if (game.arena().near(loc, corridor, radius)) {
+                move(p, gate); // on peut toujours ressortir
+                return true;
+            }
+            if (gp.role() == Role.SOLDAT) {
+                openFreeMenu(gp);
+                return true;
+            }
+            return false;
+        }
+        if (gp.role() == Role.SOLDAT && game.arena().near(loc, gate, radius)) {
+            move(p, corridor);
+            return true;
+        }
+        return false;
+    }
+
+    private final Map<UUID, Long> lastMove = new java.util.HashMap<>();
+
+    private void move(Player p, Location to) {
+        long now = System.currentTimeMillis();
+        Long last = lastMove.put(p.getUniqueId(), now);
+        if (last != null && now - last < 700) {
+            return; // un même clic peut compter deux fois : on ne ressort pas aussitôt entré
+        }
+        p.teleport(to);
+        p.getWorld().playSound(to, Sound.BLOCK_IRON_DOOR_OPEN, 0.7f, 0.8f);
+    }
+
+    private void openFreeMenu(GamePlayer guard) {
+        Player p = guard.player();
+        int wait = freeCooldown(guard);
+        if (wait > 0) {
+            Msg.send(p, "<red>Tu pourras libérer un autre détenu dans " + wait + " s.");
+            return;
+        }
+        List<GamePlayer> list = new ArrayList<>();
+        for (UUID uuid : inmates.keySet()) {
+            GamePlayer gp = game.get(uuid);
+            if (gp != null && gp.isAlive() && gp.player() != null) {
+                list.add(gp);
+            }
+        }
+        if (list.isEmpty()) {
+            Msg.send(p, "<gray>Les cellules sont vides.");
+            return;
+        }
+        p.openInventory(new TargetMenu("Libérer…", list, target -> {
+            p.closeInventory();
+            if (!game.running() || !guard.isAlive() || guard.role() != Role.SOLDAT || jailed(guard)
+                    || !inCorridor(p.getLocation()) || freeCooldown(guard) > 0) {
+                return;
+            }
+            if (!jailed(target)) {
+                Msg.send(p, "<gray>" + target.name() + " est déjà sorti(e).");
+                return;
+            }
+            int recharge = game.t("roles.soldat.liberation-recharge");
+            nextFree.put(guard.uuid(), game.second() + recharge);
+            if (target.player() != null) {
+                Msg.send(target.player(), "<gold>Quelqu'un ouvre ta cellule en silence…");
+            }
+            game.log().add(game.second(), "Le Soldat (" + guard.name() + ") libère " + target.name() + ".");
+            release(target, false);
+            Msg.send(p, "<green>Tu libères " + target.name() + ".</green> <gray>Prochaine libération dans " + recharge + " s.");
+        }).getInventory());
     }
 
     private void release(GamePlayer gp, boolean toHall) {
@@ -174,7 +302,7 @@ public class Prison {
         Location hall = game.arena().point("hall");
         p.teleport(toHall && hall != null ? hall : s.back());
         p.playSound(p.getLocation(), Sound.BLOCK_IRON_DOOR_OPEN, 1f, 0.9f);
-        Msg.send(p, "<green>Tu sors de prison.</green> <gray>Tu redescends à " + gp.warnings() + " avertissement"
+        Msg.send(p, "<green>Tu sors de prison.</green> <gray>Tu as " + gp.warnings() + " avertissement"
                 + (gp.warnings() > 1 ? "s" : "") + ".");
         game.log().add(game.second(), gp.name() + " sort de prison.");
         // Un rassemblement est en cours : on le rejoint comme les autres
