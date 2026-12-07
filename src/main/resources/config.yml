@@ -435,12 +435,14 @@ cameras:
   periode: 12
 
 # Météo de la soirée, tirée au hasard à chaque partie. Elle ne change la vue que dehors, et seulement la nuit.
-#  - orage : pluie et tonnerre, chaque éclair illumine tout dehors un court instant ;
+#  - orage : pluie et tonnerre, éclairs au loin ;
 #  - brouillard : dehors, on ne voit que ce qui est éclairé (lampadaires, lampes torches) ;
-#  - pleine-lune : dehors, on voit loin, comme en plein jour.
+#  - pleine-lune : la lune brille sur le domaine (voir enleve-obscurite).
 # Quand la météo est active, elle remplace l'orage du dessert (ambiance.orage).
 meteo:
   active: true
+  # true : dehors, la pleine lune et les éclairs enlèvent l'Obscurité (on voit loin). false : elle reste tout le temps.
+  enleve-obscurite: false
   # Pour imposer une météo : orage, brouillard ou pleine-lune. Vide = au hasard.
   forcee: ""
   # Chances relatives de chaque météo (0 = jamais).

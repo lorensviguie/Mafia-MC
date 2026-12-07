@@ -139,8 +139,8 @@ blocs **et remplit `arena.yml`** : pièces, points et passages secrets sont prê
   l'œil de la caméra 15 s (accroupis-toi pour revenir) ; un mannequin à ta tête garde ta place devant les écrans.
   Les caméras balayent lentement de gauche à droite, et les étages, la cave, le fumoir, la cuisine, le bar,
   la salle à manger, les vignes et les passages n'en ont pas : ce sont les angles morts. Écrans noirs pendant la coupure.
-- **Météo** tirée au hasard à chaque soirée, et qui ne joue que dehors : **orage** (pluie, chaque éclair
-  illumine tout un instant), **brouillard** (on ne voit que ce qui est éclairé) ou **pleine lune** (on voit loin).
+- **Météo** tirée au hasard à chaque soirée, et qui ne joue que dehors : **orage** (pluie et éclairs
+  au loin), **brouillard** (on ne voit que ce qui est éclairé) ou **pleine lune** (l'Obscurité reste, sauf si `meteo.enleve-obscurite`).
   `meteo.forcee` impose une météo. Elle remplace l'orage du dessert.
 - **Prison** : au 2e avertissement, 1 min en cellule au sous-sol (pas de mission à rater pendant ce temps),
   puis retour là où on était avec 1 avertissement. Tout le monde sort au départ de la soirée.
