@@ -10,6 +10,9 @@ joueurs:
   maximum: 20
   # À partir de ce nombre de joueurs, la Police (2 joueurs) est ajoutée.
   police-a-partir-de: 7
+  # À partir de ces nombres de joueurs, la Police reçoit aussi le Légiste, puis le Brigadier.
+  legiste-a-partir-de: 13
+  brigadier-a-partir-de: 16
   # À partir de ce nombre de joueurs, le Cambrioleur (neutre) est ajouté.
   neutre-a-partir-de: 9
   # À partir de ce nombre de joueurs, le Paparazzi (second neutre) est ajouté.
@@ -77,6 +80,32 @@ revolver-vignes:
   seconde: 360
   # Distance max autour de la cabane (blocs).
   rayon: 30
+
+# Trouvailles cachées dans le domaine, à des endroits tirés au hasard à chaque soirée.
+trouvailles:
+  actives: true
+  # Pièces d'or cachées près des cachettes de lampes (coins où les missions ne mènent pas), et or gagné par pièce.
+  pieces-or: 10
+  or-par-piece: 2
+  # Une lettre par soirée : on choisit un invité et on obtient 3 rôles, dont le sien.
+  lettre: true
+  # Chasse au trésor : une pelle et une carte à trouver, une clé à déterrer dans les vignes, un coffre dans la cave
+  # (médaillon de la Madone, pistolet à silencieux ou fiole de résurrection, au hasard).
+  # Pour imposer la place du coffre : /mafia admin point coffre-tresor
+  tresor: true
+  coups-de-pelle: 5
+  # Une bouteille millésimée sous terre, à rapporter au toast final (classement.points.bouteille).
+  bouteille: true
+
+# Le registre de la famille est chiffré. Police et Traîtres cherchent ses pages dans les pièces du domaine :
+# le premier camp qui en réunit assez peut aller le lire, une seule fois.
+registre:
+  # Pages cachées dans le domaine.
+  pages: 9
+  # Pages à réunir par un camp (score commun). 0 = pas de course, la Police lit le registre directement.
+  pour-dechiffrer: 5
+  # Nombre de noms donnés, dont celui du Parrain.
+  noms: 2
 
 # Pièces fermées à clé au début. La cave s'ouvre à la livraison du vin (ou avec la clé du Soldat),
 # le fumoir à la partie de cartes, et elles restent ouvertes jusqu'à la fin.
@@ -193,8 +222,13 @@ roles:
   garde:
     passages-ouverts: 60
     etranglements-max: 1
+  soldat:
     # Temps entre deux libérations de prisonniers.
     liberation-recharge: 120
+  pickpocket:
+    # Or volé à chaque fois (au plus), et temps entre deux vols.
+    or-vole: 2
+    recharge: 90
   veilleur:
     # Pièce des écrans de surveillance (bureau si elle n'existe pas sur la carte).
     piece: securite
@@ -233,6 +267,9 @@ composition:
     cambrioleur: 1
     amant: 0
     usurpateur: 0
+    legiste: 0
+    brigadier: 0
+    pickpocket: 0
 
 # La soirée se passe de nuit.
 nuit:
@@ -334,6 +371,8 @@ classement:
     victoire: 3
     meurtre: 1
     survie: 1
+    # Rapporter la bouteille millésimée au toast final.
+    bouteille: 2
     titre: 1
 
 # Temps d'affichage de l'écran de fin avant le retour au lobby.

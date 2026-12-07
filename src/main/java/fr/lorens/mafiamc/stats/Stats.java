@@ -53,7 +53,7 @@ public class Stats {
             boolean survived = gp.isAlive();
             List<String> mine = titles.getOrDefault(gp.uuid(), List.of());
             int earned = (won ? points("victoire") : 0) + kills * points("meurtre")
-                    + (survived ? points("survie") : 0) + mine.size() * points("titre");
+                    + (survived ? points("survie") : 0) + (gp.bottle() ? points("bouteille") : 0) + mine.size() * points("titre");
 
             data.set(base + "nom", gp.name());
             add(base + "parties", 1);

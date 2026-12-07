@@ -4,6 +4,7 @@ import fr.lorens.mafiamc.config.ConfigMenu;
 import fr.lorens.mafiamc.config.MerchantConfigMenu;
 import fr.lorens.mafiamc.shop.ShopMenu;
 import fr.lorens.mafiamc.game.Game;
+import fr.lorens.mafiamc.game.GoldMenu;
 import fr.lorens.mafiamc.game.TargetMenu;
 import fr.lorens.mafiamc.model.GamePlayer;
 import fr.lorens.mafiamc.model.Room;
@@ -109,11 +110,20 @@ public class GameListener implements Listener {
             UUID body = game.corpses().victimOf(hitbox);
             if (body != null) {
                 event.setCancelled(true);
-                if (gp != null && Items.MASQUE.equals(Items.idOf(event.getPlayer().getInventory().getItemInMainHand()))) {
+                String held = Items.idOf(event.getPlayer().getInventory().getItemInMainHand());
+                if (gp != null && Items.MASQUE.equals(held)) {
                     game.learnRole(gp, body);
+                } else if (gp != null && Items.TROUSSE.equals(held)) {
+                    game.autopsy(gp, body);
+                } else if (gp != null && Items.FIOLE.equals(held)) {
+                    game.revive(gp, body);
                 } else if (gp != null) {
                     game.searchBody(gp, body);
                 }
+                return;
+            }
+            if (game.finds().click(gp, hitbox)) {
+                event.setCancelled(true);
                 return;
             }
             if (game.vineyardRevolver().is(hitbox)) {
@@ -140,6 +150,8 @@ public class GameListener implements Listener {
         if (item != null) {
             event.setCancelled(true);
             game.powers().useOnPlayer(gp, item, victim);
+        } else {
+            game.finds().openGoldMenu(gp, victim);
         }
     }
 
@@ -163,6 +175,13 @@ public class GameListener implements Listener {
             event.setCancelled(true);
             if (event.getClickedInventory() == event.getView().getTopInventory() && event.getWhoClicked() instanceof Player p) {
                 merchantConfig.click(p, event.getSlot(), event.getClick());
+            }
+            return;
+        }
+        if (event.getView().getTopInventory().getHolder() instanceof GoldMenu gold) {
+            event.setCancelled(true);
+            if (event.getClickedInventory() == event.getView().getTopInventory()) {
+                gold.click(event.getSlot());
             }
             return;
         }

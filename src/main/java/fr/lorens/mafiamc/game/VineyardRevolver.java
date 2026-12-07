@@ -100,6 +100,7 @@ public class VineyardRevolver {
     void clear() {
         if (hitbox != null) {
             hitbox.getLocation().getChunk().removePluginChunkTicket(game.plugin());
+            game.finds().keepChunks();
             hitbox.remove();
             hitbox = null;
         }
@@ -109,12 +110,17 @@ public class VineyardRevolver {
         }
     }
 
-    /** Le point réglé à la main, sinon le pied d'un cep au hasard, sinon la cabane de vendange. */
+    /** Le point réglé à la main, sinon le pied d'un cep au hasard. */
     private Location pickSpot() {
         Location fixed = game.arena().point(POINT);
         if (fixed != null && fixed.getWorld() != null) {
             return fixed;
         }
+        return vineSpot();
+    }
+
+    /** Le pied d'un cep au hasard autour de la cabane de vendange, sinon la cabane, sinon null. */
+    Location vineSpot() {
         Cuboid shed = game.arena().cuboid(Room.VIGNOBLE);
         World w = shed == null ? null : Bukkit.getWorld(shed.world());
         if (w == null) {

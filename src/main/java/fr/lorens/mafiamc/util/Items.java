@@ -37,6 +37,19 @@ public final class Items {
     public static final String REVOLVER = "revolver";
     public static final String PASSE_CAVE = "passe-cave";
     // Amant, toast final, indices
+    // Trouvailles
+    public static final String LETTRE = "lettre";
+    public static final String PELLE = "pelle";
+    public static final String CARTE = "carte-tresor";
+    public static final String CLE_COFFRE = "cle-coffre";
+    public static final String BOUTEILLE = "bouteille";
+    public static final String MEDAILLON = "medaillon";
+    public static final String SILENCIEUX = "silencieux";
+    public static final String FIOLE = "fiole";
+    // Police et Traîtres
+    public static final String TROUSSE = "trousse";
+    public static final String MENOTTES = "menottes";
+    public static final String GANTS = "gants";
     public static final String ROSE = "rose";
     public static final String VERRE_TOAST = "verre-toast";
     public static final String DERNIERE_BALLE = "derniere-balle";
@@ -92,6 +105,28 @@ public final class Items {
                     "Clic droit : la porte de la cave s'ouvre", "pour toi seul pendant quelques instants.");
             case MASQUE -> item(id, Material.NAME_TAG, "Masque de l'Usurpateur",
                     "Clic droit sur un cadavre : tu apprends", "le rôle du mort (une fois).");
+            case LETTRE -> item(id, Material.PAPER, "Lettre compromettante",
+                    "Clic droit : choisis un invité, la lettre", "te donne 3 rôles, dont le sien.");
+            case PELLE -> item(id, Material.IRON_SHOVEL, "Pelle",
+                    "Avec la carte au trésor, près de la croix :", "clic droit plusieurs fois pour creuser.");
+            case CARTE -> item(id, Material.FILLED_MAP, "Carte au trésor",
+                    "Tiens-la en main : elle te guide vers la croix,", "dans les vignes. Il faut une pelle.");
+            case CLE_COFFRE -> item(id, Material.OMINOUS_TRIAL_KEY, "Petite clé rouillée",
+                    "Elle ouvre le vieux coffre de la cave.");
+            case BOUTEILLE -> item(id, Material.HONEY_BOTTLE, "Bouteille millésimée",
+                    "Garde-la jusqu'au toast final, dans le hall :", "elle vaut des points au classement.");
+            case MEDAILLON -> item(id, Material.TOTEM_OF_UNDYING, "Médaillon de la Madone",
+                    "Tu survis à ta prochaine mort", "(une fois).");
+            case SILENCIEUX -> item(id, Material.IRON_NUGGET, "Pistolet à silencieux",
+                    "Une seule balle, sans bruit. Clic droit sur un joueur", "proche : sa mort ne sera pas annoncée.");
+            case FIOLE -> item(id, Material.DRAGON_BREATH, "Fiole de résurrection",
+                    "Clic droit sur un cadavre :", "le mort revient à la vie.");
+            case TROUSSE -> item(id, Material.BRUSH, "Trousse du légiste",
+                    "Clic droit sur un cadavre : tu apprends", "de quel camp est le tueur.");
+            case MENOTTES -> item(id, Material.CHAIN, "Menottes",
+                    "Clic droit sur un invité tout proche :", "il part en prison (une fois).");
+            case GANTS -> item(id, Material.RABBIT_HIDE, "Gants de velours",
+                    "Clic droit sur un invité qui te tourne le dos :", "tu lui voles de l'or.");
             case ROSE -> item(id, Material.POPPY, "Rose rouge",
                     "Clic droit sur ton âme sœur : elle échappera", "à la prochaine mort (une fois).");
             case VERRE_TOAST -> item(id, Material.HONEY_BOTTLE, "Verre du toast final",
@@ -109,11 +144,11 @@ public final class Items {
         return switch (id) {
             case POISON_VERRE -> "poison_vial";
             case POISON_ASSIETTE -> "chef_poison";
-            case PISTOLET, REVOLVER, DERNIERE_BALLE -> "pistol";
+            case PISTOLET, REVOLVER, DERNIERE_BALLE, SILENCIEUX -> "pistol";
             case PIEGE -> "explosive";
             case CORDE -> "rope";
             case PASSE_PARTOUT -> "passkey";
-            case CLE_CAVE, PASSE_CAVE -> "cellar_key";
+            case CLE_CAVE, PASSE_CAVE, CLE_COFFRE -> "cellar_key";
             case INSIGNE -> "badge";
             case CARNET -> "notebook";
             case CLE_ANCIENNE -> "antique_key";

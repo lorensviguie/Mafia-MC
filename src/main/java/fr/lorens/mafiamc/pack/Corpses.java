@@ -38,6 +38,8 @@ public final class Corpses {
     private final List<Entity> entities = new ArrayList<>();
     /** Zone cliquable de chaque cadavre fouillable -> le joueur mort. */
     private final Map<UUID, UUID> searchable = new HashMap<>();
+    /** Tout ce qui compose le corps de chaque mort. */
+    private final Map<UUID, List<Entity>> bodies = new HashMap<>();
     private final Random random = new Random();
 
     /**
@@ -50,6 +52,7 @@ public final class Corpses {
         if (!Glyphs.enabled() || at.getWorld() == null) {
             return;
         }
+        int first = entities.size();
         World w = at.getWorld();
         double floor = floorY(at);
         Location base = new Location(w, at.getX(), floor, at.getZ());
@@ -83,6 +86,17 @@ public final class Corpses {
             });
             entities.add(text);
         }
+        bodies.computeIfAbsent(uuid, k -> new ArrayList<>()).addAll(entities.subList(first, entities.size()));
+    }
+
+    /** Enlève le corps d'un joueur (il revient à la vie). */
+    public void remove(UUID victim) {
+        List<Entity> body = bodies.remove(victim);
+        if (body != null) {
+            body.forEach(Entity::remove);
+            entities.removeAll(body);
+        }
+        searchable.values().removeIf(victim::equals);
     }
 
     /**
@@ -102,6 +116,7 @@ public final class Corpses {
             i.addScoreboardTag(TAG);
         });
         entities.add(hitbox);
+        bodies.computeIfAbsent(victim, k -> new ArrayList<>()).add(hitbox);
         searchable.put(hitbox.getUniqueId(), victim);
     }
 
@@ -142,5 +157,6 @@ public final class Corpses {
         }
         entities.clear();
         searchable.clear();
+        bodies.clear();
     }
 }

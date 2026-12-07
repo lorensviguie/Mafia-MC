@@ -58,6 +58,11 @@ public class GamePlayer {
     private final Set<UUID> searchedBodies = new java.util.HashSet<>();
     private int cluesFound;
 
+    // Trouvailles, Pickpocket
+    private boolean medallion;
+    private boolean bottle;
+    private int nextSteal;
+
     public GamePlayer(UUID uuid, String name, Role role) {
         this.uuid = uuid;
         this.name = name;
@@ -133,4 +138,14 @@ public class GamePlayer {
     public Set<UUID> searchedBodies() { return searchedBodies; }
     public int cluesFound() { return cluesFound; }
     public void addClue() { cluesFound++; }
+
+    /** Porte le médaillon de la Madone : survit à sa prochaine mort. */
+    public boolean medallion() { return medallion; }
+    public void medallion(boolean v) { this.medallion = v; }
+    /** A rapporté la bouteille millésimée au toast. */
+    public boolean bottle() { return bottle; }
+    public void bottle(boolean v) { this.bottle = v; }
+    /** Pickpocket : seconde à partir de laquelle il peut de nouveau voler. */
+    public int nextSteal() { return nextSteal; }
+    public void nextSteal(int v) { this.nextSteal = v; }
 }
