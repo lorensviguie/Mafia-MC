@@ -16,8 +16,6 @@ joueurs:
   paparazzi-a-partir-de: 14
   # À partir de ce nombre de joueurs, l'Amant (neutre) est ajouté : il gagne si son âme sœur, tirée au hasard, survit.
   amant-a-partir-de: 13
-  # À partir de ce nombre de joueurs, l'Usurpateur (neutre) est ajouté : il peut prendre le rôle d'un mort.
-  usurpateur-a-partir-de: 10
   # Nombre de Traîtres = arrondi(joueurs * ratio), au moins 2.
   ratio-traitres: 0.25
 

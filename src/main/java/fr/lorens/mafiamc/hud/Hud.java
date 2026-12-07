@@ -484,9 +484,6 @@ public class Hud {
             if (game.merchant().enabled()) {
                 l.add("<gray>Or : <gold>" + gp.gold() + (gp.vest() ? " <gray>• <white>gilet" : ""));
             }
-            if (gp.usurper()) {
-                l.add(gp.maskUsed() ? "<gray>Masque : utilisé" : "<green>Masque : prêt <gray>(un cadavre)");
-            }
             String power = powerLine(gp);
             if (power != null) {
                 l.add(power);
@@ -516,6 +513,7 @@ public class Hud {
             case CHAUFFEUR -> window(gp, "roles.chauffeur", "garage");
             case AGENT -> window(gp, "roles.agent", "bureau");
             case GARDE -> gp.powerUsed() ? "<gray>Passe-partout : utilisé" : "<green>Passe-partout : prêt";
+            case USURPATEUR -> gp.powerUsed() ? "<gray>Masque : utilisé" : "<green>Masque : prêt <gray>(un cadavre)";
             case INSPECTEUR -> "<gray>Appels : <white>" + gp.calls() + "/2 <gray>(bureau)";
             case MEDECIN -> gp.powerUsed() ? "<gray>Antidote : donné" : "<green>Antidote : prêt";
             case VEILLEUR -> "<gray>Caméras : <white>" + game.cfg().getString("roles.veilleur.piece", "securite");

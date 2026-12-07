@@ -17,7 +17,7 @@ import java.util.Locale;
 public final class RoleAssigner {
 
     private static final Role[] MAFIA_ORDER = {
-            Role.PARRAIN, Role.FEMME, Role.GARDE, Role.CUISINIER, Role.CONSIGLIERE, Role.SOLDAT, Role.MEDECIN, Role.VEILLEUR};
+            Role.PARRAIN, Role.FEMME, Role.GARDE, Role.CUISINIER, Role.CONSIGLIERE, Role.SOLDAT, Role.MEDECIN, Role.USURPATEUR, Role.VEILLEUR};
     private static final Role[] TRAITOR_ORDER = {Role.NEVEU, Role.COMPTABLE, Role.CHAUFFEUR, Role.JARDINIER};
 
     private RoleAssigner() {
@@ -67,9 +67,6 @@ public final class RoleAssigner {
         }
         if (players >= cfg.getInt("joueurs.amant-a-partir-de", 13) && enabled(cfg, Role.AMANT)) {
             neutral.add(Role.AMANT);
-        }
-        if (players >= cfg.getInt("joueurs.usurpateur-a-partir-de", 10) && enabled(cfg, Role.USURPATEUR)) {
-            neutral.add(Role.USURPATEUR);
         }
         int traitors = Math.max(2, (int) Math.round(players * cfg.getDouble("joueurs.ratio-traitres")));
         // Toujours au moins un mafieux (le Parrain), même en partie de test forcée.

@@ -110,7 +110,7 @@ public class GameListener implements Listener {
             if (body != null) {
                 event.setCancelled(true);
                 if (gp != null && Items.MASQUE.equals(Items.idOf(event.getPlayer().getInventory().getItemInMainHand()))) {
-                    game.usurp(gp, body);
+                    game.learnRole(gp, body);
                 } else if (gp != null) {
                     game.searchBody(gp, body);
                 }

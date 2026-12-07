@@ -19,6 +19,8 @@ public enum Role {
             "Tu as une lampe torche. Au poste de sécurité, les caméras te montrent où se trouve le Parrain."),
     MEMBRE(Camp.MAFIA, "un Membre de la famille",
             "Tu n'as pas de pouvoir. Ouvre l'œil, protège le Parrain et démasque les Traîtres."),
+    USURPATEUR(Camp.MAFIA, "l'Usurpateur",
+            "Une fois, fais un clic droit sur un cadavre avec ton masque : tu apprends le rôle du mort. Le Marchand peut recharger ton masque."),
     COMPTABLE(Camp.TRAITRES, "le Comptable",
             "Tu connais les autres Traîtres et les passages secrets. Aide-les à tuer le Parrain."),
     NEVEU(Camp.TRAITRES, "le Neveu",
@@ -38,9 +40,7 @@ public enum Role {
     PAPARAZZI(Camp.NEUTRE, "le Paparazzi",
             "Photographie la scène d'un meurtre juste après qu'il a eu lieu, et sois encore en vie à la fin."),
     AMANT(Camp.NEUTRE, "l'Amant",
-            "Ton âme sœur est tirée au hasard parmi les invités : tu gagnes si elle survit à la soirée. Une fois, offre-lui ta rose (clic droit sur elle) : elle échappera à la prochaine mort."),
-    USURPATEUR(Camp.NEUTRE, "l'Usurpateur",
-            "Une fois, fais un clic droit sur un cadavre avec ton masque : tu prends le rôle du mort, son camp et son pouvoir (sauf le Parrain). Le Marchand peut recharger ton masque.");
+            "Ton âme sœur est tirée au hasard parmi les invités : tu gagnes si elle survit à la soirée. Une fois, offre-lui ta rose (clic droit sur elle) : elle échappera à la prochaine mort.");
 
     private final Camp camp;
     private final String displayName;

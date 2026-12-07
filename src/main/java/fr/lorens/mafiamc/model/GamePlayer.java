@@ -16,10 +16,7 @@ public class GamePlayer {
 
     private final UUID uuid;
     private final String name;
-    private Role role;
-    /** Usurpateur : il garde son masque, même après avoir pris le rôle d'un mort. */
-    private final boolean usurper;
-    private boolean maskUsed;
+    private final Role role;
     private Status status = Status.ALIVE;
 
     /** Joueurs dont ce joueur connaît le rôle. */
@@ -65,25 +62,11 @@ public class GamePlayer {
         this.uuid = uuid;
         this.name = name;
         this.role = role;
-        this.usurper = role == Role.USURPATEUR;
     }
 
     public UUID uuid() { return uuid; }
     public String name() { return name; }
     public Role role() { return role; }
-    public boolean usurper() { return usurper; }
-    public boolean maskUsed() { return maskUsed; }
-    public void maskUsed(boolean v) { this.maskUsed = v; }
-
-    /** Prend un nouveau rôle, avec un pouvoir tout neuf (les morts déjà causées ne comptent pas). */
-    public void takeRole(Role newRole) {
-        role = newRole;
-        powerUsed = false;
-        bonusUses = kills;
-        calls = 0;
-        readRegister = false;
-        codeParts.clear();
-    }
     public Camp camp() { return role.camp(); }
 
     public Player player() { return Bukkit.getPlayer(uuid); }

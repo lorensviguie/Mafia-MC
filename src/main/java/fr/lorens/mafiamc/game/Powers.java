@@ -61,7 +61,7 @@ public class Powers {
             case Items.PASSE_CAVE -> game.merchant().useCavePass(gp);
             case Items.JETON_TELEPHONE -> anonymousCall(gp);
             case Items.SECATEUR -> Msg.send(p, "<gray>Dans les vignes, sans témoin : clic droit sur un invité qui n'a pas de lampe.");
-            case Items.MASQUE -> Msg.send(p, "<gray>Fais un clic droit sur un cadavre avec le masque pour prendre son rôle.");
+            case Items.MASQUE -> Msg.send(p, "<gray>Fais un clic droit sur un cadavre avec le masque pour apprendre son rôle.");
             case Items.ROSE -> Msg.send(p, "<gray>Approche-toi de ton âme sœur et fais un clic droit sur elle avec la rose.");
             case Items.VERRE_TOAST -> game.raiseToast(gp);
             case Items.DERNIERE_BALLE -> Msg.send(p, "<gray>Pendant le toast final : clic droit sur le Parrain.");

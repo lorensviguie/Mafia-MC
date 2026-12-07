@@ -25,13 +25,11 @@ import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.entity.Minecart;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitTask;
@@ -174,11 +172,6 @@ public class Game {
     }
 
     public GamePlayer byRole(Role role) {
-        for (GamePlayer gp : players.values()) {
-            if (gp.role() == role && gp.isAlive()) {
-                return gp; // avec l'Usurpateur, deux joueurs peuvent avoir le même rôle : le vivant d'abord
-            }
-        }
         for (GamePlayer gp : players.values()) {
             if (gp.role() == role) {
                 return gp;
@@ -514,7 +507,7 @@ public class Game {
                     : "garder le Parrain vivant et libre jusqu'au départ de la soirée.";
             case TRAITRES -> "tuer le Parrain avant la fin de la soirée.";
             case POLICE -> "arrêter le Parrain pendant la descente de police.";
-            case NEUTRE -> "chacun son objectif secret : ouvrir le coffre, photographier un crime, sauver son âme sœur ou prendre la place d'un mort.";
+            case NEUTRE -> "chacun son objectif secret : ouvrir le coffre, photographier un crime ou sauver son âme sœur.";
         };
     }
 
@@ -523,7 +516,6 @@ public class Game {
         return switch (gp.role()) {
             case CAMBRIOLEUR -> "ouvrir le coffre-fort et repartir avec le butin.";
             case PAPARAZZI -> "photographier un meurtre et survivre.";
-            case USURPATEUR -> "prendre le rôle d'un mort, puis gagner à sa place.";
             case AMANT -> {
                 GamePlayer mate = gp.soulmate() == null ? null : players.get(gp.soulmate());
                 yield "que ton âme sœur" + (mate == null ? "" : ", " + mate.name() + ",") + " survive à la soirée.";
@@ -1211,7 +1203,7 @@ public class Game {
         if (p != null && !expelled) {
             corpses.spawn(p.getLocation(), victim.uuid(),
                     announce ? "<dark_red>" + Glyphs.skull() + " " + victim.name() : null, blood);
-            if (cfg().getBoolean("indices.actifs", true) || hasUsurper()) {
+            if (cfg().getBoolean("indices.actifs", true) || byRole(Role.USURPATEUR) != null) {
                 corpses.makeSearchable(p.getLocation(), victim.uuid());
             }
             ambiance.death(p, announce, blood);
@@ -1288,64 +1280,32 @@ public class Game {
     }
 
     // ------------------------------------------------------------------
-    // Usurpateur : prendre le rôle d'un mort
+    // Usurpateur : apprendre le rôle d'un mort
     // ------------------------------------------------------------------
 
-    private boolean hasUsurper() {
-        for (GamePlayer gp : players.values()) {
-            if (gp.usurper()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** Clic droit sur un cadavre avec le masque : l'Usurpateur prend le rôle, le camp et le pouvoir du mort. */
-    public void usurp(GamePlayer gp, UUID victimId) {
+    /** Clic droit sur un cadavre avec le masque : l'Usurpateur apprend le rôle du mort (une fois, rechargeable au Marchand). */
+    public void learnRole(GamePlayer gp, UUID victimId) {
         Player p = gp.player();
         GamePlayer victim = players.get(victimId);
-        if (p == null || victim == null || victim == gp || !gp.usurper()) {
+        if (p == null || victim == null || victim == gp || gp.role() != Role.USURPATEUR) {
             return;
         }
-        if (gp.maskUsed()) {
+        if (gp.known().contains(victimId)) {
+            Msg.send(p, "<gray>Tu sais déjà que " + victim.name() + " était " + victim.role().displayName() + ".");
+            return;
+        }
+        if (gp.powerUsed()) {
             Msg.send(p, "<red>Ton masque a déjà servi.</red> <gray>Le Marchand peut le recharger (Deuxième usage).");
             return;
         }
-        Role taken = victim.role();
-        if (taken == Role.PARRAIN || taken == Role.USURPATEUR) {
-            Msg.send(p, "<red>Impossible de prendre la place de " + victim.name() + ".</red> <gray>Ton masque n'est pas utilisé.");
-            return;
-        }
-        channels.remove(gp.uuid());
-        removeRoleItems(p);
-        gp.maskUsed(true);
-        gp.takeRole(taken);
-        gp.known().addAll(victim.known());
-        gp.known().remove(gp.uuid());
-        gp.soulmate(victim.soulmate());
-        giveRoleItems(gp);
-        revealRole(gp);
-        if (cfg().getBoolean("fiche-role.active")) {
-            RoleSheet.give(this, gp);
-        }
+        gp.powerUsed(true);
+        gp.known().add(victimId);
+        String color = victim.camp().colorTag();
+        p.showTitle(Title.title(Msg.mm("<" + color + ">" + capitalize(victim.role().displayName())), Msg.mm("<gray>C'était le rôle de " + victim.name())));
+        Msg.send(p, "<gold>Ton masque te révèle que " + victim.name() + " était</gold> <" + color + ">" + victim.role().displayName()
+                + "</" + color + "> <gray>(" + victim.camp().displayName() + ").");
         p.playSound(p.getLocation(), Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 0.8f, 0.8f);
-        log.add(second, "L'Usurpateur (" + gp.name() + ") prend le rôle de <b>" + victim.name() + "</b> : " + taken.displayName() + ".");
-    }
-
-    /** Retire les objets du rôle actuel et l'ancienne fiche de rôle (le masque et la lampe torche restent). */
-    private void removeRoleItems(Player p) {
-        Set<String> roleItems = Set.of(Items.POISON_VERRE, Items.POISON_ASSIETTE, Items.PISTOLET, Items.PIEGE, Items.CLES_FERRARI,
-                Items.CORDE, Items.PASSE_PARTOUT, Items.CLE_CAVE, Items.INSIGNE, Items.CARNET, Items.ANTIDOTE, Items.SECATEUR,
-                Items.TALKIE, Items.APPAREIL_PHOTO, Items.ROSE);
-        for (ItemStack stack : p.getInventory().getContents()) {
-            if (stack == null) {
-                continue;
-            }
-            String id = Items.idOf(stack);
-            if (stack.getType() == Material.WRITTEN_BOOK || (id != null && roleItems.contains(id))) {
-                p.getInventory().remove(stack);
-            }
-        }
+        log.add(second, "L'Usurpateur (" + gp.name() + ") apprend le rôle de <b>" + victim.name() + "</b> : " + victim.role().displayName() + ".");
     }
 
     // ------------------------------------------------------------------

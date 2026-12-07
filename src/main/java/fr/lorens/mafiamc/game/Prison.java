@@ -229,7 +229,14 @@ public class Prison {
         return false;
     }
 
+    private final Map<UUID, Long> lastMove = new java.util.HashMap<>();
+
     private void move(Player p, Location to) {
+        long now = System.currentTimeMillis();
+        Long last = lastMove.put(p.getUniqueId(), now);
+        if (last != null && now - last < 700) {
+            return; // un même clic peut compter deux fois : on ne ressort pas aussitôt entré
+        }
         p.teleport(to);
         p.getWorld().playSound(to, Sound.BLOCK_IRON_DOOR_OPEN, 0.7f, 0.8f);
     }

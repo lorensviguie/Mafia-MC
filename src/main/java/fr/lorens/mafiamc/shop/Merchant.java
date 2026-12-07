@@ -31,7 +31,7 @@ public class Merchant {
                 "Le coup de feu s'entend partout, et le tireur brille."),
         DEUXIEME_USAGE("deuxieme-usage", Material.EXPERIENCE_BOTTLE, "Deuxième usage",
                 "Recharge ton pouvoir à usage unique",
-                "(poison, coupure, piège, antidote, passe-partout, descente…)."),
+                "(poison, coupure, piège, antidote, masque, descente…)."),
         LAMPE("lampe-torche", Material.LANTERN, "Lampe torche",
                 "Tiens-la en main pour éclairer", "autour de toi dans le noir."),
         GILET("gilet", Material.LEATHER_CHESTPLATE, "Gilet pare-balles",
@@ -66,7 +66,7 @@ public class Merchant {
 
     /** Rôles dont le pouvoir s'utilise une fois, et qu'on peut recharger. */
     private static final List<Role> RECHARGEABLE = List.of(Role.FEMME, Role.CUISINIER, Role.NEVEU, Role.CHAUFFEUR,
-            Role.GARDE, Role.MEDECIN, Role.AGENT, Role.JARDINIER);
+            Role.GARDE, Role.MEDECIN, Role.AGENT, Role.JARDINIER, Role.USURPATEUR);
 
     /** Rôles qui tuent déjà (option « tueurs » du revolver). */
     private static final List<Role> KILLERS = List.of(Role.FEMME, Role.CUISINIER, Role.NEVEU, Role.CHAUFFEUR,
@@ -234,12 +234,6 @@ public class Merchant {
                 }
             }
             case DEUXIEME_USAGE -> {
-                if (gp.usurper() && gp.maskUsed()) {
-                    break; // recharge le masque de l'Usurpateur
-                }
-                if (gp.role() == Role.USURPATEUR) {
-                    return "Ton pouvoir est encore prêt";
-                }
                 if (!RECHARGEABLE.contains(gp.role())) {
                     return "Ton rôle n'a pas de pouvoir à usage unique";
                 }
@@ -324,11 +318,6 @@ public class Merchant {
 
     private void recharge(GamePlayer gp) {
         Player p = gp.player();
-        if (gp.usurper() && gp.maskUsed()) {
-            gp.maskUsed(false);
-            Msg.send(p, "<green>Ton masque est rechargé</green> <gray>: tu peux prendre le rôle d'un autre mort.");
-            return;
-        }
         switch (gp.role()) {
             case JARDINIER -> gp.addBonusUse();
             case NEVEU -> {

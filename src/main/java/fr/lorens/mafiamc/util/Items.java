@@ -91,7 +91,7 @@ public final class Items {
             case PASSE_CAVE -> item(id, Material.TRIPWIRE_HOOK, "Passe pour la cave",
                     "Clic droit : la porte de la cave s'ouvre", "pour toi seul pendant quelques instants.");
             case MASQUE -> item(id, Material.NAME_TAG, "Masque de l'Usurpateur",
-                    "Clic droit sur un cadavre : tu prends", "le rôle du mort (une fois).");
+                    "Clic droit sur un cadavre : tu apprends", "le rôle du mort (une fois).");
             case ROSE -> item(id, Material.POPPY, "Rose rouge",
                     "Clic droit sur ton âme sœur : elle échappera", "à la prochaine mort (une fois).");
             case VERRE_TOAST -> item(id, Material.HONEY_BOTTLE, "Verre du toast final",
