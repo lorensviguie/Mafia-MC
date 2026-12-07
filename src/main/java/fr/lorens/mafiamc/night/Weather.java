@@ -16,19 +16,19 @@ import java.util.Random;
  * Météo de la soirée, tirée au hasard au début de chaque partie. Elle ne change la vue que dehors
  * (sous le ciel), par-dessus la nuit simplifiée :
  * <ul>
- *   <li><b>orage</b> : pluie et tonnerre ; dehors on voit comme d'habitude, et chaque éclair illumine tout
- *       pendant un court instant ;</li>
+ *   <li><b>orage</b> : pluie et tonnerre ; dehors, chaque éclair enlève l'Obscurité
+ *       un court instant si {@code meteo.enleve-obscurite} ;</li>
  *   <li><b>brouillard</b> : dehors, plus de vision nocturne : on ne voit que ce qui est éclairé, dans la brume ;</li>
- *   <li><b>pleine lune</b> : dehors, plus d'Obscurité : on voit loin, comme en plein jour.</li>
+ *   <li><b>pleine lune</b> : belle lune ; dehors, plus d'Obscurité si {@code meteo.enleve-obscurite}.</li>
  * </ul>
  * Dans la villa et les bâtiments, rien ne change.
  */
 public class Weather {
 
     public enum Kind {
-        ORAGE("orage", "Orage", "<dark_aqua>Un orage gronde sur les Andes.</dark_aqua> <gray>Dehors, chaque éclair illumine tout un instant."),
+        ORAGE("orage", "Orage", "<dark_aqua>Un orage gronde sur les Andes.</dark_aqua> <gray>Les éclairs tombent au loin."),
         BROUILLARD("brouillard", "Brouillard", "<gray>Un épais brouillard monte des vignes.</gray> <dark_gray>Dehors, on ne voit que ce qui est éclairé."),
-        PLEINE_LUNE("pleine-lune", "Pleine lune", "<white>C'est la pleine lune.</white> <gray>Dehors, on y voit loin… et on est vu de loin.");
+        PLEINE_LUNE("pleine-lune", "Pleine lune", "<white>C'est la pleine lune.</white> <gray>Elle éclaire tout le domaine.");
 
         private final String key;
         private final String label;
@@ -207,6 +207,10 @@ public class Weather {
     /** Ce que la météo fait à la vue de ce joueur (appelé par la nuit chaque seconde). */
     public Vision vision(Player p) {
         if (kind == null || p == null || !outside(p)) {
+            return Vision.NORMAL;
+        }
+        // Par défaut, l'Obscurité reste toute la soirée : ni la lune ni les éclairs ne l'enlèvent.
+        if (kind != Kind.BROUILLARD && !cfg().getBoolean("enleve-obscurite", false)) {
             return Vision.NORMAL;
         }
         return switch (kind) {
