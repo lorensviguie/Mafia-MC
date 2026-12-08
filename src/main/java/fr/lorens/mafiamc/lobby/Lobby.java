@@ -3,7 +3,10 @@ package fr.lorens.mafiamc.lobby;
 import fr.lorens.mafiamc.MafiaPlugin;
 import fr.lorens.mafiamc.game.Game;
 import fr.lorens.mafiamc.util.Msg;
+import fr.lorens.mafiamc.pack.Glyphs;
 import net.kyori.adventure.bossbar.BossBar;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.sound.SoundStop;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.title.Title;
@@ -23,7 +26,9 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -42,6 +47,11 @@ public class Lobby {
     private final NamespacedKey key;
     private final BossBar bar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
     private final Set<UUID> viewers = new HashSet<>();
+    /** Musique de la salle : la valse sicilienne du pack, et sa durée en secondes (voir tools/pack/sounds.py). */
+    private static final Key MUSIC = Key.key("mafia", "musique.diner");
+    private static final int MUSIC_LENGTH = 51;
+    /** Pour chaque joueur qui entend la musique : tick où elle recommence. */
+    private final Map<UUID, Integer> music = new HashMap<>();
     private BukkitTask task;
 
     /** Secondes restantes avant le lancement, ou -1 s'il n'y a pas de compte à rebours. */
@@ -74,6 +84,13 @@ public class Lobby {
             }
         }
         viewers.clear();
+        for (UUID uuid : music.keySet()) {
+            Player p = Bukkit.getPlayer(uuid);
+            if (p != null) {
+                p.stopSound(SoundStop.named(MUSIC));
+            }
+        }
+        music.clear();
     }
 
     private boolean opt(String path) {
@@ -252,6 +269,7 @@ public class Lobby {
     }
 
     private void tick() {
+        updateMusic();
         if (game.state() != Game.State.LOBBY) {
             countdown = -1;
             updateBar();
@@ -292,6 +310,29 @@ public class Lobby {
             countdown--;
         }
         updateBar();
+    }
+
+    /** La musique d'attente, en boucle, pour ceux qui sont dans la salle et pas en partie. */
+    private void updateMusic() {
+        Location room = game.arena().point("lobby");
+        boolean on = room != null && Glyphs.enabled() && plugin.getConfig().getBoolean("lobby.musique", true)
+                && plugin.getConfig().getBoolean("ambiance.sons", true);
+        int now = Bukkit.getCurrentTick();
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            UUID id = p.getUniqueId();
+            boolean waiting = on && (game.state() == Game.State.LOBBY || game.get(p) == null)
+                    && game.arena().near(p.getLocation(), room, 40) && p.hasResourcePack();
+            if (!waiting) {
+                if (music.remove(id) != null) {
+                    p.stopSound(SoundStop.named(MUSIC));
+                }
+            } else if (now >= music.getOrDefault(id, 0)) {
+                music.put(id, now + MUSIC_LENGTH * 20);
+                p.stopSound(SoundStop.source(net.kyori.adventure.sound.Sound.Source.MUSIC)); // coupe la musique de Minecraft
+                p.playSound(net.kyori.adventure.sound.Sound.sound(MUSIC, net.kyori.adventure.sound.Sound.Source.RECORD,
+                        (float) plugin.getConfig().getDouble("lobby.volume-musique", 0.4), 1f), net.kyori.adventure.sound.Sound.Emitter.self());
+            }
+        }
     }
 
     private int seatedOnline() {
@@ -367,5 +408,6 @@ public class Lobby {
 
     public void forget(Player p) {
         viewers.remove(p.getUniqueId());
+        music.remove(p.getUniqueId());
     }
 }

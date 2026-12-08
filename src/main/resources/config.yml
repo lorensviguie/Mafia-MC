@@ -38,6 +38,9 @@ lobby:
   compte-a-rebours-complet: 10
   # Compte à rebours quand un admin lance avec /mafia start ou l'horloge (0 = tout de suite).
   compte-a-rebours-admin: 5
+  # Musique en boucle dans la salle (valse sicilienne), et son volume de 0 à 1.
+  musique: true
+  volume-musique: 0.4
 
 # Fiche de rôle : un livre qui explique son rôle, son objectif, ses objets et ce qu'on sait.
 fiche-role:
