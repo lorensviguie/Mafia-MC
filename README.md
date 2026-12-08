@@ -39,11 +39,11 @@ et tous les bruits sont composés par `tools/pack/sounds.py` (synthèse, aucun s
 
 | Moment | Ce qu'on entend et voit |
 |---|---|
-| Salle d'attente | valse sicilienne en boucle (`lobby.musique`) |
-| Apéritif et dessert | lounge jazz (contrebasse, piano électrique, balais) |
-| Entrée et plat | valse sicilienne (guitare, mandoline en trémolo, cordes) |
-| Départ, coupure de courant | battements de cœur et cordes dissonantes |
-| Dans chaque pièce | brouhaha à la salle à manger et au bar ; pendule du hall ; friture en cuisine ; gouttes dans la cave ; feu au salon, au fumoir, à la bibliothèque et au bureau ; grillons et lucioles dehors ; vent dans les vignes |
+| Salle d'attente | sept morceaux tirés au hasard, jamais deux fois le même de suite (`lobby.musique`) |
+| Apéritif, entrée, plat, dessert | trois morceaux par moment : lounge, bossa et swing ; valse, sérénade et tarentelle ; tango et jazz noir ; nocturne au piano |
+| Départ, coupure de courant | suspense, battements de cœur et cordes dissonantes |
+| Pièces à ambiance | la musique s'y tait ; un autre morceau commence quand on en ressort |
+| Dans chaque pièce | brouhaha à la salle à manger, au bar et au casino ; cuves de la bodega ; pendule du hall ; friture en cuisine ; gouttes dans la cave ; feu au salon, au fumoir, à la bibliothèque et au bureau ; grillons et lucioles dehors ; vent dans les vignes |
 | Events | cloche du dîner, verres qui trinquent (toasts), coup de théâtre et éclaboussure à chaque mort, courant qui saute puis revient, sirènes de la descente de police |
 | Dessert | un orage éclate (pluie, éclairs au loin, sans dégâts), si la météo aléatoire est désactivée |
 | Révélation | montée orchestrale finale |

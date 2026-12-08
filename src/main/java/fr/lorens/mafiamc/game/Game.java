@@ -120,6 +120,7 @@ public class Game {
     private final VineyardRevolver vineyardRevolver = new VineyardRevolver(this);
     private final Finds finds = new Finds(this);
     private final Bar bar = new Bar(this);
+    private final fr.lorens.mafiamc.villa.VillaPaintings paintings = new fr.lorens.mafiamc.villa.VillaPaintings();
     private final Casino casino = new Casino(this);
     private final Riddles riddles = new Riddles(this);
     private final Cameras cameras;
@@ -333,6 +334,7 @@ public class Game {
         bar.clear();
         riddles.clear();
         casino.start();
+        paintings.hang(plugin, arena);
         manorMap.start();
 
         bossBar = BossBar.bossBar(Component.text("Le Repas de la Mafia"), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
@@ -1899,6 +1901,7 @@ public class Game {
         vineyardRevolver.clear();
         finds.clear();
         casino.clear();
+        paintings.clear();
         riddles.clear();
         if (hud != null) {
             hud.stop();

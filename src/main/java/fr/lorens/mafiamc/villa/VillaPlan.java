@@ -65,9 +65,20 @@ public final class VillaPlan {
     private final Random random = new Random(1987);
     private final int[] ground = new int[(MAX_X - MIN_X + 1) * (MAX_Z - MIN_Z + 1)];
 
+    /** Pied de chaque olivier (x, y, z) et coins de chaque tableau, pour {@link VillaStyle}. */
+    final List<int[]> olives = new ArrayList<>();
+    final List<int[]> frames = new ArrayList<>();
+    /** Vrais tableaux à accrocher pendant la partie. */
+    final List<VillaStyle.Painting> paintings = new ArrayList<>();
+
     public static VillaPlan create() {
+        return create(true);
+    }
+
+    /** @param styled avec l'habillage de {@link VillaStyle} ; sans, c'est le domaine tel qu'il était construit avant. */
+    static VillaPlan create(boolean styled) {
         VillaPlan plan = new VillaPlan();
-        plan.build();
+        plan.build(styled);
         return plan;
     }
 
@@ -88,7 +99,8 @@ public final class VillaPlan {
         return v;
     }
 
-    private void build() {
+    private void build(boolean styled) {
+        VillaStyle style = new VillaStyle(this);
         terrain();
         mountains();
         stairways();
@@ -98,8 +110,15 @@ public final class VillaPlan {
         upperLevel();
         tunnels();
         layout();
+        if (styled) {
+            style.structure();
+        }
         lighting();
         embellish();
+        if (styled) {
+            style.garden();
+            paintings.addAll(style.paintings());
+        }
         v.connect();
     }
 
@@ -208,6 +227,7 @@ public final class VillaPlan {
                 {"orange_terracotta", "yellow_terracotta", "red_terracotta", "brown_terracotta"},
                 {"blue_terracotta", "cyan_terracotta", "white_terracotta", "black_terracotta"},
                 {"purple_terracotta", "magenta_terracotta", "pink_terracotta", "white_terracotta"}};
+        frames.add(new int[]{x1, y1, z1, x2, y2, z2});
         String[] t = themes[random.nextInt(themes.length)];
         for (int y = y1; y <= y2; y++) {
             for (int z = z1; z <= z2; z++) {
@@ -403,6 +423,7 @@ public final class VillaPlan {
     }
 
     private void olive(int x, int y, int z) {
+        olives.add(new int[]{x, y, z});
         fill(x, y, z, x, y + 2, z, log("oak_log", 'y'));
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
@@ -2001,7 +2022,7 @@ public final class VillaPlan {
         return true;
     }
 
-    private boolean onGrass(int x, int z, int y) {
+    boolean onGrass(int x, int z, int y) {
         return get(x, y, z).startsWith("grass_block") && isAir(x, y + 1, z) && isAir(x, y + 2, z) && !inStairAxis(x, z);
     }
 

@@ -155,6 +155,19 @@ public final class VillaBuilder {
                 }
             }
         }
+        // L'habillage : tout ce qui change entre le plan nu et le plan habillé
+        Voxels bare = VillaPlan.create(false).voxels();
+        for (int i = 0; i < v.volume(); i++) {
+            if (bare.palette().get(bare.raw(i)).equals(v.palette().get(v.raw(i)))) {
+                continue;
+            }
+            Block b = world.getBlockAt(origin.getBlockX() + v.minX + i % v.sizeX, origin.getBlockY() + v.minY + i / (v.sizeX * v.sizeZ),
+                    origin.getBlockZ() + v.minZ + (i / v.sizeX) % v.sizeZ);
+            if (!b.getBlockData().equals(palette[v.raw(i)])) {
+                b.setBlockData(palette[v.raw(i)], false);
+                changed++;
+            }
+        }
         // Fleurs, haies et vigne vierge : seulement là où il n'y a rien
         for (VillaPlan.Extra e : plan.extras) {
             Block b = world.getBlockAt(origin.getBlockX() + e.x(), origin.getBlockY() + e.y(), origin.getBlockZ() + e.z());

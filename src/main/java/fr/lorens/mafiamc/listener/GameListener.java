@@ -101,6 +101,14 @@ public class GameListener implements Listener {
         }
     }
 
+    /** Les tableaux ne se décrochent pas. */
+    @EventHandler
+    public void onPaintingBreak(org.bukkit.event.hanging.HangingBreakEvent event) {
+        if (event.getEntity().getScoreboardTags().contains(fr.lorens.mafiamc.villa.VillaPaintings.TAG)) {
+            event.setCancelled(true);
+        }
+    }
+
     /** Clic droit sur le Marchand : sa boutique. */
     @EventHandler(priority = EventPriority.HIGH)
     public void onMerchant(PlayerInteractEntityEvent event) {
