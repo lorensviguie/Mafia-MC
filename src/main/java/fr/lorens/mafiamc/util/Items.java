@@ -1,5 +1,6 @@
 package fr.lorens.mafiamc.util;
 
+import fr.lorens.mafiamc.arena.Passage;
 import fr.lorens.mafiamc.pack.Models;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -27,6 +28,8 @@ public final class Items {
     public static final String INSIGNE = "insigne";
     public static final String CARNET = "carnet";
     public static final String CLE_ANCIENNE = "cle-ancienne";
+    /** Préfixe des clés de passage : il est suivi de l'id du passage. */
+    public static final String CLE_PASSAGE = "cle-passage:";
     public static final String LAMPE_TORCHE = "lampe-torche";
     public static final String ANTIDOTE = "antidote";
     public static final String SECATEUR = "secateur";
@@ -139,8 +142,21 @@ public final class Items {
         };
     }
 
+    /** La clé d'un seul passage secret. */
+    public static ItemStack passageKey(Passage passage) {
+        return item(passageKeyId(passage), Material.TRIAL_KEY, "Clé de passage secret",
+                "Ouvre " + passage.displayName() + ".", "Garde-la sur toi : clic droit près de l'entrée.");
+    }
+
+    public static String passageKeyId(Passage passage) {
+        return CLE_PASSAGE + passage.id();
+    }
+
     /** Sprite du resource pack pour chaque objet de rôle. */
     private static String model(String id) {
+        if (id.startsWith(CLE_PASSAGE)) {
+            return "antique_key";
+        }
         return switch (id) {
             case POISON_VERRE -> "poison_vial";
             case POISON_ASSIETTE -> "chef_poison";

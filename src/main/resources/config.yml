@@ -175,7 +175,7 @@ guidage:
 
 passages:
   # Qui connaît chaque passage secret dès le début (en plus du Garde du corps, qui les connaît tous,
-  # et de celui qui trouve la clé ancienne). Noms des rôles comme dans la section composition.
+  # de celui qui trouve la clé ancienne et de ceux qui portent la clé du passage). Noms des rôles comme dans la section composition.
   acces:
     # La salle secrète du registre : le conseiller de la famille connaît la maison.
     # Le Comptable (Traître) et l'Agent infiltré (Police) connaissent les trois passages.
@@ -188,6 +188,10 @@ passages:
   vitesse: 2
   # Le mécanisme grince des deux côtés quand quelqu'un passe : on l'entend dans la pièce.
   bruit: true
+  # Une clé ramassable pour chaque passage secret, cachée dans une pièce au hasard à chaque soirée.
+  cles: true
+  # Quand quelqu'un qui a l'accès prend un passage, tout le monde peut le prendre pendant ce temps (secondes, 0 = jamais).
+  ouvert-apres-usage: 5
 
 actions:
   # Une action qui tue, sabote ou vole doit être tenue seul dans la pièce pendant ce temps.
@@ -313,7 +317,7 @@ marchand:
     revolver: {prix: 10, max: 1, stock: 2}
     deuxieme-usage: {prix: 7, max: 1, stock: 0}
     lampe-torche: {prix: 3, max: 2, stock: 0}
-    gilet: {prix: 4, max: 1, stock: 0}
+    gilet: {prix: 8, max: 1, stock: 0}
     pot-de-vin: {prix: 3, max: 1, stock: 0}
     passe-cave: {prix: 2, max: 1, stock: 0}
     telephone: {prix: 5, max: 1, stock: 1}

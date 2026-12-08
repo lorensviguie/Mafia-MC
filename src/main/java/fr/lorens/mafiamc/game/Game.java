@@ -70,6 +70,8 @@ public class Game {
     private boolean caveOpen;    // une fois ouverts, la cave et le fumoir le restent
     private boolean fumoirOpen;
     private int passagesOpenUntil;
+    /** Passages laissés ouverts par quelqu'un qui vient de les prendre : id → tick de fermeture. */
+    private final Map<String, Integer> passagesLeftOpen = new HashMap<>();
 
     // Toasts à venir : seconde -> nom du toast
     private final Map<Integer, String> drinks = new HashMap<>();
@@ -357,6 +359,7 @@ public class Game {
         caveOpen = false;
         fumoirOpen = false;
         passagesOpenUntil = 0;
+        passagesLeftOpen.clear();
         drinks.clear();
         platePoisonSecond = t("deroule.service-plat") + t("deroule.rassemblement");
         blackoutUntil = 0;
@@ -1089,10 +1092,27 @@ public class Game {
         return false;
     }
 
-    /** Garde du corps, clé ancienne, passages ouverts à tous, ou rôle qui connaît ce passage (passages.acces). */
+    /** Le joueur a son propre accès, ou le passage est ouvert à tous en ce moment. */
     public boolean canUsePassage(GamePlayer gp, Passage passage) {
-        return gp.hasAncientKey() || passagesOpenUntil > second || knowsPassage(gp, passage)
-                || finds.opensPassage(gp, passage);
+        return passagesOpenUntil > second || passagesLeftOpen.getOrDefault(passage.id(), 0) > Bukkit.getCurrentTick()
+                || ownsPassage(gp, passage);
+    }
+
+    /** Accès personnel : rôle qui connaît ce passage (passages.acces), clé ancienne, clé de ce passage, registre percé. */
+    private boolean ownsPassage(GamePlayer gp, Passage passage) {
+        return gp.hasAncientKey() || knowsPassage(gp, passage) || finds.opensPassage(gp, passage)
+                || Finds.carries(gp, Items.passageKeyId(passage));
+    }
+
+    /**
+     * Un joueur vient de prendre ce passage : s'il y a son propre accès, n'importe qui peut le suivre quelques secondes.
+     * Ceux qui en profitent ne prolongent pas l'ouverture.
+     */
+    void passageUsed(GamePlayer gp, Passage passage) {
+        int seconds = cfg().getInt("passages.ouvert-apres-usage", 5);
+        if (seconds > 0 && ownsPassage(gp, passage)) {
+            passagesLeftOpen.put(passage.id(), Bukkit.getCurrentTick() + seconds * 20);
+        }
     }
 
     /** Le rôle connaît ce passage depuis le début de la partie. */

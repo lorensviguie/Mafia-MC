@@ -77,6 +77,9 @@ public class Powers {
             case Items.VERRE_TOAST -> game.raiseToast(gp);
             case Items.DERNIERE_BALLE -> Msg.send(p, "<gray>Pendant le toast final : clic droit sur le Parrain.");
             default -> {
+                if (item.startsWith(Items.CLE_PASSAGE)) {
+                    Msg.send(p, "<gray>Garde cette clé sur toi et fais un clic droit près de l'entrée de son passage.");
+                }
             }
         }
     }
@@ -670,39 +673,25 @@ public class Powers {
         double r = game.cfg().getDouble("actions.rayon-interaction");
 
         // Passages secrets
-        for (Passage passage : arena().passages().values()) {
-            if (!passage.complete()) {
-                continue;
-            }
-            Location dest = null;
-            boolean leaving = false;
-            if (arena().near(loc, passage.doorA(), r)) {
-                dest = passage.insideA();
-            } else if (arena().near(loc, passage.doorB(), r)) {
-                dest = passage.insideB();
-            } else if (arena().near(loc, passage.insideA(), r)) {
-                dest = passage.doorA();
-                leaving = true;
-            } else if (arena().near(loc, passage.insideB(), r)) {
-                dest = passage.doorB();
-                leaving = true;
-            }
-            if (dest != null) {
-                // On peut toujours ressortir, même si les passages se sont refermés derrière soi.
-                if (leaving || game.canUsePassage(gp, passage)) {
-                    // Le mécanisme grince des deux côtés : ceux qui sont dans la pièce l'entendent.
-                    if (game.cfg().getBoolean("passages.bruit", true)) {
-                        loc.getWorld().playSound(loc, Sound.BLOCK_GRINDSTONE_USE, 0.7f, 0.5f);
-                        dest.getWorld().playSound(dest, Sound.BLOCK_GRINDSTONE_USE, 0.7f, 0.5f);
-                    }
-                    p.teleport(dest);
-                    p.playSound(dest, Sound.BLOCK_WOODEN_DOOR_OPEN, 0.6f, 0.5f);
-                } else {
-                    Msg.send(p, "<gray>Ce mur sonne creux… C'est " + passage.displayName()
-                            + ". Il faudrait la clé ancienne, ou quelqu'un qui connaît la maison.");
+        Arena.Crossing crossing = arena().crossing(loc, r);
+        if (crossing != null) {
+            Passage passage = crossing.passage();
+            Location dest = crossing.dest();
+            // De l'intérieur, tout le monde peut ressortir, même sans accès.
+            if (crossing.leaving() || game.canUsePassage(gp, passage)) {
+                // Le mécanisme grince des deux côtés : ceux qui sont dans la pièce l'entendent.
+                if (game.cfg().getBoolean("passages.bruit", true)) {
+                    loc.getWorld().playSound(loc, Sound.BLOCK_GRINDSTONE_USE, 0.7f, 0.5f);
+                    dest.getWorld().playSound(dest, Sound.BLOCK_GRINDSTONE_USE, 0.7f, 0.5f);
                 }
-                return true;
+                p.teleport(dest);
+                p.playSound(dest, Sound.BLOCK_WOODEN_DOOR_OPEN, 0.6f, 0.5f);
+                game.passageUsed(gp, passage);
+            } else {
+                Msg.send(p, "<gray>Ce mur sonne creux… C'est " + passage.displayName()
+                        + ". Il faudrait sa clé, la clé ancienne, ou suivre quelqu'un qui connaît la maison.");
             }
+            return true;
         }
 
         // Prison : la grille de la cave et le couloir (Soldat)
