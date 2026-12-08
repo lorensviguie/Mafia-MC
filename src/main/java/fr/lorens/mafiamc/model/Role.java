@@ -24,7 +24,7 @@ public enum Role {
     COMPTABLE(Camp.TRAITRES, "le Comptable",
             "Tu connais les autres Traîtres et les passages secrets. Aide-les à tuer le Parrain."),
     NEVEU(Camp.TRAITRES, "le Neveu",
-            "Dans la cave, après l'apéritif, coupe le courant puis abats un invité dans la même pièce que toi."),
+            "Seul dans la cave, fais un clic droit avec ton pistolet pour couper le courant, puis profite du noir pour abattre un invité (une balle)."),
     CHAUFFEUR(Camp.TRAITRES, "le Garagiste",
             "Au garage, pendant l'entrée ou le plat, piège la Ferrari, puis donne les clés à un invité (clic droit) : il est obligé d'aller la déplacer, et elle explose."),
     JARDINIER(Camp.TRAITRES, "le Jardinier",

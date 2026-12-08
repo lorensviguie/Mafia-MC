@@ -347,6 +347,11 @@ regles:
   fantomes-spectateurs: true
   # Annoncer les morts à tout le monde (nom et pièce, sans la cause).
   annoncer-les-morts: true
+  # La mort n'est annoncée que quand un invité (pas le tueur) voit le corps, à cette distance max (blocs ; 3 pendant la coupure).
+  cadavre-a-decouvrir: true
+  distance-decouverte: 8
+  # La soirée s'arrête dès que le Parrain meurt.
+  fin-si-parrain-meurt: true
   # Le Cambrioleur doit être au hall d'entrée à la fin pour "repartir" avec le butin.
   cambrioleur-doit-etre-au-hall: true
 

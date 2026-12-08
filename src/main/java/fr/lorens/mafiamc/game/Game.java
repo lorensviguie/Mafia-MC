@@ -67,6 +67,11 @@ public class Game {
     private BossBar bossBar;
 
     // Ouvertures temporaires (seconde de fin)
+    /** Un mort que personne, à part son tueur, n'a encore vu. */
+    private record HiddenBody(GamePlayer victim, UUID killer, Location at, Room room) {
+    }
+
+    private final Map<UUID, HiddenBody> hiddenBodies = new HashMap<>();
     private boolean caveOpen;    // une fois ouverts, la cave et le fumoir le restent
     private boolean fumoirOpen;
     private int passagesOpenUntil;
@@ -360,6 +365,7 @@ public class Game {
         fumoirOpen = false;
         passagesOpenUntil = 0;
         passagesLeftOpen.clear();
+        hiddenBodies.clear();
         drinks.clear();
         platePoisonSecond = t("deroule.service-plat") + t("deroule.rassemblement");
         blackoutUntil = 0;
@@ -558,6 +564,7 @@ public class Game {
         tickChannels();
         tickDrinks();
         tickSpecial();
+        tickBodies();
         prison.secondTick();
         weather.secondTick();
         cameras.secondTick();
@@ -1237,23 +1244,74 @@ public class Game {
         boolean announce = !silent && cfg().getBoolean("regles.annoncer-les-morts");
         boolean expelled = cause.startsWith("expulsé");
         boolean blood = !cause.contains("empoisonn") && !cause.contains("étrangl");
+        // La mort n'est annoncée que quand quelqu'un d'autre que le tueur trouve le corps.
+        boolean hidden = announce && p != null && !expelled && cfg().getBoolean("regles.cadavre-a-decouvrir", true);
+        if (hidden) {
+            hiddenBodies.put(victim.uuid(), new HiddenBody(victim, killer == null ? null : killer.uuid(), p.getLocation(), room));
+        }
         if (p != null && !expelled) {
             corpses.spawn(p.getLocation(), victim.uuid(),
-                    announce ? "<dark_red>" + Glyphs.skull() + " " + victim.name() : null, blood);
+                    announce && !hidden ? bodyLabel(victim) : null, blood);
             if (cfg().getBoolean("indices.actifs", true) || byRole(Role.USURPATEUR) != null || byRole(Role.LEGISTE) != null || finds.treasure()) {
                 corpses.makeSearchable(p.getLocation(), victim.uuid());
             }
-            ambiance.death(p, announce, blood);
+            ambiance.death(p, announce && !hidden, blood);
         }
         if (p != null) {
             p.showTitle(Title.title(Msg.mm("<dark_red>Tu es mort"), Msg.mm("<gray>" + capitalize(cause))));
             p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_DEATH, 1f, 1f);
             makeGhost(p);
         }
-        if (announce) {
-            broadcast("<dark_red>" + Glyphs.skull() + " " + victim.name() + "</dark_red> a été retrouvé mort"
-                    + (room == null ? "." : " dans " + room.displayName() + "."));
+        if (announce && !hidden) {
+            announceDeath(victim, room);
         }
+        if (victim.role() == Role.PARRAIN && cfg().getBoolean("regles.fin-si-parrain-meurt", true)) {
+            // Au tick suivant : l'action qui vient de le tuer se termine d'abord.
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (running() && victim.status() == GamePlayer.Status.DEAD && get(victim.uuid()) == victim) {
+                    broadcast("<dark_red><b>Le Parrain est mort !</b></dark_red> <gray>La soirée s'arrête là.");
+                    end();
+                }
+            });
+        }
+    }
+
+    private static String bodyLabel(GamePlayer victim) {
+        return "<dark_red>" + Glyphs.skull() + " " + victim.name();
+    }
+
+    private void announceDeath(GamePlayer victim, Room room) {
+        broadcast(bodyLabel(victim) + "</dark_red> a été retrouvé mort" + (room == null ? "." : " dans " + room.displayName() + "."));
+    }
+
+    /** Les corps pas encore découverts : le premier invité qui en voit un donne l'alerte (jamais le tueur). */
+    private void tickBodies() {
+        if (hiddenBodies.isEmpty()) {
+            return;
+        }
+        double radius = blackout() ? 3 : cfg().getDouble("regles.distance-decouverte", 8);
+        for (HiddenBody body : new ArrayList<>(hiddenBodies.values())) {
+            for (GamePlayer gp : alive()) {
+                if (!cameras.watching(gp.uuid()) && !prison.jailed(gp) && arena.near(gp.player().getLocation(), body.at(), radius)
+                        && gp.player().hasLineOfSight(body.at().clone().add(0, 0.6, 0)) && discover(gp, body.victim().uuid())) {
+                    break;
+                }
+            }
+        }
+    }
+
+    /** Cet invité voit le corps. @return true si l'alerte est donnée. */
+    public boolean discover(GamePlayer gp, UUID victimId) {
+        HiddenBody body = hiddenBodies.get(victimId);
+        if (body == null || gp.uuid().equals(body.killer())) {
+            return false;
+        }
+        hiddenBodies.remove(victimId);
+        corpses.label(body.at(), victimId, bodyLabel(body.victim()));
+        ambiance.death(null, true, false);
+        announceDeath(body.victim(), body.room());
+        log.add(second, gp.name() + " découvre le corps de <b>" + body.victim().name() + "</b>.");
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -1325,6 +1383,7 @@ public class Game {
             return;
         }
         corpses.remove(victimId);
+        hiddenBodies.remove(victimId);
         victim.status(GamePlayer.Status.ALIVE);
         victim.mission(null);
         v.setSpectatorTarget(null);
@@ -1382,15 +1441,19 @@ public class Game {
         if (p == null || victim == null || victim == gp || !cfg().getBoolean("indices.actifs", true)) {
             return;
         }
-        if (!gp.searchedBodies().add(victimId)) {
-            Msg.send(p, "<gray>Tu as déjà fouillé le corps de " + victim.name() + ".");
-            return;
-        }
         GameLog.Kill kill = null;
         for (GameLog.Kill k : log.kills()) {
             if (k.victim().equals(victimId)) {
                 kill = k;
             }
+        }
+        if (kill != null && gp.uuid().equals(kill.killer())) {
+            p.sendActionBar(Msg.mm("<gray>Tu sais déjà comment " + victim.name() + " est mort… Éloigne-toi avant qu'on te voie."));
+            return;
+        }
+        if (!gp.searchedBodies().add(victimId)) {
+            Msg.send(p, "<gray>Tu as déjà fouillé le corps de " + victim.name() + ".");
+            return;
         }
         Clue clue = Clue.fromCause(kill == null ? null : kill.cause());
         gp.addClue();

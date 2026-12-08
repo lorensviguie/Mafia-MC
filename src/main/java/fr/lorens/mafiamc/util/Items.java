@@ -75,7 +75,8 @@ public final class Items {
             case POISON_ASSIETTE -> item(id, Material.BOWL, "Poison du chef",
                     "En cuisine, avant le plat principal.", "Clic droit pour empoisonner une assiette.");
             case PISTOLET -> item(id, Material.IRON_NUGGET, "Pistolet",
-                    "Dans la cave : clic droit pour couper le courant.", "Pendant la coupure : clic droit sur un joueur.");
+                    "1. Seul dans la cave : clic droit et reste 5 s,", "le courant se coupe.",
+                    "2. Dans le noir : clic droit sur un invité", "qui est dans la même pièce que toi.");
             case PIEGE -> item(id, Material.REDSTONE, "Explosif",
                     "Au garage, pendant l'entrée ou le plat.", "Clic droit pour piéger la Ferrari.");
             case CLES_FERRARI -> item(id, Material.TRIPWIRE_HOOK, "Clés de la Ferrari",
