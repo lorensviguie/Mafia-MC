@@ -65,9 +65,11 @@ public final class RoleSheet {
 
         String hours = hours(game, gp);
         String chat = game.secretChat().help(gp);
-        if (hours != null || chat != null) {
-            pages.add(Msg.mm((hours == null ? "" : "<" + c + "><b>TES HORAIRES</b>\n\n<black>" + hours + "\n\n")
-                    + (chat == null ? "" : "<dark_red><b>CHAT SECRET</b></dark_red>\n\n<black>" + chat)));
+        if (hours != null) {
+            pages.add(Msg.mm("<" + c + "><b>TES HORAIRES</b>\n\n<black>" + hours));
+        }
+        if (chat != null) {
+            pages.add(Msg.mm("<dark_red><b>CHAT SECRET</b></dark_red>\n\n<black>" + chat));
         }
         if (role == Role.PARRAIN && game.t("roles.parrain.exposes") > 0) {
             pages.add(Msg.mm("<" + c + "><b>TES EXPOSÉS</b>\n\n<black>Sois présent à un <b>event obligatoire</b> (toast, entrée, plat, dessert) : "
@@ -105,11 +107,11 @@ public final class RoleSheet {
         }
         pages.add(Msg.mm(knows.toString()));
 
-        // Le programme de la soirée, par pages de 5
+        // Le programme de la soirée, par pages de 4
         List<Game.TimedEvent> events = game.schedule();
-        for (int i = 0; i < events.size(); i += 5) {
+        for (int i = 0; i < events.size(); i += 4) {
             StringBuilder program = new StringBuilder("<dark_gray><b>LE PROGRAMME</b>\n<dark_gray>(heure à droite de l'écran)\n");
-            for (Game.TimedEvent e : events.subList(i, Math.min(events.size(), i + 5))) {
+            for (Game.TimedEvent e : events.subList(i, Math.min(events.size(), i + 4))) {
                 program.append("\n").append(e.room() != null ? "<dark_red>⚠ " : "<black>").append("<b>").append(Msg.time(e.second())).append("</b> ")
                         .append(e.name().replaceFirst(" \\(.*", ""));
             }
@@ -119,7 +121,10 @@ public final class RoleSheet {
         pages.add(Msg.mm("<dark_gray><b>LES MISSIONS</b>\n\n<black>"
                 + "• La <b>barre jaune</b> en haut : quoi, où, et le temps qu'il reste.\n"
                 + "• Va dans la pièce et restes-y <b>" + game.t("missions.temps-sur-place") + " s</b>.\n"
-                + "• Tu as <b>" + Msg.time(game.t("missions.duree")) + "</b> par mission.\n"
+                + "• Tu as <b>" + Msg.time(game.t("missions.duree")) + "</b> par mission."));
+        pages.add(Msg.mm("<dark_gray><b>LES MISSIONS</b>\n\n<black>"
+                + (game.duoMissions().plannedAt() < 0 ? "" : "• À <b>" + Msg.time(game.t("missions.duo.seconde")) + "</b>, une mission à deux : "
+                + game.t("missions.duo.ensemble") + " s ensemble.\n")
                 + "• Un event obligatoire annule ta mission, sans punition.\n"
                 + "• Ratée = avertissement."));
 

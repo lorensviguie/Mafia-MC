@@ -11,6 +11,7 @@ public class Mission {
     private final int deadline;      // seconde de partie
     private final boolean gathering; // rassemblement général : pas de clé ancienne en récompense
     private boolean carMission;      // se valide en montant dans la Ferrari
+    private boolean duo;             // mission à plusieurs : validée par DuoMissions
     private int secondsInRoom;
     private boolean done;
 
@@ -27,6 +28,8 @@ public class Mission {
     public boolean gathering() { return gathering; }
     public boolean carMission() { return carMission; }
     public Mission carMission(boolean v) { this.carMission = v; return this; }
+    public boolean duo() { return duo; }
+    public Mission duo(boolean v) { this.duo = v; return this; }
     public int secondsInRoom() { return secondsInRoom; }
     public void tickInRoom() { secondsInRoom++; }
     public boolean done() { return done; }

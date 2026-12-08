@@ -382,6 +382,7 @@ Tout est enregistré dans `config.yml`.
 
 - Le **plan du domaine** (carte) suit le joueur et montre sa mission ; clic droit pour changer de niveau (`plan-du-domaine`).
 - La **barre de mission** en haut : quoi faire, où, et le temps restant. Les horaires se lisent sur l'heure de la soirée.
+- Une **mission à deux** par soirée, à 8:30 (`missions.duo`) : 10 s ensemble dans la même pièce, seuls les absents ont un avertissement.
 - Le **chat écrit est coupé** (`chat.coupe`). Les Traîtres ont un chat secret sans pseudo, où l'Agent infiltré et la Taupe
   lisent et écrivent aussi (`chat.traitres`).
 - Les **fantômes** voient les vivants en surbrillance (`regles.fantomes-voient-vivants`).

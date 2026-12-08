@@ -401,7 +401,11 @@ public class Hud {
         int left = Math.max(0, m.deadline() - now);
         String color = m.gathering() ? "red" : "yellow";
         String prefix = m.gathering() ? "⚠ " : "";
-        if (!m.carMission() && arena().roomAt(here) == m.room()) {
+        String duo = m.duo() ? game.duoMissions().hint(gp) : null;
+        if (duo != null) {
+            return duo;
+        }
+        if (!m.carMission() && !m.duo() && arena().roomAt(here) == m.room()) {
             int stay = Math.max(0, game.t("missions.temps-sur-place") - m.secondsInRoom());
             return "<green>✔ Tu y es</green> <white>: " + m.label() + " <gray>(reste encore " + stay + " s)";
         }

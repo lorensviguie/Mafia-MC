@@ -121,6 +121,7 @@ public class Game {
     private final Finds finds = new Finds(this);
     private final Cameras cameras;
     private final SecretChat secretChat = new SecretChat(this);
+    private final DuoMissions duoMissions = new DuoMissions(this);
     private final ManorMap manorMap = new ManorMap(this);
     private final GhostVision ghostVision = new GhostVision(this);
 
@@ -148,6 +149,7 @@ public class Game {
     public Cameras cameras() { return cameras; }
     public Finds finds() { return finds; }
     public SecretChat secretChat() { return secretChat; }
+    public DuoMissions duoMissions() { return duoMissions; }
     public ManorMap manorMap() { return manorMap; }
     /** Le programme de la soirée, dans l'ordre. */
     public List<TimedEvent> schedule() { return schedule; }
@@ -392,6 +394,7 @@ public class Game {
         toastEndAt = 0;
         lastBulletFired = false;
         channels.clear();
+        duoMissions.clear();
         photographed.clear();
         schedule = buildSchedule();
         missionPool = MissionPool.load(cfg(), plugin.getLogger());
@@ -580,6 +583,7 @@ public class Game {
         updateCourse();
         runTimeline();
         tickMissions();
+        duoMissions.secondTick();
         tickChannels();
         tickDrinks();
         tickSpecial();
@@ -657,12 +661,23 @@ public class Game {
     /** La seconde de la prochaine distribution de missions solo, ou -1. */
     public int nextMissionAt() {
         int interval = Math.max(1, t("missions.intervalle"));
+        int duo = duoMissions.plannedAt();
         for (int s = t("missions.premiere"); s < t("deroule.depart"); s += interval) {
             if (s > second && !gatheringSoon(s)) {
-                return s;
+                return duo > second ? Math.min(s, duo) : s;
             }
         }
-        return -1;
+        return duo > second ? duo : -1;
+    }
+
+    /** Vrai si un event obligatoire commence entre maintenant et cette seconde. */
+    boolean gatheringBefore(int until) {
+        for (TimedEvent e : schedule) {
+            if (e.room() != null && e.second() > second && e.second() <= until) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Room gatherRoom(String key, Room fallback) {
@@ -715,7 +730,7 @@ public class Game {
         // Missions solo, toutes les X secondes tant que la soirée n'est pas finie
         int interval = Math.max(1, t("missions.intervalle"));
         int first = t("missions.premiere");
-        if (second >= first && second < t("deroule.depart") && (second - first) % interval == 0 && !gatheringSoon(second)) {
+        if (!duoMissions.tryStart() && second >= first && second < t("deroule.depart") && (second - first) % interval == 0 && !gatheringSoon(second)) {
             assignMissions();
         }
     }
@@ -814,8 +829,8 @@ public class Game {
                 continue;
             }
             Mission current = gp.mission();
-            if (current != null && !current.done() && (current.gathering() || current.carMission())) {
-                continue; // on ne remplace pas un rassemblement ou la mission de la voiture
+            if (current != null && !current.done() && (current.gathering() || current.carMission() || current.duo())) {
+                continue; // on ne remplace pas un rassemblement, la mission de la voiture ou une mission à deux
             }
             List<MissionPool.Entry> options = new ArrayList<>();
             for (MissionPool.Entry e : missionPool) {
@@ -847,7 +862,7 @@ public class Game {
                 continue;
             }
             Player p = gp.player();
-            if (!m.carMission() && arena.roomAt(where(gp)) == m.room()) {
+            if (!m.carMission() && !m.duo() && arena.roomAt(where(gp)) == m.room()) {
                 m.tickInRoom();
                 if (m.secondsInRoom() >= stay) {
                     completeMission(gp, m);
@@ -864,7 +879,7 @@ public class Game {
                 Msg.send(p, "<red>Plus que 10 s</red> pour : " + m.label() + " (" + m.room().displayName() + ").");
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f);
             }
-            if (second >= m.deadline()) {
+            if (second >= m.deadline() && !m.duo()) {
                 failMission(gp, m);
             }
         }
@@ -925,7 +940,7 @@ public class Game {
     }
 
     /** Avertissement qui monte : brillance, puis prison du sous-sol (ou lenteur sans prison), puis expulsion. */
-    private void sanction(GamePlayer gp, String missed) {
+    void sanction(GamePlayer gp, String missed) {
         gp.addWarning();
         int warnings = gp.warnings();
         int max = t("sanctions.expulsion-a");

@@ -125,6 +125,14 @@ missions:
   temps-sur-place: 3
   # Chance de trouver la clé ancienne en réussissant une mission (si personne ne l'a).
   chance-cle-ancienne: 0.10
+  # Mission à deux, une fois par soirée : des duos au hasard (un trio si on est impair) se retrouvent dans une pièce.
+  # Validée quand tous y ont passé "ensemble" secondes en même temps. Sinon, seuls les absents ont un avertissement.
+  duo:
+    active: true
+    seconde: 510
+    duree: 120
+    ensemble: 10
+    or: 3
   # Missions solo tirées au hasard. "piece" = clé de pièce (voir rassemblements).
   liste:
     - {texte: "Prendre l'air sur la terrasse", piece: terrasse}

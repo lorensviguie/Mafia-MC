@@ -187,16 +187,21 @@ public class Merchant {
     }
 
     public void reward(GamePlayer gp, boolean gathering) {
-        if (!enabled()) {
-            return;
-        }
-        int amount = game.t(gathering ? "marchand.or-par-event" : "marchand.or-par-mission");
-        if (amount <= 0) {
+        pay(gp, game.t(gathering ? "marchand.or-par-event" : "marchand.or-par-mission"), gathering);
+    }
+
+    /** Or gagné en dehors des missions habituelles. */
+    public void pay(GamePlayer gp, int amount) {
+        pay(gp, amount, false);
+    }
+
+    private void pay(GamePlayer gp, int amount, boolean quiet) {
+        if (!enabled() || amount <= 0) {
             return;
         }
         gp.addGold(amount);
         Player p = gp.player();
-        if (p != null && !gathering) {
+        if (p != null && !quiet) {
             Msg.send(p, "<gold>+" + amount + " or</gold> <gray>(" + gp.gold() + " en poche)");
         }
     }
