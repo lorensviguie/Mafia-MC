@@ -41,7 +41,13 @@ public class Merchant {
         PASSE_CAVE("passe-cave", Material.TRIPWIRE_HOOK, "Passe pour la cave",
                 "Clic droit : la cave s'ouvre", "pour toi seul quelques instants."),
         TELEPHONE("telephone", Material.CLOCK, "Jeton de téléphone",
-                "Au bureau, seul : un appel anonyme", "pour glisser une rumeur à tout le monde.");
+                "Au bureau, seul : un appel anonyme", "pour glisser une rumeur à tout le monde."),
+        INDICE_REVOLVER("indice-revolver", Material.CROSSBOW, "Indice : le revolver des vignes",
+                "Le Marchand te dit où chercher", "le revolver, si personne ne l'a trouvé."),
+        INDICE_PELLE("indice-pelle", Material.IRON_SHOVEL, "Indice : la pelle",
+                "Le Marchand te dit où chercher", "la pelle, si personne ne l'a trouvée."),
+        INDICE_CARTE("indice-carte", Material.MAP, "Indice : la carte au trésor",
+                "Le Marchand te dit où chercher", "la carte au trésor, si personne ne l'a trouvée.");
 
         private final String key;
         private final Material icon;
@@ -251,6 +257,12 @@ public class Merchant {
                     return "La cave est déjà ouverte à tous";
                 }
             }
+            case INDICE_REVOLVER, INDICE_PELLE, INDICE_CARTE -> {
+                if (hidden(o) == null) {
+                    return o == Offer.INDICE_REVOLVER && game.second() < game.t("revolver-vignes.seconde")
+                            ? "Pas encore : reviens quand le revolver sera caché" : "Trop tard : quelqu'un l'a déjà, ou il n'y en a pas";
+                }
+            }
             case POT_DE_VIN -> {
                 if (gp.warnings() == 0) {
                     return "Tu n'as aucun avertissement";
@@ -263,6 +275,23 @@ public class Merchant {
             return "Pas assez d'or";
         }
         return null;
+    }
+
+    /** L'endroit de ce dont parle cet indice, ou null si ce n'est plus (ou pas encore) caché. */
+    private Location hidden(Offer o) {
+        return switch (o) {
+            case INDICE_REVOLVER -> game.vineyardRevolver().location();
+            case INDICE_PELLE -> game.finds().hidden(fr.lorens.mafiamc.game.Finds.Kind.PELLE);
+            case INDICE_CARTE -> game.finds().hidden(fr.lorens.mafiamc.game.Finds.Kind.CARTE);
+            default -> null;
+        };
+    }
+
+    private void tellHint(GamePlayer gp, Offer o) {
+        String where = game.finds().describe(hidden(o));
+        String what = o == Offer.INDICE_REVOLVER ? "le revolver" : o == Offer.INDICE_PELLE ? "la pelle" : "la carte au trésor";
+        Msg.send(gp.player(), "<gold>Le Marchand te souffle :</gold> <yellow>« Cherche " + what + " " + where + ". »");
+        gp.player().getInventory().addItem(Items.clue(Material.PAPER, o.label(), Game.capitalize(where) + ".", "Noté à " + Msg.time(game.second()) + "."));
     }
 
     private boolean canBuyRevolver(GamePlayer gp) {
@@ -307,6 +336,7 @@ public class Merchant {
                 p.removePotionEffect(PotionEffectType.SLOWNESS);
             }
             case PASSE_CAVE -> p.getInventory().addItem(Items.create(Items.PASSE_CAVE));
+            case INDICE_REVOLVER, INDICE_PELLE, INDICE_CARTE -> tellHint(gp, o);
             case TELEPHONE -> p.getInventory().addItem(Items.create(Items.JETON_TELEPHONE));
         }
         game.log().add(game.second(), gp.name() + " achète « " + o.label() + " » au Marchand (" + cost + " or).");

@@ -65,6 +65,15 @@ public final class VillaPlan {
         return plan;
     }
 
+    /** Zones retouchées par /mafia admin villa reparer (sans reconstruire le domaine) : escaliers du hall, de la cave et de la bodega. */
+    public static final int[][] REPAIRS = {
+            {66, TOP + 1, 25, 69, TOP + 13, 35},
+            {76, TOP - 7, 27, 80, TOP + 13, 35},
+            {63, MID + 1, 57, 77, MID + 3, 57},
+            {20, MID + 1, 56, 26, MID + 3, 60},
+            {38, MID + 1, 96, 42, MID + 3, 96},
+    };
+
     public Voxels voxels() {
         return v;
     }
@@ -886,7 +895,7 @@ public final class VillaPlan {
         // Route du milieu
         path(8, 92, 172, 95, "gravel");
         for (int x = 12; x <= 170; x += 14) {
-            if (x < 43 || x > 57) {
+            if ((x < 43 || x > 57) && !inStairAxis(x, 96)) {
                 lampPost(x, y + 1, 96);
             }
         }
@@ -1457,34 +1466,39 @@ public final class VillaPlan {
     private void hall() {
         int y = TOP;
         int f = TOP - 7;
-        // Escalier vers la galerie, le long du mur ouest (x66..67), montant vers le nord
+        // Escalier vers la galerie, contre le mur ouest (x66..67), montant vers le nord.
+        // Deux blocs libres (z34..35) devant la première marche : on le prend de face, pas collé au mur du fond.
         for (int i = 0; i < 7; i++) {
-            int z = 35 - i;
+            int z = 33 - i;
             if (i > 0) {
                 fill(66, y + 1, z, 67, y + i, z, "dark_oak_planks");
             }
             fill(66, y + 1 + i, z, 67, y + 1 + i, z, st("dark_oak", "north"));
-            if (i > 0) {
+            if (i > 0 && z >= 28) {
                 // Limon côté hall ; la première marche reste libre pour monter
                 fill(68, y + 1, z, 68, y + i, z, "dark_oak_planks");
                 set(68, y + 1 + i, z, "dark_oak_slab[type=bottom]");
                 set(68, y + 2 + i, z, "dark_oak_fence");
             }
         }
-        fill(66, y + 7, 28, 67, y + 7, 28, "dark_oak_planks");
-        // Descente vers la cave (x78..79), en descendant vers le nord
+        // Passage sous l'escalier : la porte du salon (z30..31) donne vraiment dans le hall
+        air(66, y + 1, 30, 68, y + 2, 31);
+        // Descente vers la cave (x78..79), en descendant vers le nord ; palier libre (z34..35) devant.
+        // La première marche est au niveau du sol du hall, les deux dernières sont posées dans cellar().
         fill(77, f - 1, 28, 80, y - 1, 36, "stone_bricks");
-        for (int i = 1; i <= 7; i++) {
-            int z = 36 - i;
-            fill(78, y - i, z, 79, y - i, z, st("stone_brick", "south"));
-            air(78, y - i + 1, z, 79, y, z);
+        for (int i = 1; i <= 5; i++) {
+            int z = 34 - i;
+            fill(78, y - i + 1, z, 79, y - i + 1, z, st("stone_brick", "south"));
+            if (i > 1) {
+                air(78, y - i + 2, z, 79, y, z);
+            }
         }
-        for (int z = 29; z <= 34; z++) {
+        for (int z = 29; z <= 33; z++) {
             set(77, y + 1, z, "dark_oak_fence");
         }
         // Spots dans les murs de la descente vers la cave
-        set(80, y - 3, 33, "shroomlight");
-        set(77, y - 6, 30, "shroomlight");
+        set(80, y - 1, 30, "shroomlight");
+        set(77, y - 3, 28, "shroomlight");
         set(78, y + 1, 28, "dark_oak_fence");
         set(79, y + 1, 28, "dark_oak_fence");
         // Colonnes, lustres, tapis, miroir doré
@@ -1499,6 +1513,9 @@ public final class VillaPlan {
         set(79, y + 3, 27, "white_stained_glass");
         potted(69, y + 1, 35);
         potted(76, y + 1, 35);
+        // Pas de pots au pied des escaliers (tirés quand même, pour ne pas changer le reste du décor)
+        set(69, y + 1, 35, "air");
+        set(76, y + 1, 35, "air");
         set(70, y + 1, 25, "barrel[facing=up,open=false]");
         set(70, y + 2, 25, "potted_red_tulip");
         set(75, y + 1, 25, "barrel[facing=up,open=false]");
@@ -1685,8 +1702,11 @@ public final class VillaPlan {
         fill(66, f, 13, 90, f, 26, "polished_deepslate");
         fill(66, f + 6, 13, 90, f + 6, 26, "dark_oak_planks");
         // Porte de la cave, au bas de l'escalier du hall
-        air(78, f + 1, 27, 79, f + 3, 28);
-        fill(78, f, 27, 79, f, 28, "stone_bricks");
+        fill(78, f, 27, 79, f + 1, 28, "stone_bricks");
+        fill(78, f + 2, 28, 79, f + 2, 28, st("stone_brick", "south"));
+        air(78, f + 3, 28, 79, f + 6, 28);
+        fill(78, f + 1, 27, 79, f + 1, 27, st("stone_brick", "south"));
+        air(78, f + 2, 27, 79, f + 5, 27);
         // Piliers et arcs
         for (int x : new int[]{72, 78, 84}) {
             for (int z : new int[]{17, 22}) {
@@ -2093,7 +2113,7 @@ public final class VillaPlan {
                         boolean onPath = pathTop[(pz - v.minZ) * w + (px - v.minX)] != Integer.MIN_VALUE;
                         boolean ok = onPath ? paving && Voxels.isFull(get(px, pt, pz))
                                 : SOIL.contains(baseOf(get(px, pt, pz))) && besidePath(pathTop, px, pz);
-                        if (!ok || Math.abs(pt - t) > 2 || !isAir(px, pt + 1, pz) || !isAir(px, pt + 2, pz) || !isAir(px, pt + 3, pz)) {
+                        if (!ok || inStairAxis(px, pz) || Math.abs(pt - t) > 2 || !isAir(px, pt + 1, pz) || !isAir(px, pt + 2, pz) || !isAir(px, pt + 3, pz)) {
                             continue;
                         }
                         int own = Math.abs(x - px) + Math.abs(z - pz) + Math.abs(pt + 3 - (t + 1));
@@ -2130,6 +2150,17 @@ public final class VillaPlan {
                 }
             }
         }
+    }
+
+    /** Dans l'axe d'un grand escalier, juste devant : un réverbère y boucherait le passage. */
+    private static boolean inStairAxis(int x, int z) {
+        int[][] axes = {{20, 23, 40, 62}, {70, 75, 40, 60}, {38, 42, 92, 118}, {140, 143, 92, 118}};
+        for (int[] a : axes) {
+            if (x >= a[0] && x <= a[1] && z >= a[2] && z <= a[3]) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean besidePath(int[] pathTop, int x, int z) {

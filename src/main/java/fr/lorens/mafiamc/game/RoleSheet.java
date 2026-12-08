@@ -63,6 +63,18 @@ public final class RoleSheet {
                     + "4. Tu as <b>" + game.t("roles.neveu.coupure") + " s</b> de noir : clic droit sur un invité de ta pièce."));
         }
 
+        String hours = hours(game, gp);
+        String chat = game.secretChat().help(gp);
+        if (hours != null || chat != null) {
+            pages.add(Msg.mm((hours == null ? "" : "<" + c + "><b>TES HORAIRES</b>\n\n<black>" + hours + "\n\n")
+                    + (chat == null ? "" : "<dark_red><b>CHAT SECRET</b></dark_red>\n\n<black>" + chat)));
+        }
+        if (role == Role.PARRAIN && game.t("roles.parrain.exposes") > 0) {
+            pages.add(Msg.mm("<" + c + "><b>TES EXPOSÉS</b>\n\n<black>Sois présent à un <b>event obligatoire</b> (toast, entrée, plat, dessert) : "
+                    + "tu reçois un exposé (<b>" + game.t("roles.parrain.exposes") + "</b> au plus par soirée).\n\n"
+                    + "<b>Clic droit</b>, choisis un invité : tu lis 3 rôles, dont le sien."));
+        }
+
         // 3. Ce que tu sais
         StringBuilder knows = new StringBuilder("<" + c + "><b>CE QUE TU SAIS</b>\n\n");
         if (gp.known().isEmpty()) {
@@ -93,6 +105,24 @@ public final class RoleSheet {
         }
         pages.add(Msg.mm(knows.toString()));
 
+        // Le programme de la soirée, par pages de 5
+        List<Game.TimedEvent> events = game.schedule();
+        for (int i = 0; i < events.size(); i += 5) {
+            StringBuilder program = new StringBuilder("<dark_gray><b>LE PROGRAMME</b>\n<dark_gray>(heure à droite de l'écran)\n");
+            for (Game.TimedEvent e : events.subList(i, Math.min(events.size(), i + 5))) {
+                program.append("\n").append(e.room() != null ? "<dark_red>⚠ " : "<black>").append("<b>").append(Msg.time(e.second())).append("</b> ")
+                        .append(e.name().replaceFirst(" \\(.*", ""));
+            }
+            program.append("\n\n<dark_red>⚠ = obligatoire");
+            pages.add(Msg.mm(program.toString()));
+        }
+        pages.add(Msg.mm("<dark_gray><b>LES MISSIONS</b>\n\n<black>"
+                + "• La <b>barre jaune</b> en haut : quoi, où, et le temps qu'il reste.\n"
+                + "• Va dans la pièce et restes-y <b>" + game.t("missions.temps-sur-place") + " s</b>.\n"
+                + "• Tu as <b>" + Msg.time(game.t("missions.duree")) + "</b> par mission.\n"
+                + "• Un event obligatoire annule ta mission, sans punition.\n"
+                + "• Ratée = avertissement."));
+
         // 4. Rappels
         pages.add(Msg.mm("<dark_gray><b>RAPPELS</b>\n\n"
                 + "<black>• Pas de combat : seuls certains rôles tuent.\n"
@@ -103,6 +133,16 @@ public final class RoleSheet {
         return pages;
     }
 
+    /** Les heures où le pouvoir de ce rôle marche, ou null. */
+    private static String hours(Game game, GamePlayer gp) {
+        Powers.Window w = Powers.window(gp.role());
+        if (w == null) {
+            return null;
+        }
+        return "Ton pouvoir marche <b>de " + Msg.time(game.t(w.path() + ".fenetre-debut")) + " à " + Msg.time(game.t(w.path() + ".fenetre-fin"))
+                + "</b>, dans " + w.room().displayName() + ".";
+    }
+
     /** Noms des objets de rôle que le joueur a en main au début. */
     private static List<String> objects(GamePlayer gp) {
         List<String> out = new ArrayList<>();
@@ -111,7 +151,7 @@ public final class RoleSheet {
             return out;
         }
         for (ItemStack stack : p.getInventory().getContents()) {
-            if (stack != null && Items.idOf(stack) != null && stack.getItemMeta().displayName() != null) {
+            if (stack != null && Items.idOf(stack) != null && !Items.PLAN.equals(Items.idOf(stack)) && stack.getItemMeta().displayName() != null) {
                 out.add(PlainTextComponentSerializer.plainText().serialize(stack.getItemMeta().displayName()));
             }
         }

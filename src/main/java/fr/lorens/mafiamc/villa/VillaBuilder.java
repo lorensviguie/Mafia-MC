@@ -5,6 +5,7 @@ import fr.lorens.mafiamc.util.Msg;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
@@ -127,6 +128,33 @@ public final class VillaBuilder {
                 }
             }
         }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    /** Repose seulement les blocs des zones retouchées du plan, sans toucher au reste du domaine ni à arena.yml. Renvoie un message. */
+    public String repair() {
+        Location origin = busy ? null : originFromArena();
+        if (origin == null) {
+            return busy ? "<red>Une villa est en construction." : "<red>Aucune villa enregistrée dans arena.yml.";
+        }
+        Voxels v = VillaPlan.create().voxels();
+        BlockData[] palette = resolve(plugin, v.palette());
+        World world = origin.getWorld();
+        int changed = 0;
+        for (int[] r : VillaPlan.REPAIRS) {
+            for (int y = r[1]; y <= r[4]; y++) {
+                for (int z = r[2]; z <= r[5]; z++) {
+                    for (int x = r[0]; x <= r[3]; x++) {
+                        int i = (x - v.minX) + v.sizeX * ((z - v.minZ) + v.sizeZ * (y - v.minY));
+                        Block b = world.getBlockAt(origin.getBlockX() + x, origin.getBlockY() + y, origin.getBlockZ() + z);
+                        if (!b.getBlockData().equals(palette[v.raw(i)])) {
+                            b.setBlockData(palette[v.raw(i)], false);
+                            changed++;
+                        }
+                    }
+                }
+            }
+        }
+        return "<green>Villa réparée : " + changed + " blocs changés.";
     }
 
     /**

@@ -118,6 +118,7 @@ public class MafiaCommand implements TabExecutor {
             Msg.raw(s, "<yellow>/mafia start [force]</yellow> <gray>: compte à rebours puis lancement | <yellow>stop</yellow>");
             Msg.raw(s, "<yellow>/mafia admin villa</yellow> <gray>: construit la villa toute prête depuis ta position");
             Msg.raw(s, "<yellow>/mafia admin villa reconstruire</yellow> <gray>: reconstruit la villa à sa place actuelle");
+            Msg.raw(s, "<yellow>/mafia admin villa reparer</yellow> <gray>: refait seulement les escaliers retouchés, sans reconstruire");
             Msg.raw(s, "<yellow>/mafia admin lobby [ici]</yellow> <gray>: construit la salle d'attente à l'écart du domaine (ou à ta position)");
             Msg.raw(s, "<yellow>/mafia admin decor [retirer]</yellow> <gray>: pose (ou retire) les objets 3D sur les tables");
             Msg.raw(s, "<yellow>/mafia admin cadavre [retirer]</yellow> <gray>: pose un cadavre de test à tes pieds");
@@ -175,6 +176,10 @@ public class MafiaCommand implements TabExecutor {
             plugin.reloadConfig();
             arena.load();
             Msg.send(sender, "<green>Configuration rechargée.");
+            return;
+        }
+        if (sub.equals("villa") && args.length > 1 && args[1].equalsIgnoreCase("reparer")) {
+            Msg.send(sender, game.state() != Game.State.LOBBY ? "<red>Impossible pendant une partie." : villa.repair());
             return;
         }
         if (!(sender instanceof Player p)) {
@@ -376,7 +381,7 @@ public class MafiaCommand implements TabExecutor {
                         options.addAll(List.of(Arena.OPTIONAL_POINTS));
                     }
                     case "passage" -> options.addAll(List.of(Arena.PASSAGES));
-                    case "villa" -> options.addAll(List.of("confirmer", "reconstruire"));
+                    case "villa" -> options.addAll(List.of("confirmer", "reconstruire", "reparer"));
                     case "lobby" -> options.addAll(List.of("confirmer", "ici"));
                     case "decor", "cadavre" -> options.add("retirer");
                     default -> {

@@ -66,6 +66,8 @@ public class Powers {
             case Items.MENOTTES -> Msg.send(p, "<gray>Fais un clic droit sur un invité tout proche pour le menotter.");
             case Items.GANTS -> Msg.send(p, "<gray>Fais un clic droit sur un invité qui te tourne le dos.");
             case Items.LETTRE -> game.finds().readLetter(gp);
+            case Items.EXPOSE -> game.finds().readExpose(gp);
+            case Items.PLAN -> game.manorMap().next(gp);
             case Items.PELLE -> game.finds().dig(gp);
             case Items.CARTE -> Msg.send(p, "<gray>Garde la carte en main : la flèche te mène à la croix, dans les vignes.");
             case Items.CLE_COFFRE -> Msg.send(p, "<gray>Cette clé ouvre le vieux coffre de la cave.");
@@ -80,6 +82,40 @@ public class Powers {
                 if (item.startsWith(Items.CLE_PASSAGE)) {
                     Msg.send(p, "<gray>Garde cette clé sur toi et fais un clic droit près de l'entrée de son passage.");
                 }
+            }
+        }
+    }
+
+    /** Les heures d'un pouvoir (section de config.yml) et la pièce où l'utiliser. */
+    record Window(String path, Room room) {
+    }
+
+    static Window window(Role role) {
+        return switch (role) {
+            case FEMME -> new Window("roles.femme", Room.BAR);
+            case CUISINIER -> new Window("roles.cuisinier", Room.CUISINE);
+            case NEVEU -> new Window("roles.neveu", Room.CAVE);
+            case CHAUFFEUR -> new Window("roles.chauffeur", Room.GARAGE);
+            case AGENT -> new Window("roles.agent", Room.BUREAU);
+            case JARDINIER -> new Window("roles.jardinier", Room.VIGNOBLE);
+            default -> null;
+        };
+    }
+
+    /** Chaque seconde : prévient un joueur quand son pouvoir commence à marcher, et 30 s avant la fin. */
+    void tickWindows() {
+        for (GamePlayer gp : game.alive()) {
+            Window w = window(gp.role());
+            if (w == null || game.merchant().powerSpent(gp)) {
+                continue;
+            }
+            int end = game.t(w.path() + ".fenetre-fin");
+            String text = game.second() == game.t(w.path() + ".fenetre-debut")
+                    ? "<green><b>Ton pouvoir est prêt</b></green> : dans " + w.room().displayName() + ", jusqu'à <white>" + Msg.time(end) + "</white>."
+                    : game.second() == end - 30 ? "<red>Plus que 30 s</red> pour utiliser ton pouvoir (" + w.room().displayName() + ")." : null;
+            if (text != null) {
+                Msg.send(gp.player(), text);
+                gp.player().playSound(gp.player().getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, 0.8f);
             }
         }
     }

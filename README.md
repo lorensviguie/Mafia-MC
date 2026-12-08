@@ -180,6 +180,8 @@ près de la Ferrari dans le garage.
 Le plan est décrit dans `src/main/java/fr/lorens/mafiamc/villa/VillaPlan.java` : on peut y changer une pièce,
 puis relancer la commande.
 
+`/mafia admin villa reparer` (aussi depuis la console) refait seulement les escaliers retouchés du plan, sans reconstruire.
+
 ## La salle d'attente : `/mafia admin lobby`
 
 Une salle à part (« l'Antichambre », 35 × 25 blocs) où les joueurs attendent la soirée et reviennent après les
@@ -273,6 +275,8 @@ sinon l'action est annulée et pourra être retentée.
 | Paparazzi (Neutre) | Appareil photo | Photographier un mort de moins de 45 s (à moins de 8 blocs) ; gagne s'il a sa photo et survit |
 | Amant (Neutre) | Rose rouge | Une âme sœur tirée au hasard (qui ne le sait pas) ; une fois, offre-lui la rose (clic droit) : elle échappe à la prochaine mort. Gagne si elle survit |
 | Usurpateur | Masque | Une fois, clic droit sur un cadavre : apprend le rôle du mort. Rechargeable chez le Marchand |
+| Taupe (Mafia) | | Lit le chat secret des Traîtres et y écrit, sans pseudo |
+| Parrain | Exposés | Un exposé à chaque event obligatoire où il est présent (2 au plus, `roles.parrain.exposes`) : clic droit, il choisit un invité et lit 3 rôles, dont le sien |
 
 Composition : Police (Agent + Inspecteur) à partir de 7 joueurs, Cambrioleur à partir de 9, Amant à partir de 13,
 Traîtres = 25 % des joueurs (au moins 2). Au-delà des rôles prévus, la Mafia reçoit des Soldats
@@ -344,6 +348,10 @@ On les ramasse d'un clic droit ; elles scintillent quand on passe tout près. Un
 
 **Échanger de l'or** : dans le hall d'entrée seulement, clic droit sur un invité sans objet de rôle en main.
 
+Le Marchand vend un indice sur le revolver des vignes (3 or), la pelle et la carte au trésor (10 or chacun), tant que
+personne ne les a trouvés. Dans le hall, un clic droit sur un invité permet de lui donner de l'or ou un objet qui n'est pas
+lié à un rôle.
+
 ## Régler la partie : `/mafia config`
 
 Un menu coffre (permission `mafia.admin`) :
@@ -371,6 +379,12 @@ Tout est enregistré dans `config.yml`.
 - **Les points utiles au rôle** (parties du code et coffre pour le Cambrioleur, registre pour la Police) sont marqués en bleu.
 - **Les events obligatoires** (toast, services, départ) : rappel 15 s avant, grand titre au début, boss bar rouge
   avec le compte à rebours, puis la liste publique des absents.
+
+- Le **plan du domaine** (carte) suit le joueur et montre sa mission ; clic droit pour changer de niveau (`plan-du-domaine`).
+- La **barre de mission** en haut : quoi faire, où, et le temps restant. Les horaires se lisent sur l'heure de la soirée.
+- Le **chat écrit est coupé** (`chat.coupe`). Les Traîtres ont un chat secret sans pseudo, où l'Agent infiltré et la Taupe
+  lisent et écrivent aussi (`chat.traitres`).
+- Les **fantômes** voient les vivants en surbrillance (`regles.fantomes-voient-vivants`).
 
 ## Missions ratées : les sanctions
 

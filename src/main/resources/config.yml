@@ -203,7 +203,20 @@ actions:
   # Distance max (blocs) pour interagir avec un point (coffre, code, registre, porte de passage).
   rayon-interaction: 2.5
 
+# Chat écrit pendant la soirée.
+chat:
+  # Les invités vivants ne peuvent plus s'écrire (les fantômes parlent entre eux).
+  coupe: true
+  # Chat secret des Traîtres, sans pseudo. L'Agent infiltré et la Taupe y lisent et y écrivent aussi.
+  traitres: true
+
+# Un plan du domaine dans l'inventaire de chaque invité.
+plan-du-domaine: true
+
 roles:
+  parrain:
+    # Exposés par soirée : un à chaque event obligatoire où il est présent (3 rôles possibles pour un invité). 0 = aucun.
+    exposes: 2
   femme:
     fenetre-debut: 180
     fenetre-fin: 660
@@ -277,6 +290,7 @@ composition:
     legiste: 0
     brigadier: 0
     pickpocket: 0
+    taupe: 0
 
 # La soirée se passe de nuit.
 nuit:
@@ -324,6 +338,10 @@ marchand:
     pot-de-vin: {prix: 3, max: 1, stock: 0}
     passe-cave: {prix: 2, max: 1, stock: 0}
     telephone: {prix: 5, max: 1, stock: 1}
+    # Indices : où chercher le revolver des vignes, la pelle et la carte au trésor, tant que personne ne les a.
+    indice-revolver: {prix: 3, max: 1, stock: 0}
+    indice-pelle: {prix: 10, max: 1, stock: 0}
+    indice-carte: {prix: 10, max: 1, stock: 0}
   revolver:
     # Qui peut acheter le revolver : tous, traitres-police (pas la Mafia ni les neutres) ou tueurs (rôles qui tuent déjà).
     acheteurs: tous
@@ -348,6 +366,8 @@ regles:
   police-perd-si-mauvaise-arrestation: true
   # Q3 : les morts et les arrêtés deviennent des fantômes spectateurs, qui ne parlent qu'entre eux.
   fantomes-spectateurs: true
+  # Les fantômes voient les vivants en surbrillance.
+  fantomes-voient-vivants: true
   # Annoncer les morts à tout le monde (nom et pièce, sans la cause).
   annoncer-les-morts: true
   # La mort n'est annoncée que quand un invité (pas le tueur) voit le corps, à cette distance max (blocs ; 3 pendant la coupure).

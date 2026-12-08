@@ -58,6 +58,16 @@ public final class Items {
     public static final String DERNIERE_BALLE = "derniere-balle";
     public static final String INDICE = "indice";
     public static final String JETON_TELEPHONE = "jeton-telephone";
+    public static final String EXPOSE = "expose";
+    public static final String PLAN = "plan-domaine";
+
+    /** Objets qu'on peut donner à un autre invité : ceux qui ne sont pas liés à un rôle. */
+    private static final java.util.Set<String> GIVEABLE = java.util.Set.of(REVOLVER, LAMPE_TORCHE, PASSE_CAVE, JETON_TELEPHONE, LETTRE,
+            PELLE, CARTE, CLE_COFFRE, BOUTEILLE, MEDAILLON, SILENCIEUX, FIOLE, CLE_ANCIENNE, INDICE);
+
+    public static boolean giveable(String id) {
+        return id != null && (GIVEABLE.contains(id) || id.startsWith(CLE_PASSAGE));
+    }
 
     private static NamespacedKey key;
 
@@ -137,6 +147,10 @@ public final class Items {
                     "Dans le hall, au départ de la soirée :", "clic droit pour porter le toast.");
             case DERNIERE_BALLE -> item(id, Material.IRON_NUGGET, "Dernière balle",
                     "Pendant le toast final, dans le hall :", "clic droit sur le Parrain. Une seule balle pour tous les Traîtres.");
+            case EXPOSE -> item(id, Material.PAPER, "Exposé du Parrain",
+                    "Clic droit : choisis un invité, l'exposé", "te donne 3 rôles, dont le sien.");
+            case PLAN -> item(id, Material.FILLED_MAP, "Plan du domaine",
+                    "Il suit ta position et montre ta mission.", "Clic droit : voir un autre niveau.");
             case JETON_TELEPHONE -> item(id, Material.CLOCK, "Jeton de téléphone",
                     "Au bureau, seul : clic droit pour un appel anonyme,", "puis écris ta rumeur dans le chat.");
             default -> throw new IllegalArgumentException(id);

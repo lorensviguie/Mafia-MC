@@ -4,7 +4,9 @@ import fr.lorens.mafiamc.MafiaPlugin;
 import fr.lorens.mafiamc.ambiance.Ambiance;
 import fr.lorens.mafiamc.arena.Arena;
 import fr.lorens.mafiamc.arena.Passage;
+import fr.lorens.mafiamc.hud.GhostVision;
 import fr.lorens.mafiamc.hud.Hud;
+import fr.lorens.mafiamc.hud.ManorMap;
 import fr.lorens.mafiamc.night.Night;
 import fr.lorens.mafiamc.night.Weather;
 import fr.lorens.mafiamc.surveillance.Cameras;
@@ -118,6 +120,9 @@ public class Game {
     private final VineyardRevolver vineyardRevolver = new VineyardRevolver(this);
     private final Finds finds = new Finds(this);
     private final Cameras cameras;
+    private final SecretChat secretChat = new SecretChat(this);
+    private final ManorMap manorMap = new ManorMap(this);
+    private final GhostVision ghostVision = new GhostVision(this);
 
     public Game(MafiaPlugin plugin, Arena arena) {
         this.plugin = plugin;
@@ -142,6 +147,10 @@ public class Game {
     public Prison prison() { return prison; }
     public Cameras cameras() { return cameras; }
     public Finds finds() { return finds; }
+    public SecretChat secretChat() { return secretChat; }
+    public ManorMap manorMap() { return manorMap; }
+    /** Le programme de la soirée, dans l'ordre. */
+    public List<TimedEvent> schedule() { return schedule; }
     public VineyardRevolver vineyardRevolver() { return vineyardRevolver; }
 
     /** Où est vraiment ce joueur : devant les écrans s'il regarde une caméra, pas là où elle filme. */
@@ -313,6 +322,7 @@ public class Game {
         spawnCar();
         merchant.spawn();
         finds.start();
+        manorMap.start();
 
         bossBar = BossBar.bossBar(Component.text("Le Repas de la Mafia"), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
         Location welcome = arena.point("accueil");
@@ -327,6 +337,7 @@ public class Game {
             if (cfg().getBoolean("fiche-role.active")) {
                 RoleSheet.give(this, gp);
             }
+            manorMap.give(gp);
         }
         if (cfg().getBoolean("fiche-role.active") && cfg().getBoolean("fiche-role.ouvrir-au-debut")) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -352,6 +363,7 @@ public class Game {
         ambiance.start();
         weather.start();
         cameras.start();
+        ghostVision.start();
         prison.clear();
         task = Bukkit.getScheduler().runTaskTimer(plugin, this::tick, 20L, 20L);
         return null;
@@ -509,6 +521,13 @@ public class Game {
                     + ". <gray>Clic droit près de l'entrée ; on y court plus vite.");
         }
         Msg.raw(p, "<gray>Une <aqua>flamme bleue</aqua> marque l'entrée d'un passage secret.");
+        String secret = secretChat.help(gp);
+        if (secret != null) {
+            Msg.raw(p, "<dark_red>✉ Chat secret :</dark_red> <white>" + secret);
+        } else if (secretChat.muted()) {
+            Msg.raw(p, "<gray>Le chat écrit est coupé pendant la soirée.");
+        }
+        Msg.raw(p, "<gray>Tous les horaires se lisent sur l'<white>heure de la soirée</white>, en haut et à droite (de 0:00 à " + Msg.time(t("deroule.fin")) + ").");
         Msg.raw(p, "<gray>Missions : suis la <gold>flèche</gold> en bas de l'écran et le <yellow>faisceau</yellow> au-dessus de la pièce.");
         int max = t("sanctions.expulsion-a");
         Msg.raw(p, "<gray>Chaque mission ou event raté = un avertissement"
@@ -565,6 +584,8 @@ public class Game {
         tickDrinks();
         tickSpecial();
         tickBodies();
+        vineyardRevolver.secondTick();
+        powers.tickWindows();
         prison.secondTick();
         weather.secondTick();
         cameras.secondTick();
@@ -618,7 +639,30 @@ public class Game {
             list.add(new TimedEvent("revolver-vignes", t("revolver-vignes.seconde"), "Un revolver caché dans les vignes", null));
         }
         list.sort((a, b) -> Integer.compare(a.second(), b.second()));
+        // Deux events obligatoires ne se marchent pas dessus : le second attend la fin du premier.
+        int free = 0;
+        for (int i = 0; i < list.size(); i++) {
+            TimedEvent e = list.get(i);
+            if (e.room() == null || e.key().equals("depart")) {
+                continue;
+            }
+            int start = e.second() > free ? e.second() : (free / 5 + 1) * 5;
+            list.set(i, new TimedEvent(e.key(), start, e.name(), e.room()));
+            free = start + t("deroule.rassemblement");
+        }
+        list.sort((a, b) -> Integer.compare(a.second(), b.second()));
         return list;
+    }
+
+    /** La seconde de la prochaine distribution de missions solo, ou -1. */
+    public int nextMissionAt() {
+        int interval = Math.max(1, t("missions.intervalle"));
+        for (int s = t("missions.premiere"); s < t("deroule.depart"); s += interval) {
+            if (s > second && !gatheringSoon(s)) {
+                return s;
+            }
+        }
+        return -1;
     }
 
     private Room gatherRoom(String key, Room fallback) {
@@ -671,16 +715,16 @@ public class Game {
         // Missions solo, toutes les X secondes tant que la soirée n'est pas finie
         int interval = Math.max(1, t("missions.intervalle"));
         int first = t("missions.premiere");
-        if (second >= first && second < t("deroule.depart") && (second - first) % interval == 0 && !gatheringSoon()) {
+        if (second >= first && second < t("deroule.depart") && (second - first) % interval == 0 && !gatheringSoon(second)) {
             assignMissions();
         }
     }
 
     /** Vrai si un event obligatoire commence bientôt : inutile de donner une mission qu'il remplacera. */
-    private boolean gatheringSoon() {
+    private boolean gatheringSoon(int at) {
         int margin = t("missions.pas-avant-event");
         for (TimedEvent e : schedule) {
-            if (e.room() != null && e.second() > second && e.second() - second < margin) {
+            if (e.room() != null && e.second() > at && e.second() - at < margin) {
                 return true;
             }
         }
@@ -729,8 +773,12 @@ public class Game {
             if (prison.jailed(gp)) {
                 continue; // en prison : excusé
             }
-            gp.mission(new Mission(e.name(), e.room(), deadline, true));
             Player p = gp.player();
+            Mission before = gp.mission();
+            if (before != null && !before.done() && !before.gathering()) {
+                Msg.send(p, "<gray>Ta mission « " + before.label() + " » est annulée par l'event, sans avertissement.");
+            }
+            gp.mission(new Mission(e.name(), e.room(), deadline, true));
             p.showTitle(Title.title(
                     Msg.mm("<gold>" + e.name()),
                     Msg.mm("<yellow>Tout le monde dans " + e.room().displayName() + " <gray>(" + seconds + " s)"),
@@ -785,7 +833,8 @@ public class Game {
             p.showTitle(Title.title(Msg.mm(""), Msg.mm("<yellow>Mission : " + e.label() + " <gray>(" + e.room().displayName() + ")"),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(400))));
             Msg.send(p, "Nouvelle mission : <yellow>" + e.label() + "</yellow> dans <yellow>" + e.room().displayName()
-                    + "</yellow>, " + duration + " s. <gray>Suis la flèche et le faisceau.");
+                    + "</yellow>. <white>Tu as " + Msg.time(duration) + "</white> <gray>(jusqu'à " + Msg.time(second + duration)
+                    + ") : vas-y en suivant la flèche, et restes-y " + t("missions.temps-sur-place") + " s.");
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, 1.4f);
         }
     }
@@ -806,6 +855,11 @@ public class Game {
                 }
             }
             int left = m.deadline() - second;
+            if (left == 30 && !(m.gathering() && m.room() == Room.HALL)) {
+                p.showTitle(Title.title(Msg.mm(""), Msg.mm("<gold>Plus que 30 s</gold> <gray>→</gray> <yellow>" + m.room().displayName()),
+                        Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(400))));
+                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 0.8f, 1f);
+            }
             if (left == 10 && !(m.gathering() && m.room() == Room.HALL)) {
                 Msg.send(p, "<red>Plus que 10 s</red> pour : " + m.label() + " (" + m.room().displayName() + ").");
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 0.6f);
@@ -834,6 +888,7 @@ public class Game {
                 p.sendActionBar(Msg.mm("<green>Présent : " + m.label()));
                 p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.4f, 1.6f);
                 merchant.reward(gp, true);
+                grantExpose(gp);
             }
             return;
         }
@@ -843,6 +898,19 @@ public class Game {
         if (!ancientKeyFound && random.nextDouble() < cfg().getDouble("missions.chance-cle-ancienne")) {
             giveAncientKey(gp, "en faisant une mission");
         }
+    }
+
+    /** Le Parrain présent à un event obligatoire gagne un exposé : 3 rôles possibles pour un invité. */
+    private void grantExpose(GamePlayer gp) {
+        Player p = gp.player();
+        if (gp.role() != Role.PARRAIN || gp.exposes() >= t("roles.parrain.exposes")) {
+            return;
+        }
+        gp.addExpose();
+        p.getInventory().addItem(Items.create(Items.EXPOSE));
+        p.playSound(p.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1f, 0.8f);
+        Msg.send(p, "<gold>Un homme à toi te glisse un exposé</gold> (" + gp.exposes() + "/" + t("roles.parrain.exposes")
+                + "). <gray>Clic droit avec : choisis un invité, tu liras 3 rôles, dont le sien.");
     }
 
     private void failMission(GamePlayer gp, Mission m) {
@@ -1033,13 +1101,14 @@ public class Game {
             int left = Math.max(0, gatheringDeadline - second);
             bossBar.color(BossBar.Color.RED);
             bossBar.name(Msg.mm("<red><b>⚠ " + activeGathering.name() + "</b></red> <gray>→</gray> <yellow>"
-                    + activeGathering.room().displayName() + "</yellow> <white>" + Msg.time(left)));
+                    + activeGathering.room().displayName() + "</yellow> <gray>• reste <white>" + Msg.time(left)));
             bossBar.progress(Math.max(0f, Math.min(1f, left / (float) Math.max(total, gatheringDeadline - activeGathering.second()))));
         } else {
             int end = t("deroule.fin");
             int left = Math.max(0, end - second);
             bossBar.color(BossBar.Color.YELLOW);
-            bossBar.name(Msg.mm("<gold>" + course.displayName() + "</gold> <gray>•</gray> <white>" + Msg.time(left)));
+            bossBar.name(Msg.mm("<gold>" + course.displayName() + "</gold> <gray>•</gray> <white>" + Msg.time(second)
+                    + "</white> <gray>/ " + Msg.time(end)));
             bossBar.progress(Math.max(0f, Math.min(1f, left / (float) end)));
         }
         hud.secondTick();
@@ -1396,6 +1465,7 @@ public class Game {
         if (cfg().getBoolean("fiche-role.active")) {
             RoleSheet.give(this, victim);
         }
+        manorMap.give(victim);
         night.refresh(victim);
         v.getWorld().spawnParticle(org.bukkit.Particle.TOTEM_OF_UNDYING, v.getLocation().add(0, 1, 0), 40, 0.4, 0.8, 0.4, 0.2);
         v.getWorld().playSound(v.getLocation(), Sound.ITEM_TOTEM_USE, 0.7f, 1f);
@@ -1716,6 +1786,7 @@ public class Game {
         }
         finds.scoreBottle();
         state = State.ENDING;
+        ghostVision.stop();
         cameras.stop();
         prison.releaseAll(true);
         channels.clear();
@@ -1751,6 +1822,7 @@ public class Game {
             task = null;
         }
         cameras.stop();
+        ghostVision.stop();
         prison.clear();
         vineyardRevolver.clear();
         finds.clear();

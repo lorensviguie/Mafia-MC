@@ -32,6 +32,13 @@ tasks.processResources {
     }
 }
 
+// Noms de Mojang à l'exécution (surbrillance des vivants, hud/GhostVision).
+tasks.jar {
+    manifest {
+        attributes("paperweight-mappings-namespace" to "mojang")
+    }
+}
+
 // Le resource pack (src/main/pack) est zippé et rangé dans le jar sous le nom mafia-pack.zip.
 val resourcePackZip by tasks.registering(Zip::class) {
     from("src/main/pack")

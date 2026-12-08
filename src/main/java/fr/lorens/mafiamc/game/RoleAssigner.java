@@ -17,7 +17,7 @@ import java.util.Locale;
 public final class RoleAssigner {
 
     private static final Role[] MAFIA_ORDER = {
-            Role.PARRAIN, Role.FEMME, Role.GARDE, Role.CUISINIER, Role.CONSIGLIERE, Role.SOLDAT, Role.MEDECIN, Role.USURPATEUR, Role.VEILLEUR};
+            Role.PARRAIN, Role.FEMME, Role.GARDE, Role.CUISINIER, Role.TAUPE, Role.CONSIGLIERE, Role.SOLDAT, Role.MEDECIN, Role.USURPATEUR, Role.VEILLEUR};
     private static final Role[] TRAITOR_ORDER = {Role.NEVEU, Role.COMPTABLE, Role.CHAUFFEUR, Role.JARDINIER, Role.PICKPOCKET};
 
     private RoleAssigner() {
