@@ -60,13 +60,16 @@ public final class Items {
     public static final String JETON_TELEPHONE = "jeton-telephone";
     public static final String EXPOSE = "expose";
     public static final String PLAN = "plan-domaine";
+    /** Préfixe des cocktails : il est suivi du nom du cocktail. */
+    public static final String COCKTAIL = "cocktail:";
+    public static final String CIGARE = "cigare";
 
     /** Objets qu'on peut donner à un autre invité : ceux qui ne sont pas liés à un rôle. */
     private static final java.util.Set<String> GIVEABLE = java.util.Set.of(REVOLVER, LAMPE_TORCHE, PASSE_CAVE, JETON_TELEPHONE, LETTRE,
             PELLE, CARTE, CLE_COFFRE, BOUTEILLE, MEDAILLON, SILENCIEUX, FIOLE, CLE_ANCIENNE, INDICE);
 
     public static boolean giveable(String id) {
-        return id != null && (GIVEABLE.contains(id) || id.startsWith(CLE_PASSAGE));
+        return id != null && (GIVEABLE.contains(id) || id.startsWith(CLE_PASSAGE) || id.startsWith(COCKTAIL) || id.equals(CIGARE));
     }
 
     private static NamespacedKey key;
@@ -161,6 +164,20 @@ public final class Items {
     public static ItemStack passageKey(Passage passage) {
         return item(passageKeyId(passage), Material.TRIAL_KEY, "Clé de passage secret",
                 "Ouvre " + passage.displayName() + ".", "Garde-la sur toi : clic droit près de l'entrée.");
+    }
+
+    public static ItemStack cocktail(fr.lorens.mafiamc.game.Bar.Drink drink) {
+        ItemStack stack = item(COCKTAIL + drink.id(), Material.HONEY_BOTTLE, drink.label(), drink.lore());
+        Models.apply(stack, "cocktail");
+        return stack;
+    }
+
+    /** Un cigare : six bouffées. */
+    public static ItemStack cigar() {
+        ItemStack stack = item(CIGARE, Material.STICK, "Cigare", "Clic droit : une bouffée.");
+        Models.apply(stack, "cigar");
+        stack.setAmount(6);
+        return stack;
     }
 
     public static String passageKeyId(Passage passage) {

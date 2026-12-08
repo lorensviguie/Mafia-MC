@@ -68,6 +68,11 @@ public class GameListener implements Listener {
             event.setCancelled(true);
             return;
         }
+        // Les portes s'ouvrent toujours, même avec un objet de rôle en main.
+        if (event.getClickedBlock() != null && (event.getClickedBlock().getBlockData() instanceof org.bukkit.block.data.type.Door
+                || event.getClickedBlock().getBlockData() instanceof org.bukkit.block.data.type.Gate)) {
+            return;
+        }
         // Interrupteurs : clic droit sur un luminaire pour l'allumer ou l'éteindre
         if (event.getClickedBlock() != null && game.cfg().getBoolean("nuit.interrupteurs")
                 && game.night().toggle(gp, game.night().lights().at(event.getClickedBlock()))) {
@@ -76,6 +81,12 @@ public class GameListener implements Listener {
         }
         // Mur d'écrans du poste de sécurité : menu des caméras
         if (game.cameras().interact(gp, event.getClickedBlock())) {
+            event.setCancelled(true);
+            return;
+        }
+        // Bar, casino, énigmes
+        org.bukkit.block.Block clicked = event.getClickedBlock();
+        if (game.bar().interact(gp, clicked) || game.casino().interact(gp, clicked) || game.riddles().interact(gp, clicked)) {
             event.setCancelled(true);
             return;
         }
@@ -198,6 +209,13 @@ public class GameListener implements Listener {
             }
             return;
         }
+        if (event.getView().getTopInventory().getHolder() instanceof fr.lorens.mafiamc.util.ClickMenu menu) {
+            event.setCancelled(true);
+            if (event.getClickedInventory() == event.getView().getTopInventory()) {
+                menu.click(event.getSlot());
+            }
+            return;
+        }
         if (event.getView().getTopInventory().getHolder() instanceof TargetMenu menu) {
             event.setCancelled(true);
             if (event.getClickedInventory() == event.getView().getTopInventory()) {
@@ -213,6 +231,7 @@ public class GameListener implements Listener {
     @EventHandler
     public void onMenuDrag(InventoryDragEvent event) {
         if (event.getView().getTopInventory().getHolder() instanceof TargetMenu
+                || event.getView().getTopInventory().getHolder() instanceof fr.lorens.mafiamc.util.ClickMenu
                 || event.getView().getTopInventory().getHolder() instanceof ConfigMenu
                 || event.getView().getTopInventory().getHolder() instanceof MerchantConfigMenu
                 || event.getView().getTopInventory().getHolder() instanceof ShopMenu

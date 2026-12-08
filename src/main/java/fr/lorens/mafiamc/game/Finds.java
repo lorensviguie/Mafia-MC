@@ -29,6 +29,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -106,6 +107,10 @@ public class Finds {
     /** Début de la soirée : tout est caché. */
     void start() {
         clear();
+        lastCorners.clear();
+        lastCorners.addAll(usedCorners);
+        usedCorners.clear();
+        explore();
         List<Location> quiet = new ArrayList<>(game.arena().lampSpots()); // les coins où les missions ne mènent pas
         Collections.shuffle(quiet, game.random());
         if (active()) {
@@ -113,14 +118,14 @@ public class Finds {
                 startTreasure(quiet);
             }
             if (game.cfg().getBoolean("trouvailles.lettre", true)) {
-                place(Kind.LETTRE, inRooms(randomRooms(1)));
+                place(Kind.LETTRE, somewhere(inRooms(randomRooms(1))));
             }
             if (game.cfg().getBoolean("trouvailles.bouteille", true)) {
                 placeBottle();
             }
             if (game.merchant().enabled() && !quiet.isEmpty()) {
                 for (int i = 0; i < game.t("trouvailles.pieces-or"); i++) {
-                    place(Kind.OR, around(quiet.get(i % quiet.size()), 7));
+                    place(Kind.OR, somewhere(around(quiet.get(i % quiet.size()), 7)));
                 }
             }
         }
@@ -158,8 +163,8 @@ public class Finds {
         add(Kind.COFFRE, chest);
         List<Location> open = new ArrayList<>(quiet);
         open.removeIf(l -> game.arena().roomAt(l) != null && game.isLocked(game.arena().roomAt(l)));
-        place(Kind.PELLE, open.isEmpty() ? inRooms(randomRooms(1)) : around(open.get(0), 5));
-        place(Kind.CARTE, inRooms(randomRooms(1)));
+        place(Kind.PELLE, somewhere(open.isEmpty() ? inRooms(randomRooms(1)) : around(open.get(0), 5)));
+        place(Kind.CARTE, somewhere(inRooms(randomRooms(1))));
     }
 
     /** La bouteille est sous terre : dans la cave, ou dans un des tunnels. */
@@ -260,6 +265,88 @@ public class Finds {
             out.addAll(best);
         }
         return out;
+    }
+
+    // ------------------------------------------------------------------
+    // Tout le domaine, coin par coin
+    // ------------------------------------------------------------------
+
+    /** Limite de l'exploration du domaine (cases où l'on peut marcher). */
+    private static final int EXPLORE_MAX = 60_000;
+
+    /** Les coins du domaine (cubes de 8 blocs) où l'on peut aller à pied : dans les pièces, et ailleurs. */
+    private final Map<String, List<Location>> indoorCorners = new HashMap<>();
+    private final Map<String, List<Location>> otherCorners = new HashMap<>();
+    /** Les coins qui ont servi ce soir, et la soirée d'avant. */
+    private final Set<String> usedCorners = new HashSet<>();
+    private final Set<String> lastCorners = new HashSet<>();
+
+    /** Parcourt à pied tout le domaine depuis le hall, portes ouvertes (une seule fois par démarrage du serveur). */
+    private void explore() {
+        Location hall = game.arena().point("hall");
+        if (!indoorCorners.isEmpty() || hall == null || hall.getWorld() == null) {
+            return;
+        }
+        int minX = hall.getBlockX(), maxX = minX, minZ = hall.getBlockZ(), maxZ = minZ;
+        for (Room room : Room.values()) {
+            Cuboid c = game.arena().cuboid(room);
+            if (c != null) {
+                minX = Math.min(minX, c.minX());
+                maxX = Math.max(maxX, c.maxX());
+                minZ = Math.min(minZ, c.minZ());
+                maxZ = Math.max(maxZ, c.maxZ());
+            }
+        }
+        int x1 = minX - 10, x2 = maxX + 30, z1 = minZ - 5, z2 = maxZ + 5;
+        long began = System.currentTimeMillis();
+        Set<Block> seen = new HashSet<>();
+        ArrayDeque<Block> todo = new ArrayDeque<>();
+        Block first = hall.getBlock();
+        seen.add(first);
+        todo.add(first);
+        int count = 0;
+        while (!todo.isEmpty() && count < EXPLORE_MAX) {
+            Block b = todo.poll();
+            count++;
+            if (!door(b)) {
+                Location at = b.getLocation().add(0.5, 0, 0.5);
+                Room room = game.arena().roomAt(at);
+                if (room != Room.HALL && (room == null || !game.isLocked(room)) && game.arena().passageAt(at) == null) {
+                    String corner = (b.getX() >> 3) + "," + (b.getY() >> 3) + "," + (b.getZ() >> 3);
+                    (room != null ? indoorCorners : otherCorners).computeIfAbsent(corner, k -> new ArrayList<>()).add(at);
+                }
+            }
+            for (BlockFace face : new BlockFace[]{BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST}) {
+                for (int dy : new int[]{0, 1, -1}) {
+                    Block next = b.getRelative(face).getRelative(0, dy, 0);
+                    if (next.getX() >= x1 && next.getX() <= x2 && next.getZ() >= z1 && next.getZ() <= z2 && (door(next) || standable(next))) {
+                        if (seen.add(next)) {
+                            todo.add(next);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        game.plugin().getLogger().info("Cachettes possibles : " + count + " cases, " + indoorCorners.size() + " coins dans les pièces et "
+                + otherCorners.size() + " ailleurs (" + (System.currentTimeMillis() - began) + " ms).");
+    }
+
+    private static boolean door(Block b) {
+        return b.getType().name().endsWith("_DOOR") || b.getType().name().endsWith("_FENCE_GATE");
+    }
+
+    /** Un coin du domaine au hasard, jamais deux fois le même, ni un coin de la soirée d'avant. Sinon, les endroits de secours. */
+    private List<Location> somewhere(List<Location> fallback) {
+        Map<String, List<Location>> corners = game.random().nextInt(100) < game.t("trouvailles.dans-les-pieces") ? indoorCorners : otherCorners;
+        List<String> fresh = new ArrayList<>(corners.keySet());
+        fresh.removeIf(c -> usedCorners.contains(c) || lastCorners.contains(c));
+        if (fresh.isEmpty()) {
+            return fallback;
+        }
+        String corner = fresh.get(game.random().nextInt(fresh.size()));
+        usedCorners.add(corner);
+        return new ArrayList<>(corners.get(corner));
     }
 
     /** Les endroits où l'on peut aller à pied depuis ce point, sans trop s'éloigner. */

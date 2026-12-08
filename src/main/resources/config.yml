@@ -90,6 +90,9 @@ trouvailles:
   # Pièces d'or cachées près des cachettes de lampes (coins où les missions ne mènent pas), et or gagné par pièce.
   pieces-or: 10
   or-par-piece: 2
+  # L'or, la lettre, la pelle et la carte sont cachés n'importe où dans le domaine : chance (en %) que ce soit dans une pièce
+  # plutôt que dehors, dans un couloir ou dans une salle de décor.
+  dans-les-pieces: 60
   # Une lettre par soirée : on choisit un invité et on obtient 3 rôles, dont le sien.
   lettre: true
   # Chasse au trésor : une pelle et une carte à trouver, une clé à déterrer dans les vignes, un coffre dans la cave
@@ -364,6 +367,26 @@ marchand:
   telephone:
     temps-pour-ecrire: 30
     longueur-max: 120
+
+# Cocktails et cigares, vendus sur les alambics (clic droit). Prix en or.
+bar:
+  actif: true
+  prix:
+    negroni: 1
+    limoncello: 1
+    grappa: 1
+    champagne: 2
+    cigare: 1
+
+# Le casino clandestin, à droite du hall du manoir. Au-delà de gain-max or gagnés, la maison ne joue plus avec le joueur.
+casino:
+  actif: true
+  gain-max: 10
+
+# Les énigmes des passages secrets. memoire : nombre de couleurs à retenir pour l'énigme des contrebandiers.
+enigmes:
+  actives: true
+  memoire: 6
 
 # Réponses par défaut aux questions ouvertes du game design.
 regles:

@@ -136,7 +136,8 @@ public final class VillaBuilder {
         if (origin == null) {
             return busy ? "<red>Une villa est en construction." : "<red>Aucune villa enregistrée dans arena.yml.";
         }
-        Voxels v = VillaPlan.create().voxels();
+        VillaPlan plan = VillaPlan.create();
+        Voxels v = plan.voxels();
         BlockData[] palette = resolve(plugin, v.palette());
         World world = origin.getWorld();
         int changed = 0;
@@ -152,6 +153,23 @@ public final class VillaBuilder {
                         }
                     }
                 }
+            }
+        }
+        // Fleurs, haies et vigne vierge : seulement là où il n'y a rien
+        for (VillaPlan.Extra e : plan.extras) {
+            Block b = world.getBlockAt(origin.getBlockX() + e.x(), origin.getBlockY() + e.y(), origin.getBlockZ() + e.z());
+            if (b.getType().isAir()) {
+                int i = (e.x() - v.minX) + v.sizeX * ((e.z() - v.minZ) + v.sizeZ * (e.y() - v.minY));
+                if (!palette[v.raw(i)].getMaterial().isAir()) {
+                    b.setBlockData(palette[v.raw(i)], false);
+                    changed++;
+                }
+            }
+        }
+        // Points de jeu ajoutés depuis la construction (casino, énigmes)
+        for (Map.Entry<String, double[]> e : plan.points.entrySet()) {
+            if (arena.point(e.getKey()) == null && (e.getKey().startsWith("casino-") || e.getKey().startsWith("enigme-"))) {
+                arena.setPoint(e.getKey(), point(world, origin.getBlockX(), origin.getBlockY(), origin.getBlockZ(), e.getValue()));
             }
         }
         return "<green>Villa réparée : " + changed + " blocs changés.";

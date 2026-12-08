@@ -301,6 +301,7 @@ public class Hud {
         if (gp.role() == Role.SOLDAT && game.prison().enabled() && game.prison().gate() != null) {
             points.add(game.prison().gate());
         }
+        points.addAll(game.riddles().points(gp));
         points.addAll(game.finds().sparkles(gp, gp.player().getLocation()));
         Location revolver = game.vineyardRevolver().location();
         if (revolver != null && arena().near(gp.player().getLocation(), revolver, 6)) {
@@ -351,6 +352,15 @@ public class Hud {
         String find = game.finds().hint(gp, here);
         if (find != null) {
             return find;
+        }
+        String riddle = game.riddles().hint(gp, here);
+        String fun = riddle != null ? riddle : game.casino().hint(here);
+        if (fun != null) {
+            return fun;
+        }
+        org.bukkit.block.Block looked = gp.player().getTargetBlockExact(4);
+        if (looked != null && looked.getType() == org.bukkit.Material.BREWING_STAND && game.cfg().getBoolean("bar.actif", true)) {
+            return "<gold>Clic droit</gold> <white>: commander un cocktail ou un cigare";
         }
         if (arena().near(here, game.vineyardRevolver().location(), 3)) {
             return "<gold>Quelque chose brille au pied de la vigne…</gold> <white>clic droit";

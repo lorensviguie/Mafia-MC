@@ -79,7 +79,11 @@ public class Powers {
             case Items.VERRE_TOAST -> game.raiseToast(gp);
             case Items.DERNIERE_BALLE -> Msg.send(p, "<gray>Pendant le toast final : clic droit sur le Parrain.");
             default -> {
-                if (item.startsWith(Items.CLE_PASSAGE)) {
+                if (item.startsWith(Items.COCKTAIL)) {
+                    game.bar().drink(gp, item);
+                } else if (item.equals(Items.CIGARE)) {
+                    game.bar().smoke(gp);
+                } else if (item.startsWith(Items.CLE_PASSAGE)) {
                     Msg.send(p, "<gray>Garde cette clé sur toi et fais un clic droit près de l'entrée de son passage.");
                 }
             }
@@ -835,6 +839,10 @@ public class Powers {
         String zone = arena().zoneAt(p.getLocation());
         if (zone == null || !game.aloneInZone(gp, zone, null)) {
             Msg.send(p, "<red>Tu dois être seul pour lire le registre.");
+            return;
+        }
+        if (!game.riddles().registerOpen(gp.camp())) {
+            game.riddles().registerCode(gp);
             return;
         }
         channel(gp, "Lecture du registre", () -> {

@@ -119,6 +119,9 @@ public class Game {
     private final Prison prison = new Prison(this);
     private final VineyardRevolver vineyardRevolver = new VineyardRevolver(this);
     private final Finds finds = new Finds(this);
+    private final Bar bar = new Bar(this);
+    private final Casino casino = new Casino(this);
+    private final Riddles riddles = new Riddles(this);
     private final Cameras cameras;
     private final SecretChat secretChat = new SecretChat(this);
     private final DuoMissions duoMissions = new DuoMissions(this);
@@ -148,6 +151,9 @@ public class Game {
     public Prison prison() { return prison; }
     public Cameras cameras() { return cameras; }
     public Finds finds() { return finds; }
+    public Bar bar() { return bar; }
+    public Casino casino() { return casino; }
+    public Riddles riddles() { return riddles; }
     public SecretChat secretChat() { return secretChat; }
     public DuoMissions duoMissions() { return duoMissions; }
     public ManorMap manorMap() { return manorMap; }
@@ -324,6 +330,9 @@ public class Game {
         spawnCar();
         merchant.spawn();
         finds.start();
+        bar.clear();
+        riddles.clear();
+        casino.start();
         manorMap.start();
 
         bossBar = BossBar.bossBar(Component.text("Le Repas de la Mafia"), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
@@ -356,6 +365,7 @@ public class Game {
         broadcast("<gold>Accueil des invités.</gold> Le Parrain vous reçoit pour le dîner. Bonne soirée…");
         merchant.announce();
         finds.announce();
+        casino.announce();
         log.add(0, "Accueil des invités : " + players.size() + " convives à table.");
 
         hud = new Hud(this);
@@ -1841,6 +1851,8 @@ public class Game {
         prison.clear();
         vineyardRevolver.clear();
         finds.clear();
+        casino.clear();
+        riddles.clear();
         if (hud != null) {
             hud.stop();
             weather.stop();

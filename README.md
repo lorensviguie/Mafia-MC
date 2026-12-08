@@ -352,6 +352,17 @@ Le Marchand vend un indice sur le revolver des vignes (3 or), la pelle et la car
 personne ne les a trouvés. Dans le hall, un clic droit sur un invité permet de lui donner de l'or ou un objet qui n'est pas
 lié à un rôle.
 
+## Le bar, le casino et les énigmes
+
+- **Le bar** : clic droit sur un alambic (bar, salle à manger, bureau, fumoir, casino) pour acheter un cocktail à effet ou un
+  cigare qui fume. Au troisième verre en 90 s, la tête tourne.
+- **Le casino** (salle à droite du hall) : roulette, machine à sous et barillet. La maison arrête un joueur qui a gagné 10 or.
+- **Les énigmes** des passages secrets : le code du registre (Police et Traîtres), la suite des contrebandiers dans le tunnel
+  du garage (Mafia : 3 or et le nom d'un invité loyal), les cristaux du tunnel du jardin (pour tous : un objet rare au premier,
+  4 or aux suivants).
+
+Sections `bar`, `casino` et `enigmes` de `config.yml`. Sur une villa déjà construite : `/mafia admin villa reparer`.
+
 ## Régler la partie : `/mafia config`
 
 Un menu coffre (permission `mafia.admin`) :
