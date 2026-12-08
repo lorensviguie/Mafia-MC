@@ -75,18 +75,32 @@ public final class Corpses {
             spawnItem(base.clone().add(0, 0.502, 0), Models.item(Material.PAPER, Models.BLOOD_POOL), poolYaw, new Vector3f());
         }
         if (label != null) {
-            TextDisplay text = w.spawn(base.clone().add(0, 0.9, 0), TextDisplay.class, td -> {
-                td.text(fr.lorens.mafiamc.util.Msg.mm(label));
-                td.setBillboard(Display.Billboard.CENTER);
-                td.setViewRange(0.2f); // ~13 blocs
-                td.setSeeThrough(false);
-                td.setShadowed(true);
-                td.setPersistent(false);
-                td.addScoreboardTag(TAG);
-            });
-            entities.add(text);
+            entities.add(spawnLabel(base, label));
         }
         bodies.computeIfAbsent(uuid, k -> new ArrayList<>()).addAll(entities.subList(first, entities.size()));
+    }
+
+    private TextDisplay spawnLabel(Location base, String label) {
+        return base.getWorld().spawn(base.clone().add(0, 0.9, 0), TextDisplay.class, td -> {
+            td.text(fr.lorens.mafiamc.util.Msg.mm(label));
+            td.setBillboard(Display.Billboard.CENTER);
+            td.setViewRange(0.2f); // ~13 blocs
+            td.setSeeThrough(false);
+            td.setShadowed(true);
+            td.setPersistent(false);
+            td.addScoreboardTag(TAG);
+        });
+    }
+
+    /** Met un nom au-dessus d'un corps déjà posé (on vient de le découvrir). */
+    public void label(Location at, UUID victim, String label) {
+        List<Entity> body = bodies.get(victim);
+        if (!Glyphs.enabled() || body == null) {
+            return;
+        }
+        TextDisplay text = spawnLabel(new Location(at.getWorld(), at.getX(), floorY(at), at.getZ()), label);
+        entities.add(text);
+        body.add(text);
     }
 
     /** Enlève le corps d'un joueur (il revient à la vie). */

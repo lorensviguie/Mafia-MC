@@ -118,7 +118,26 @@ public class Powers {
             Msg.send(gp.player(), "<gray>Clic droit sur un joueur dans la même pièce pour tirer.");
             return;
         }
-        if (!check(gp, Role.NEVEU, "roles.neveu", Room.CAVE)) {
+        if (gp.role() != Role.NEVEU) {
+            return;
+        }
+        if (gp.powerUsed()) {
+            Msg.send(gp.player(), "<red>Tu as déjà coupé le courant.</red> <gray>Le Marchand peut te rendre un usage (Deuxième usage).");
+            return;
+        }
+        // Toutes les conditions d'un coup, pour savoir laquelle manque.
+        int start = game.t("roles.neveu.fenetre-debut");
+        int end = game.t("roles.neveu.fenetre-fin");
+        boolean time = game.second() >= start && game.second() < end;
+        boolean inCave = Room.CAVE.key().equals(arena().zoneAt(gp.player().getLocation()));
+        boolean alone = inCave && game.aloneInZone(gp, Room.CAVE.key(), null);
+        if (!time || !alone) {
+            Msg.send(gp.player(), "<gold>Pour couper le courant :");
+            Msg.raw(gp.player(), condition(time) + "entre " + Msg.time(start) + " et " + Msg.time(end)
+                    + " <gray>(il est " + Msg.time(game.second()) + ")");
+            Msg.raw(gp.player(), condition(inCave) + "être dans la cave"
+                    + (inCave || game.canEnter(gp, Room.CAVE) ? "" : " <gray>(fermée à clé jusqu'à " + Msg.time(game.t("deroule.livraison-vin")) + ")"));
+            Msg.raw(gp.player(), condition(alone) + "y être seul, et y rester " + game.t("actions.canalisation") + " s");
             return;
         }
         channel(gp, "Sabotage du tableau électrique", () -> {
@@ -133,6 +152,10 @@ public class Powers {
             game.log().add(game.second(), "Le Neveu (" + gp.name() + ") coupe le courant.");
             Msg.send(gp.player(), "<gold>Le courant est coupé.</gold> Rejoins ta cible et fais un clic droit sur elle avec le pistolet.");
         });
+    }
+
+    private static String condition(boolean ok) {
+        return ok ? "<green> ✔ </green><white>" : "<red> ✘ </red><white>";
     }
 
     private void trapCar(GamePlayer gp) {

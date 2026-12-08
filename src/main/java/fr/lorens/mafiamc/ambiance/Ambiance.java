@@ -182,13 +182,13 @@ public final class Ambiance {
             return null;
         }
         return switch (room) {
-            case SALON, SALLE_A_MANGER, BAR -> "ambiance.foule";
+            case SALLE_A_MANGER, BAR -> "ambiance.foule";
             case HALL -> "ambiance.horloge";
             case CUISINE -> "ambiance.cuisine";
             case CAVE -> "ambiance.cave";
             case TERRASSE -> "ambiance.grillons";
             case VIGNOBLE -> "ambiance.vent";
-            case FUMOIR, BIBLIOTHEQUE, BUREAU -> "ambiance.cheminee";
+            case SALON, FUMOIR, BIBLIOTHEQUE, BUREAU -> "ambiance.cheminee";
             default -> null;
         };
     }

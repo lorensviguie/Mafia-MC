@@ -42,7 +42,7 @@ et tous les bruits sont composés par `tools/pack/sounds.py` (synthèse, aucun s
 | Apéritif et dessert | lounge jazz (contrebasse, piano électrique, balais) |
 | Entrée et plat | valse sicilienne (guitare, mandoline en trémolo, cordes) |
 | Départ, coupure de courant | battements de cœur et cordes dissonantes |
-| Dans chaque pièce | brouhaha au salon, à la salle à manger et au bar ; pendule du hall ; friture en cuisine ; gouttes dans la cave ; feu au fumoir, à la bibliothèque et au bureau ; grillons et lucioles dehors ; vent dans les vignes |
+| Dans chaque pièce | brouhaha à la salle à manger et au bar ; pendule du hall ; friture en cuisine ; gouttes dans la cave ; feu au salon, au fumoir, à la bibliothèque et au bureau ; grillons et lucioles dehors ; vent dans les vignes |
 | Events | cloche du dîner, verres qui trinquent (toasts), coup de théâtre et éclaboussure à chaque mort, courant qui saute puis revient, sirènes de la descente de police |
 | Dessert | un orage éclate (pluie, éclairs au loin, sans dégâts), si la météo aléatoire est désactivée |
 | Révélation | montée orchestrale finale |
@@ -253,7 +253,7 @@ sinon l'action est annulée et pourra être retentée.
 |---|---|---|
 | Femme du Parrain | Fiole de poison | Au bar, entrée ou plat : empoisonne un verre, puis un toast à la famille a lieu 30 s plus tard |
 | Cuisinier | Poison du chef | En cuisine, juste avant le plat (5:00 à 7:00) : la victime meurt au service du plat |
-| Neveu | Pistolet | Dans la cave, après l'apéritif : coupure de courant de 20 s, puis clic droit sur un joueur de la même pièce |
+| Neveu | Pistolet | Seul dans la cave (clic droit, 5 s) : coupure de courant de 25 s, puis clic droit sur un joueur de la même pièce |
 | Garagiste | Explosif, puis clés | Au garage, entrée ou plat : piège la Ferrari, puis donne les clés à un invité (clic droit) qui doit aller la déplacer… et explose |
 | Garde du corps | Corde, Passe-partout | Étrangle dans un passage secret ; ouvre les passages à tous pendant 1 min (une fois) |
 | Soldat | Clé de la cave | Ouvre la cave à tous, pour le reste de la soirée ; entre dans la prison par la grille de la cave et libère un détenu toutes les 2 min |

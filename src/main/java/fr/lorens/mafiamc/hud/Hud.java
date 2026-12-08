@@ -288,6 +288,12 @@ public class Hud {
         if (gp.role() == Role.SOLDAT && game.prison().enabled() && arena().near(here, game.prison().gate(), radius)) {
             return "<aqua>Clic droit</aqua> <white>: entrer dans la prison";
         }
+        if (gp.role() == Role.NEVEU && !gp.powerUsed() && arena().roomAt(here) == Room.CAVE
+                && game.second() >= game.t("roles.neveu.fenetre-debut") && game.second() < game.t("roles.neveu.fenetre-fin")) {
+            return game.aloneInZone(gp, Room.CAVE.key(), null)
+                    ? "<gold>Clic droit avec le pistolet</gold> <white>: couper le courant (reste seul " + game.t("actions.canalisation") + " s)"
+                    : "<red>Tu n'es pas seul dans la cave</red> <gray>: impossible de couper le courant";
+        }
         String find = game.finds().hint(gp, here);
         if (find != null) {
             return find;
@@ -522,7 +528,9 @@ public class Hud {
         return switch (gp.role()) {
             case FEMME -> window(gp, "roles.femme", "bar");
             case CUISINIER -> window(gp, "roles.cuisinier", "cuisine");
-            case NEVEU -> window(gp, "roles.neveu", "cave");
+            case NEVEU -> game.blackout() && gp.powerUsed() ? "<red>Courant coupé : tire !"
+                    : !gp.powerUsed() && game.second() >= game.t("roles.neveu.fenetre-debut") && !game.canEnter(gp, Room.CAVE)
+                    ? "<gray>Coupure : cave fermée à clé" : window(gp, "roles.neveu", "seul, cave");
             case CHAUFFEUR -> window(gp, "roles.chauffeur", "garage");
             case AGENT -> window(gp, "roles.agent", "bureau");
             case GARDE -> gp.powerUsed() ? "<gray>Passe-partout : utilisé" : "<green>Passe-partout : prêt";

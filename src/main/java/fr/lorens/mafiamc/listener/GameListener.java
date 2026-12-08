@@ -110,6 +110,9 @@ public class GameListener implements Listener {
             UUID body = game.corpses().victimOf(hitbox);
             if (body != null) {
                 event.setCancelled(true);
+                if (gp != null) {
+                    game.discover(gp, body);
+                }
                 String held = Items.idOf(event.getPlayer().getInventory().getItemInMainHand());
                 if (gp != null && Items.MASQUE.equals(held)) {
                     game.learnRole(gp, body);

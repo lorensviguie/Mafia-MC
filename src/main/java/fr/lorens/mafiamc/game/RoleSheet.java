@@ -3,6 +3,7 @@ package fr.lorens.mafiamc.game;
 import fr.lorens.mafiamc.model.Camp;
 import fr.lorens.mafiamc.model.GamePlayer;
 import fr.lorens.mafiamc.model.Role;
+import fr.lorens.mafiamc.model.Room;
 import fr.lorens.mafiamc.util.Items;
 import fr.lorens.mafiamc.util.Msg;
 import net.kyori.adventure.inventory.Book;
@@ -52,6 +53,15 @@ public final class RoleSheet {
             }
         }
         pages.add(Msg.mm(power.toString()));
+
+        if (role == Role.NEVEU) {
+            pages.add(Msg.mm("<" + c + "><b>COUPER LE COURANT</b>\n\n<black>"
+                    + "1. Va dans <b>la cave</b> entre " + Msg.time(game.t("roles.neveu.fenetre-debut")) + " et " + Msg.time(game.t("roles.neveu.fenetre-fin"))
+                    + (game.isLocked(Room.CAVE) ? " (elle ouvre à " + Msg.time(game.t("deroule.livraison-vin")) + ")" : "") + ".\n"
+                    + "2. Sois-y <b>seul</b>.\n"
+                    + "3. <b>Clic droit</b> avec le pistolet, reste " + game.t("actions.canalisation") + " s.\n"
+                    + "4. Tu as <b>" + game.t("roles.neveu.coupure") + " s</b> de noir : clic droit sur un invité de ta pièce."));
+        }
 
         // 3. Ce que tu sais
         StringBuilder knows = new StringBuilder("<" + c + "><b>CE QUE TU SAIS</b>\n\n");
