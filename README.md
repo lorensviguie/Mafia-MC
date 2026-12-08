@@ -232,7 +232,8 @@ et s'enregistre dans `plugins/MafiaMC/arena.yml`.
    - `dedans-a`, `dedans-b` : où l'on arrive dans le couloir, côté A et côté B.
 
    `/mafia admin passage <id> <partie>`. Un clic droit près d'une porte fait passer de l'autre côté,
-   si on a le droit (Garde du corps, clé ancienne, ou passages ouverts à tous).
+   si on a le droit (rôle qui connaît le passage, clé du passage, clé ancienne, ou passages ouverts à tous).
+   Quand quelqu'un qui a l'accès prend un passage, tout le monde peut le prendre pendant 5 s. De l'intérieur, on peut toujours ressortir.
 4. `/mafia admin check` liste ce qui manque. `/mafia admin reload` recharge `config.yml` et `arena.yml`.
 
 ## Jouer
@@ -318,7 +319,7 @@ Clic droit sur le Marchand pour ouvrir sa boutique (fermée pendant les events) 
 | Revolver | 10 | 2 en vente par soirée. 1 balle, sur un joueur à moins de 8 blocs et en vue. Le tir s'entend partout, le tireur brille 30 s |
 | Deuxième usage | 7 | Recharge un pouvoir à usage unique déjà utilisé (Femme, Cuisinier, Neveu, Garagiste, Garde, Médecin, Agent, Jardinier, Usurpateur, Brigadier) |
 | Lampe torche | 3 | La même que celles cachées dans la villa (2 max) |
-| Gilet pare-balles | 4 | Survit à une balle (revolver ou pistolet du Neveu) |
+| Gilet pare-balles | 8 | Survit à une balle (revolver ou pistolet du Neveu) |
 | Pot-de-vin | 3 | Efface un avertissement de mission ratée |
 | Passe pour la cave | 2 | Ouvre la cave pour soi seul pendant 30 s |
 | Jeton de téléphone | 5 | 1 seul par soirée. Au bureau, seul : appel anonyme, puis la rumeur écrite dans le chat est envoyée à tous sans le nom |
@@ -337,6 +338,7 @@ On les ramasse d'un clic droit ; elles scintillent quand on passe tout près. Un
   qui contient au hasard le médaillon de la Madone (survit à une mort), un pistolet à silencieux (une balle sans bruit,
   mort non annoncée) ou une fiole de résurrection (clic droit sur un cadavre).
 - **Une bouteille millésimée**, sous terre : en vie dans le hall avec elle à la fin du toast, elle vaut 2 points au classement.
+- **Une clé pour chaque passage secret**, dans trois pièces différentes : celui qui la porte peut ouvrir ce passage.
 - **Les pages du registre** (9) : le premier camp, Police ou Traîtres, qui en réunit 5 peut lire le registre, une seule fois.
 
 **Échanger de l'or** : dans le hall d'entrée seulement, clic droit sur un invité sans objet de rôle en main.

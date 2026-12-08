@@ -39,7 +39,7 @@ import java.util.function.Predicate;
 /**
  * Les trouvailles cachées dans le domaine, à des endroits tirés au hasard à chaque soirée :
  * des pièces d'or, la lettre compromettante, la chasse au trésor (pelle, carte, clé enterrée dans les vignes,
- * coffre de la cave), la bouteille millésimée, et les pages qui servent à déchiffrer le registre de la famille.
+ * coffre de la cave), la bouteille millésimée, une clé pour chaque passage secret, et les pages qui servent à déchiffrer le registre de la famille.
  */
 public class Finds {
 
@@ -52,6 +52,7 @@ public class Finds {
         BOUTEILLE(Items.BOUTEILLE, "une bouteille millésimée"),
         SILENCIEUX(Items.SILENCIEUX, "un pistolet à silencieux"),
         FIOLE(Items.FIOLE, "une fiole de résurrection"),
+        CLE_PASSAGE(null, "une clé de passage secret"),
         PAGE(null, "une page chiffrée du registre"),
         COFFRE(null, "un vieux coffre");
 
@@ -64,7 +65,8 @@ public class Finds {
         }
     }
 
-    private record Find(Kind kind, Location at, Interaction hitbox, Entity display) {
+    /** passage : celui qu'ouvre la clé (seulement pour CLE_PASSAGE, sinon null). */
+    private record Find(Kind kind, Location at, Interaction hitbox, Entity display, Passage passage) {
     }
 
     private final Game game;
@@ -97,6 +99,10 @@ public class Finds {
         return active() && game.cfg().getBoolean("trouvailles.tresor", true);
     }
 
+    private boolean passageKeys() {
+        return game.cfg().getBoolean("passages.cles", true);
+    }
+
     /** Début de la soirée : tout est caché. */
     void start() {
         clear();
@@ -115,6 +121,17 @@ public class Finds {
             if (game.merchant().enabled() && !quiet.isEmpty()) {
                 for (int i = 0; i < game.t("trouvailles.pieces-or"); i++) {
                     place(Kind.OR, around(quiet.get(i % quiet.size()), 7));
+                }
+            }
+        }
+        if (passageKeys()) {
+            List<Room> rooms = randomRooms(Integer.MAX_VALUE);
+            for (Passage passage : game.arena().passages().values()) {
+                // Une pièce différente pour chaque clé ; si elle n'a pas de place, la suivante.
+                while (passage.complete() && !rooms.isEmpty()) {
+                    if (place(Kind.CLE_PASSAGE, inRooms(List.of(rooms.remove(0))), passage)) {
+                        break;
+                    }
                 }
             }
         }
@@ -166,6 +183,9 @@ public class Finds {
         if (active()) {
             game.broadcast("<gold>Le domaine est plein de secrets :</gold> <gray>des pièces d'or, une lettre compromettante, "
                     + "une bouteille millésimée et, avec une pelle et une carte, la clé d'un coffre… Fouille les coins tranquilles.");
+        }
+        if (passageKeys()) {
+            game.broadcast("<light_purple>✦ Une clé pour chaque passage secret</light_purple> <gray>est cachée dans une pièce du domaine.");
         }
         if (pagesNeeded() > 0) {
             for (Camp camp : new Camp[]{Camp.POLICE, Camp.TRAITRES}) {
@@ -290,16 +310,25 @@ public class Finds {
 
     /** Pose la trouvaille à l'un de ces endroits, au hasard, pas collée à une autre. */
     private void place(Kind kind, List<Location> spots) {
+        place(kind, spots, null);
+    }
+
+    private boolean place(Kind kind, List<Location> spots, Passage passage) {
         Collections.shuffle(spots, game.random());
         for (Location at : spots) {
             if (finds.stream().noneMatch(f -> game.arena().near(f.at(), at, 3))) {
-                add(kind, at);
-                return;
+                add(kind, at, passage);
+                return true;
             }
         }
+        return false;
     }
 
     private void add(Kind kind, Location at) {
+        add(kind, at, null);
+    }
+
+    private void add(Kind kind, Location at, Passage passage) {
         Interaction hitbox = at.getWorld().spawn(at, Interaction.class, i -> {
             i.setInteractionWidth(1.1f);
             i.setInteractionHeight(kind == Kind.COFFRE ? 1f : 0.8f);
@@ -315,12 +344,12 @@ public class Finds {
             });
         } else {
             display = at.getWorld().spawn(at.clone().add(0, 0.2, 0), ItemDisplay.class, d -> {
-                d.setItemStack(icon(kind));
+                d.setItemStack(kind == Kind.CLE_PASSAGE ? Items.passageKey(passage) : icon(kind));
                 d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GROUND);
                 d.setPersistent(false);
             });
         }
-        finds.add(new Find(kind, at.clone(), hitbox, display));
+        finds.add(new Find(kind, at.clone(), hitbox, display, passage));
         // Le chunk reste chargé : sinon ces entités disparaîtraient quand personne n'est à côté.
         chunks.add(at.getChunk());
         at.getChunk().addPluginChunkTicket(game.plugin());
@@ -412,6 +441,14 @@ public class Finds {
                 Msg.send(p, "<gold>Tu trouves une pièce d'or : +" + amount + " or</gold> <gray>(" + gp.gold() + " en poche)");
             }
             case PAGE -> takePage(gp, f);
+            case CLE_PASSAGE -> {
+                remove(f);
+                p.getInventory().addItem(Items.passageKey(f.passage()));
+                p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.8f, 0.9f);
+                Msg.send(p, "<gold>Tu trouves la clé d'un passage secret !</gold> Elle ouvre <light_purple>" + f.passage().displayName()
+                        + "</light_purple> : <gray>garde-la sur toi, les entrées sont marquées en violet.");
+                game.log().add(game.second(), gp.name() + " trouve la clé de " + f.passage().displayName() + ".");
+            }
             case COFFRE -> openChest(gp, f);
             default -> {
                 remove(f);
@@ -438,11 +475,20 @@ public class Finds {
 
     /** Ce joueur meurt, est arrêté ou s'en va : ses trouvailles restent par terre. */
     void drop(Player p) {
-        for (Kind kind : Kind.values()) {
-            while (kind.item != null && removeOne(p, kind.item)) {
-                add(kind, p.getLocation().add((game.random().nextDouble() - 0.5) * 0.8, 0, (game.random().nextDouble() - 0.5) * 0.8));
+        for (Passage passage : game.arena().passages().values()) {
+            while (removeOne(p, Items.passageKeyId(passage))) {
+                add(Kind.CLE_PASSAGE, beside(p), passage);
             }
         }
+        for (Kind kind : Kind.values()) {
+            while (kind.item != null && removeOne(p, kind.item)) {
+                add(kind, beside(p));
+            }
+        }
+    }
+
+    private Location beside(Player p) {
+        return p.getLocation().add((game.random().nextDouble() - 0.5) * 0.8, 0, (game.random().nextDouble() - 0.5) * 0.8);
     }
 
     static boolean carries(GamePlayer gp, String item) {

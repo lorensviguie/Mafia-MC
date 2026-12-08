@@ -1,10 +1,12 @@
 package fr.lorens.mafiamc.arena;
 
 import fr.lorens.mafiamc.model.Room;
+import org.bukkit.FluidCollisionMode;
 import org.bukkit.Location;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.bukkit.util.Vector;
 
 import java.io.File;
 import java.io.IOException;
@@ -224,6 +226,45 @@ public class Arena {
     public boolean near(Location player, Location point, double radius) {
         return point != null && player.getWorld() != null && player.getWorld().equals(point.getWorld())
                 && player.distanceSquared(point) <= radius * radius;
+    }
+
+    /** Une porte de passage à portée : où elle mène, et si on est en train de ressortir du passage. */
+    public record Crossing(Passage passage, Location dest, boolean leaving, boolean sideA) {
+    }
+
+    /** La porte de passage secret que ce joueur peut toucher (sans regarder s'il y a accès), ou null. */
+    public Crossing crossing(Location loc, double radius) {
+        for (Passage p : passages.values()) {
+            if (!p.complete()) {
+                continue;
+            }
+            boolean a = near(loc, p.doorA(), radius) || near(loc, p.insideA(), radius);
+            boolean b = near(loc, p.doorB(), radius) || near(loc, p.insideB(), radius);
+            if (!a && !b) {
+                continue;
+            }
+            boolean sideA = a && (!b || nearest(loc, p.doorA(), p.insideA()) <= nearest(loc, p.doorB(), p.insideB()));
+            Location door = sideA ? p.doorA() : p.doorB();
+            Location inside = sideA ? p.insideA() : p.insideB();
+            // À travers un mur mince, on est parfois plus près de la porte que de la sortie : l'intérieur passe d'abord.
+            boolean leaving = !near(loc, door, radius) || inside(p, loc, inside);
+            return new Crossing(p, leaving ? door : inside, leaving, sideA);
+        }
+        return null;
+    }
+
+    private static double nearest(Location loc, Location one, Location two) {
+        return Math.min(loc.distanceSquared(one), loc.distanceSquared(two));
+    }
+
+    /** Dans le couloir du passage, ou sans mur entre le joueur et le point d'arrivée de ce côté. */
+    private static boolean inside(Passage p, Location loc, Location arrival) {
+        if (p.region().contains(loc)) {
+            return true;
+        }
+        Location eye = loc.clone().add(0, 1.5, 0);
+        Vector to = arrival.clone().add(0, 1.5, 0).subtract(eye).toVector();
+        return to.lengthSquared() < 0.01 || loc.getWorld().rayTraceBlocks(eye, to, to.length(), FluidCollisionMode.NEVER, true) == null;
     }
 
     /** Liste de ce qui manque pour lancer une partie. */
