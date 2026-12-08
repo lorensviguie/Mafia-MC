@@ -39,6 +39,7 @@ et tous les bruits sont composés par `tools/pack/sounds.py` (synthèse, aucun s
 
 | Moment | Ce qu'on entend et voit |
 |---|---|
+| Salle d'attente | valse sicilienne en boucle (`lobby.musique`) |
 | Apéritif et dessert | lounge jazz (contrebasse, piano électrique, balais) |
 | Entrée et plat | valse sicilienne (guitare, mandoline en trémolo, cordes) |
 | Départ, coupure de courant | battements de cœur et cordes dissonantes |
