@@ -23,6 +23,70 @@
    }
   ]
  },
+ "musique.swing": {
+  "sounds": [
+   {
+    "name": "mafia:musique/swing",
+    "stream": true
+   }
+  ]
+ },
+ "musique.bossa": {
+  "sounds": [
+   {
+    "name": "mafia:musique/bossa",
+    "stream": true
+   }
+  ]
+ },
+ "musique.tarantelle": {
+  "sounds": [
+   {
+    "name": "mafia:musique/tarantelle",
+    "stream": true
+   }
+  ]
+ },
+ "musique.serenade": {
+  "sounds": [
+   {
+    "name": "mafia:musique/serenade",
+    "stream": true
+   }
+  ]
+ },
+ "musique.tango": {
+  "sounds": [
+   {
+    "name": "mafia:musique/tango",
+    "stream": true
+   }
+  ]
+ },
+ "musique.noir": {
+  "sounds": [
+   {
+    "name": "mafia:musique/noir",
+    "stream": true
+   }
+  ]
+ },
+ "musique.nocturne": {
+  "sounds": [
+   {
+    "name": "mafia:musique/nocturne",
+    "stream": true
+   }
+  ]
+ },
+ "musique.suspense": {
+  "sounds": [
+   {
+    "name": "mafia:musique/suspense",
+    "stream": true
+   }
+  ]
+ },
  "musique.revelation": {
   "sounds": [
    {
@@ -75,49 +139,104 @@
  "ambiance.foule": {
   "sounds": [
    {
-    "name": "mafia:ambiance/foule"
+    "name": "mafia:ambiance/foule",
+    "stream": true
+   }
+  ]
+ },
+ "ambiance.bar": {
+  "sounds": [
+   {
+    "name": "mafia:ambiance/bar",
+    "stream": true
+   }
+  ]
+ },
+ "ambiance.casino": {
+  "sounds": [
+   {
+    "name": "mafia:ambiance/casino",
+    "stream": true
    }
   ]
  },
  "ambiance.grillons": {
   "sounds": [
    {
-    "name": "mafia:ambiance/grillons"
+    "name": "mafia:ambiance/grillons",
+    "stream": true
+   }
+  ]
+ },
+ "ambiance.terrasse": {
+  "sounds": [
+   {
+    "name": "mafia:ambiance/terrasse",
+    "stream": true
    }
   ]
  },
  "ambiance.horloge": {
   "sounds": [
    {
-    "name": "mafia:ambiance/horloge"
+    "name": "mafia:ambiance/horloge",
+    "stream": true
    }
   ]
  },
  "ambiance.cuisine": {
   "sounds": [
    {
-    "name": "mafia:ambiance/cuisine"
+    "name": "mafia:ambiance/cuisine",
+    "stream": true
    }
   ]
  },
  "ambiance.cave": {
   "sounds": [
    {
-    "name": "mafia:ambiance/cave"
+    "name": "mafia:ambiance/cave",
+    "stream": true
    }
   ]
  },
  "ambiance.vent": {
   "sounds": [
    {
-    "name": "mafia:ambiance/vent"
+    "name": "mafia:ambiance/vent",
+    "stream": true
    }
   ]
  },
  "ambiance.cheminee": {
   "sounds": [
    {
-    "name": "mafia:ambiance/cheminee"
+    "name": "mafia:ambiance/cheminee",
+    "stream": true
+   }
+  ]
+ },
+ "ambiance.fumoir": {
+  "sounds": [
+   {
+    "name": "mafia:ambiance/fumoir",
+    "stream": true
+   }
+  ]
+ },
+ "ambiance.bibliotheque": {
+  "sounds": [
+   {
+    "name": "mafia:ambiance/bibliotheque",
+    "stream": true
+   }
+  ]
+ },
+ "ambiance.cuves": {
+  "sounds": [
+   {
+    "name": "mafia:ambiance/cuves",
+    "stream": true
    }
   ]
  }

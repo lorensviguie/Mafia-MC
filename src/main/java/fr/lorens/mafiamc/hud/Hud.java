@@ -349,6 +349,9 @@ public class Hud {
                     ? "<gold>Clic droit avec le pistolet</gold> <white>: couper le courant (reste seul " + game.t("actions.canalisation") + " s)"
                     : "<red>Tu n'es pas seul dans la cave</red> <gray>: impossible de couper le courant";
         }
+        if (game.freshBodyNear(gp, here)) {
+            return "<dark_red>Un corps…</dark_red> <white>clic droit dessus pour donner l'alerte";
+        }
         String find = game.finds().hint(gp, here);
         if (find != null) {
             return find;

@@ -382,17 +382,9 @@ public class Riddles {
         grottoDone.add(gp.uuid());
         p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1.2f);
         if (first && p.getInventory().firstEmpty() >= 0) {
-            String[] prizes = {Items.LETTRE, Items.FIOLE, Items.MEDAILLON};
-            String prize = prizes[game.random().nextInt(prizes.length)];
-            if (prize.equals(Items.MEDAILLON)) {
-                gp.medallion(true);
-            }
-            p.getInventory().addItem(Items.create(prize));
-            Msg.send(p, "<gold>La grotte s'illumine !</gold> Tu es le premier : elle t'offre " + switch (prize) {
-                case Items.LETTRE -> "une lettre compromettante.";
-                case Items.FIOLE -> "une fiole de résurrection.";
-                default -> "le médaillon de la Madone.";
-            });
+            p.getInventory().addItem(Items.create(Items.MIROIR));
+            Msg.send(p, "<gold>La grotte s'illumine !</gold> Tu es le premier : elle t'offre le <yellow>miroir de la Madone</yellow>. "
+                    + "<gray>Clic droit sur un cadavre : tout le monde apprendra de quel camp était le mort.");
         } else {
             gp.addGold(4);
             Msg.send(p, "<gold>La grotte s'illumine !</gold> Tu y trouves 4 or.");

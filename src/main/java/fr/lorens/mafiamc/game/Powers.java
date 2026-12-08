@@ -75,6 +75,8 @@ public class Powers {
             case Items.MEDAILLON -> Msg.send(p, "<gray>Garde-le sur toi : il te sauvera de ta prochaine mort.");
             case Items.SILENCIEUX -> Msg.send(p, "<gray>Clic droit sur un joueur proche, en vue, pour tirer sans bruit.");
             case Items.FIOLE -> Msg.send(p, "<gray>Fais un clic droit sur un cadavre avec la fiole.");
+            case Items.MIROIR -> Msg.send(p, "<gray>Fais un clic droit sur un cadavre avec le miroir : son camp sera révélé à tous.");
+            case Items.CLOCHE -> game.ringBell(gp);
             case Items.ROSE -> Msg.send(p, "<gray>Approche-toi de ton âme sœur et fais un clic droit sur elle avec la rose.");
             case Items.VERRE_TOAST -> game.raiseToast(gp);
             case Items.DERNIERE_BALLE -> Msg.send(p, "<gray>Pendant le toast final : clic droit sur le Parrain.");

@@ -21,7 +21,7 @@ import java.util.Map;
 /** La boutique du Marchand : un objet par case, clic pour acheter. */
 public class ShopMenu implements InventoryHolder {
 
-    private static final int[] SLOTS = {10, 11, 12, 13, 14, 15, 16, 20, 22, 24};
+    private static final int[] SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 21, 23, 25};
     private static final int GOLD_SLOT = 31;
 
     private final Merchant merchant;

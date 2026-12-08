@@ -23,8 +23,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Les cocktails et les cigares, vendus sur tous les alambics du domaine (bar, salle à manger, bureau, fumoir, casino).
- * Trois verres en moins de 90 secondes et la tête tourne.
+ * Les cocktails et les cigares, offerts sur tous les alambics du domaine (bar, salle à manger, bureau, fumoir, casino),
+ * en nombre limité par invité. Deux verres en moins de 90 secondes et la tête tourne.
  */
 public class Bar {
 
@@ -54,6 +54,9 @@ public class Bar {
     private final Game game;
     private final Map<UUID, Deque<Long>> drunk = new HashMap<>();
     private final Map<UUID, Long> lastPuff = new HashMap<>();
+    /** Cocktails et cigares déjà pris, par invité. */
+    private final Map<UUID, Integer> cocktails = new HashMap<>();
+    private final Map<UUID, Integer> cigars = new HashMap<>();
 
     Bar(Game game) {
         this.game = game;
@@ -62,14 +65,16 @@ public class Bar {
     void clear() {
         drunk.clear();
         lastPuff.clear();
+        cocktails.clear();
+        cigars.clear();
     }
 
     private boolean enabled() {
-        return game.cfg().getBoolean("bar.actif", true) && game.merchant().enabled();
+        return game.cfg().getBoolean("bar.actif", true);
     }
 
-    private int price(String id) {
-        return Math.max(0, game.t("bar.prix." + id));
+    private int left(GamePlayer gp, Map<UUID, Integer> taken) {
+        return Math.max(0, game.cfg().getInt("bar.max-par-personne", 2) - taken.getOrDefault(gp.uuid(), 0));
     }
 
     /** Clic droit sur un alambic. @return true si c'en est un. */
@@ -84,39 +89,38 @@ public class Bar {
     private void open(GamePlayer gp) {
         ClickMenu menu = new ClickMenu("Le bar", 3);
         int slot = 10;
+        String glasses = "<white>Offert. Il te reste <gold>" + left(gp, cocktails) + "</gold> verre(s) ce soir.";
         for (Drink drink : Drink.values()) {
-            int price = price(drink.id);
             String[] lore = new String[drink.lore.length + 1];
             for (int i = 0; i < drink.lore.length; i++) {
                 lore[i] = "<gray>" + drink.lore[i];
             }
-            lore[drink.lore.length] = "<white>Prix : <gold>" + price + " or";
-            menu.set(slot, Material.HONEY_BOTTLE, 1, () -> buy(gp, Items.cocktail(drink), price), "<yellow>" + drink.label, lore);
+            lore[drink.lore.length] = glasses;
+            menu.set(slot, Material.HONEY_BOTTLE, 1, () -> take(gp, Items.cocktail(drink), cocktails), "<yellow>" + drink.label, lore);
             menu.model(slot, "cocktail");
             slot++;
         }
-        int cigar = price("cigare");
-        menu.set(15, Material.STICK, 1, () -> buy(gp, Items.cigar(), cigar), "<yellow>Cigare",
-                "<gray>Six bouffées, et de la vraie fumée.", "<gray>Il calme aussi la tête qui tourne.", "<white>Prix : <gold>" + cigar + " or");
+        menu.set(15, Material.STICK, 1, () -> take(gp, Items.cigar(), cigars), "<yellow>Cigare",
+                "<gray>Six bouffées, et de la vraie fumée.", "<gray>Il calme aussi la tête qui tourne.",
+                "<white>Offert. Il t'en reste <gold>" + left(gp, cigars) + "</gold> ce soir.");
         menu.model(15, "cigar");
-        menu.set(22, Material.GOLD_NUGGET, 1, null, "<gold>Ta bourse : <yellow>" + gp.gold() + " or");
         gp.player().openInventory(menu.getInventory());
     }
 
-    private void buy(GamePlayer gp, ItemStack item, int price) {
+    private void take(GamePlayer gp, ItemStack item, Map<UUID, Integer> taken) {
         Player p = gp.player();
         if (p == null || !game.running() || !gp.isAlive()) {
             return;
         }
-        if (gp.gold() < price) {
-            Msg.send(p, "<red>Il te faut " + price + " or.");
+        if (left(gp, taken) == 0) {
+            Msg.send(p, "<red>Le barman secoue la tête : " + (taken == cigars ? "plus de cigare" : "plus de verre") + " pour toi ce soir.");
             return;
         }
         if (p.getInventory().firstEmpty() < 0) {
             Msg.send(p, "<red>Tu as les poches pleines.");
             return;
         }
-        gp.addGold(-price);
+        taken.merge(gp.uuid(), 1, Integer::sum);
         p.getInventory().addItem(item);
         p.getWorld().playSound(p.getLocation(), Sound.ITEM_BOTTLE_FILL, 0.8f, 1f);
         open(gp);
@@ -163,7 +167,7 @@ public class Bar {
         }
     }
 
-    /** Au troisième verre rapproché, la tête tourne. */
+    /** Au deuxième verre rapproché, la tête tourne. */
     private void countGlass(Player p) {
         long now = System.currentTimeMillis();
         Deque<Long> glasses = drunk.computeIfAbsent(p.getUniqueId(), k -> new ArrayDeque<>());
@@ -171,7 +175,7 @@ public class Bar {
         while (now - glasses.peek() > DRUNK_WINDOW) {
             glasses.poll();
         }
-        if (glasses.size() >= 3) {
+        if (glasses.size() >= 2) {
             effect(p, PotionEffectType.NAUSEA, 15, 0);
             Msg.send(p, "<green>Tu as trop bu…</green> <gray>un cigare te remettrait d'aplomb.");
         }

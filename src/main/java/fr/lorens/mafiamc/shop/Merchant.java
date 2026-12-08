@@ -42,6 +42,8 @@ public class Merchant {
                 "Clic droit : la cave s'ouvre", "pour toi seul quelques instants."),
         TELEPHONE("telephone", Material.CLOCK, "Jeton de téléphone",
                 "Au bureau, seul : un appel anonyme", "pour glisser une rumeur à tout le monde."),
+        CLOCHE("cloche", Material.BELL, "Cloche d'alarme",
+                "Clic droit : tous les invités", "sont téléportés dans le hall."),
         INDICE_REVOLVER("indice-revolver", Material.CROSSBOW, "Indice : le revolver des vignes",
                 "Le Marchand te dit où chercher", "le revolver, si personne ne l'a trouvé."),
         INDICE_PELLE("indice-pelle", Material.IRON_SHOVEL, "Indice : la pelle",
@@ -342,6 +344,7 @@ public class Merchant {
             }
             case PASSE_CAVE -> p.getInventory().addItem(Items.create(Items.PASSE_CAVE));
             case INDICE_REVOLVER, INDICE_PELLE, INDICE_CARTE -> tellHint(gp, o);
+            case CLOCHE -> p.getInventory().addItem(Items.create(Items.CLOCHE));
             case TELEPHONE -> p.getInventory().addItem(Items.create(Items.JETON_TELEPHONE));
         }
         game.log().add(game.second(), gp.name() + " achète « " + o.label() + " » au Marchand (" + cost + " or).");

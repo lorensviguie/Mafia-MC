@@ -53,6 +53,8 @@ public class Finds {
         BOUTEILLE(Items.BOUTEILLE, "une bouteille millésimée"),
         SILENCIEUX(Items.SILENCIEUX, "un pistolet à silencieux"),
         FIOLE(Items.FIOLE, "une fiole de résurrection"),
+        MIROIR(Items.MIROIR, "le miroir de la Madone"),
+        CLOCHE(Items.CLOCHE, "une cloche d'alarme"),
         CLE_PASSAGE(null, "une clé de passage secret"),
         PAGE(null, "une page chiffrée du registre"),
         COFFRE(null, "un vieux coffre");
@@ -556,6 +558,8 @@ public class Finds {
             case BOUTEILLE -> "Garde-la jusqu'au toast final : en vie, dans la pièce du toast, elle vaut des points au classement.";
             case SILENCIEUX -> "Une balle, sans bruit : clic droit sur un joueur proche et en vue. Sa mort ne sera pas annoncée.";
             case FIOLE -> "Clic droit sur un cadavre, la fiole en main : le mort revient à la vie.";
+            case MIROIR -> "Clic droit sur un cadavre, le miroir en main : tout le monde apprend de quel camp il était.";
+            case CLOCHE -> "Clic droit : tous les invités sont téléportés dans le hall.";
             default -> "";
         };
     }
@@ -782,26 +786,9 @@ public class Finds {
         remove(f);
         p.getWorld().playSound(f.at(), Sound.BLOCK_CHEST_OPEN, 1f, 0.9f);
         p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, f.at().clone().add(0, 0.8, 0), 20, 0.4, 0.4, 0.4, 0);
-        String name;
-        String effect;
-        switch (game.random().nextInt(3)) {
-            case 0 -> {
-                name = "le médaillon de la Madone";
-                effect = "Il te sauvera de ta prochaine mort, quelle qu'elle soit (une fois).";
-                gp.medallion(true);
-                p.getInventory().addItem(Items.create(Items.MEDAILLON));
-            }
-            case 1 -> {
-                name = "un pistolet à silencieux";
-                effect = usage(Kind.SILENCIEUX);
-                p.getInventory().addItem(Items.create(Items.SILENCIEUX));
-            }
-            default -> {
-                name = "une fiole de résurrection";
-                effect = usage(Kind.FIOLE);
-                p.getInventory().addItem(Items.create(Items.FIOLE));
-            }
-        }
+        String name = "un pistolet à silencieux";
+        String effect = usage(Kind.SILENCIEUX);
+        p.getInventory().addItem(Items.create(Items.SILENCIEUX));
         p.showTitle(Title.title(Msg.mm("<gold>Le trésor !"), Msg.mm("<yellow>" + Game.capitalize(name))));
         Msg.send(p, "<gold>Dans le coffre : " + name + ".</gold> <gray>" + effect);
         game.broadcast("<gold>Le vieux coffre de la cave a été ouvert…");

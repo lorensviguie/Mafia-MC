@@ -597,7 +597,7 @@ public class Game {
         tickChannels();
         tickDrinks();
         tickSpecial();
-        tickBodies();
+
         vineyardRevolver.secondTick();
         powers.tickWindows();
         prison.secondTick();
@@ -1346,7 +1346,7 @@ public class Game {
         if (p != null && !expelled) {
             corpses.spawn(p.getLocation(), victim.uuid(),
                     announce && !hidden ? bodyLabel(victim) : null, blood);
-            if (cfg().getBoolean("indices.actifs", true) || byRole(Role.USURPATEUR) != null || byRole(Role.LEGISTE) != null || finds.treasure()) {
+            if (hidden || cfg().getBoolean("indices.actifs", true) || byRole(Role.USURPATEUR) != null || byRole(Role.LEGISTE) != null || finds.treasure()) {
                 corpses.makeSearchable(p.getLocation(), victim.uuid());
             }
             ambiance.death(p, announce && !hidden, blood);
@@ -1378,23 +1378,7 @@ public class Game {
         broadcast(bodyLabel(victim) + "</dark_red> a été retrouvé mort" + (room == null ? "." : " dans " + room.displayName() + "."));
     }
 
-    /** Les corps pas encore découverts : le premier invité qui en voit un donne l'alerte (jamais le tueur). */
-    private void tickBodies() {
-        if (hiddenBodies.isEmpty()) {
-            return;
-        }
-        double radius = blackout() ? 3 : cfg().getDouble("regles.distance-decouverte", 8);
-        for (HiddenBody body : new ArrayList<>(hiddenBodies.values())) {
-            for (GamePlayer gp : alive()) {
-                if (!cameras.watching(gp.uuid()) && !prison.jailed(gp) && arena.near(gp.player().getLocation(), body.at(), radius)
-                        && gp.player().hasLineOfSight(body.at().clone().add(0, 0.6, 0)) && discover(gp, body.victim().uuid())) {
-                    break;
-                }
-            }
-        }
-    }
-
-    /** Cet invité voit le corps. @return true si l'alerte est donnée. */
+    /** Cet invité clique sur un corps pas encore découvert (jamais le tueur). @return true si l'alerte est donnée. */
     public boolean discover(GamePlayer gp, UUID victimId) {
         HiddenBody body = hiddenBodies.get(victimId);
         if (body == null || gp.uuid().equals(body.killer())) {
@@ -1528,6 +1512,69 @@ public class Game {
     // ------------------------------------------------------------------
     // Indices sur les cadavres
     // ------------------------------------------------------------------
+
+    /** Le miroir de la Madone : tout le monde apprend le camp de ce mort. */
+    public void mirror(GamePlayer gp, UUID victimId) {
+        Player p = gp.player();
+        GamePlayer victim = players.get(victimId);
+        if (p == null || victim == null) {
+            return;
+        }
+        if (hiddenBodies.containsKey(victimId)) {
+            Msg.send(p, "<red>Le miroir reste noir.</red> <gray>Attends que quelqu'un d'autre découvre ce corps.");
+            return;
+        }
+        if (!Finds.removeOne(p, Items.MIROIR)) {
+            return;
+        }
+        Camp camp = victim.camp();
+        String side = "<" + camp.colorTag() + ">" + (camp == Camp.NEUTRE ? "d'aucun camp" : "du côté de " + camp.displayName()) + "</" + camp.colorTag() + ">";
+        for (GamePlayer other : players.values()) {
+            if (other.player() != null) {
+                other.player().showTitle(Title.title(Msg.mm("<gold>Le miroir de la Madone"), Msg.mm("<white>" + victim.name() + " était " + side)));
+            }
+        }
+        playAll(Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 1f, 0.8f);
+        broadcast("<gold>Le miroir de la Madone a parlé :</gold> <white>" + victim.name() + " était " + side + ".");
+        log.add(second, gp.name() + " utilise le miroir de la Madone : <b>" + victim.name() + "</b> était " + side + ".");
+    }
+
+    /** La cloche d'alarme : tous les invités se retrouvent dans le hall. */
+    void ringBell(GamePlayer gp) {
+        Player p = gp.player();
+        Location hall = arena.point("hall");
+        if (p == null || hall == null || prison.jailed(gp)) {
+            return;
+        }
+        if (activeGathering() != null || descentAgent() != null) {
+            Msg.send(p, "<red>Pas maintenant :</red> <gray>la cloche ne sonne pas pendant un event.");
+            return;
+        }
+        if (!Finds.removeOne(p, Items.CLOCHE)) {
+            return;
+        }
+        for (GamePlayer other : alive()) {
+            if (!prison.jailed(other)) {
+                cameras.leave(other.uuid(), null);
+                other.player().closeInventory();
+                other.player().leaveVehicle();
+                other.player().teleport(hall);
+            }
+        }
+        playAll(Sound.BLOCK_BELL_USE, 1f, 0.7f);
+        broadcast("<gold><b>La cloche d'alarme sonne !</b></gold> <gray>Tout le monde se retrouve dans le hall.");
+        log.add(second, gp.name() + " sonne la cloche d'alarme : tout le monde est ramené dans le hall.");
+    }
+
+    /** Vrai si un corps pas encore découvert est aux pieds de cet invité (jamais pour le tueur). */
+    public boolean freshBodyNear(GamePlayer gp, Location here) {
+        for (HiddenBody body : hiddenBodies.values()) {
+            if (!gp.uuid().equals(body.killer()) && arena.near(here, body.at(), 3)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /** Un invité fouille un corps : il trouve un indice sur la façon dont la victime est morte. */
     public void searchBody(GamePlayer gp, UUID victimId) {

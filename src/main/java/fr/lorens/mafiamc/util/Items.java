@@ -49,6 +49,8 @@ public final class Items {
     public static final String MEDAILLON = "medaillon";
     public static final String SILENCIEUX = "silencieux";
     public static final String FIOLE = "fiole";
+    public static final String MIROIR = "miroir";
+    public static final String CLOCHE = "cloche";
     // Police et Traîtres
     public static final String TROUSSE = "trousse";
     public static final String MENOTTES = "menottes";
@@ -66,7 +68,7 @@ public final class Items {
 
     /** Objets qu'on peut donner à un autre invité : ceux qui ne sont pas liés à un rôle. */
     private static final java.util.Set<String> GIVEABLE = java.util.Set.of(REVOLVER, LAMPE_TORCHE, PASSE_CAVE, JETON_TELEPHONE, LETTRE,
-            PELLE, CARTE, CLE_COFFRE, BOUTEILLE, MEDAILLON, SILENCIEUX, FIOLE, CLE_ANCIENNE, INDICE);
+            PELLE, CARTE, CLE_COFFRE, BOUTEILLE, MEDAILLON, SILENCIEUX, FIOLE, CLE_ANCIENNE, INDICE, MIROIR, CLOCHE);
 
     public static boolean giveable(String id) {
         return id != null && (GIVEABLE.contains(id) || id.startsWith(CLE_PASSAGE) || id.startsWith(COCKTAIL) || id.equals(CIGARE));
@@ -138,6 +140,10 @@ public final class Items {
                     "Une seule balle, sans bruit. Clic droit sur un joueur", "proche : sa mort ne sera pas annoncée.");
             case FIOLE -> item(id, Material.DRAGON_BREATH, "Fiole de résurrection",
                     "Clic droit sur un cadavre :", "le mort revient à la vie.");
+            case MIROIR -> item(id, Material.GLASS_PANE, "Miroir de la Madone",
+                    "Clic droit sur un cadavre : tout le monde", "apprend de quel camp était le mort (une fois).");
+            case CLOCHE -> item(id, Material.BELL, "Cloche d'alarme",
+                    "Clic droit : tous les invités sont téléportés", "dans le hall (une fois).");
             case TROUSSE -> item(id, Material.BRUSH, "Trousse du légiste",
                     "Clic droit sur un cadavre : tu apprends", "de quel camp est le tueur.");
             case MENOTTES -> item(id, Material.CHAIN, "Menottes",

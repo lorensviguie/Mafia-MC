@@ -135,6 +135,8 @@ public class GameListener implements Listener {
                     game.learnRole(gp, body);
                 } else if (gp != null && Items.TROUSSE.equals(held)) {
                     game.autopsy(gp, body);
+                } else if (gp != null && Items.MIROIR.equals(held)) {
+                    game.mirror(gp, body);
                 } else if (gp != null && Items.FIOLE.equals(held)) {
                     game.revive(gp, body);
                 } else if (gp != null) {

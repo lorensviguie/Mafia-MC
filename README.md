@@ -285,6 +285,7 @@ le récap : 6 Mafia, 3 Traîtres, 2 Police, 1 Cambrioleur.
 
 ### Indices, toast final et titres
 
+- **Découvrir un mort** : une mort n'est annoncée que quand un invité fait un clic droit sur le corps. Le voir ne suffit pas.
 - **Indices sur les cadavres** : clic droit sur un corps pour le fouiller (une fois par corps). On trouve
   un verre (poison), une douille (balle), une clé calcinée (Ferrari), un bout de corde (étranglement)
   ou des feuilles de vigne (sécateur). L'indice dit comment, jamais qui.
@@ -340,25 +341,25 @@ On les ramasse d'un clic droit ; elles scintillent quand on passe tout près. Un
 - **10 pièces d'or** (2 or chacune), dans les coins où les missions ne mènent pas.
 - **Une lettre compromettante** : on choisit un invité et on obtient 3 rôles, dont le sien.
 - **La chasse au trésor** : avec la pelle et la carte, on déterre une clé dans les vignes. Elle ouvre le vieux coffre de la cave,
-  qui contient au hasard le médaillon de la Madone (survit à une mort), un pistolet à silencieux (une balle sans bruit,
-  mort non annoncée) ou une fiole de résurrection (clic droit sur un cadavre).
+  qui contient toujours un pistolet à silencieux (une seule balle, sans bruit).
 - **Une bouteille millésimée**, sous terre : en vie dans le hall avec elle à la fin du toast, elle vaut 2 points au classement.
 - **Une clé pour chaque passage secret**, dans trois pièces différentes : celui qui la porte peut ouvrir ce passage.
 - **Les pages du registre** (9) : le premier camp, Police ou Traîtres, qui en réunit 5 peut lire le registre, une seule fois.
 
 **Échanger de l'or** : dans le hall d'entrée seulement, clic droit sur un invité sans objet de rôle en main.
 
-Le Marchand vend un indice sur le revolver des vignes (3 or), la pelle et la carte au trésor (10 or chacun), tant que
+Le Marchand vend une cloche d'alarme (15 or) qui téléporte tous les invités dans le hall, une fois, hors des events.
+Il vend aussi un indice sur le revolver des vignes (3 or), la pelle et la carte au trésor (10 or chacun), tant que
 personne ne les a trouvés. Dans le hall, un clic droit sur un invité permet de lui donner de l'or ou un objet qui n'est pas
 lié à un rôle.
 
 ## Le bar, le casino et les énigmes
 
-- **Le bar** : clic droit sur un alambic (bar, salle à manger, bureau, fumoir, casino) pour acheter un cocktail à effet ou un
-  cigare qui fume. Au troisième verre en 90 s, la tête tourne.
+- **Le bar** : clic droit sur un alambic (bar, salle à manger, bureau, fumoir, casino) pour prendre un cocktail à effet ou un
+  cigare qui fume. C'est gratuit : 2 cocktails et 2 cigares par invité. Deux verres en 90 s et la tête tourne.
 - **Le casino** (salle à droite du hall) : roulette, machine à sous et barillet. La maison arrête un joueur qui a gagné 10 or.
 - **Les énigmes** des passages secrets : le code du registre (Police et Traîtres), la suite des contrebandiers dans le tunnel
-  du garage (Mafia : 3 or et le nom d'un invité loyal), les cristaux du tunnel du jardin (pour tous : un objet rare au premier,
+  du garage (Mafia : 3 or et le nom d'un invité loyal), les cristaux du tunnel du jardin (pour tous : le miroir de la Madone au premier, qui révèle à tous le camp d'un mort d'un clic sur son corps,
   4 or aux suivants).
 
 Sections `bar`, `casino` et `enigmes` de `config.yml`. Sur une villa déjà construite : `/mafia admin villa reparer`.
