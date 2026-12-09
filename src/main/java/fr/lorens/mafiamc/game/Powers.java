@@ -208,7 +208,7 @@ public class Powers {
             gp.powerUsed(true);
             game.trapCar(gp);
             game.log().add(game.second(), "Le Garagiste (" + gp.name() + ") piège la Ferrari.");
-            gp.player().getInventory().addItem(Items.create(Items.CLES_FERRARI));
+            Items.give(gp.player(), Items.create(Items.CLES_FERRARI));
             Msg.send(gp.player(), "<green>La Ferrari est piégée.</green> Donne maintenant les clés à ta cible "
                     + "<gray>(clic droit sur elle avec les clés)</gray> : elle sera obligée d'aller déplacer la voiture.");
         });

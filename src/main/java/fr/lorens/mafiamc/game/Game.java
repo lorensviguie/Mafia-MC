@@ -934,7 +934,7 @@ public class Game {
             return;
         }
         gp.addExpose();
-        p.getInventory().addItem(Items.create(Items.EXPOSE));
+        Items.give(p, Items.create(Items.EXPOSE));
         p.playSound(p.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1f, 0.8f);
         Msg.send(p, "<gold>Un homme à toi te glisse un exposé</gold> (" + gp.exposes() + "/" + t("roles.parrain.exposes")
                 + "). <gray>Clic droit avec : choisis un invité, tu liras 3 rôles, dont le sien.");
@@ -996,7 +996,7 @@ public class Game {
         }
         ancientKeyFound = true;
         gp.hasAncientKey(true);
-        gp.player().getInventory().addItem(Items.create(Items.CLE_ANCIENNE));
+        Items.give(gp.player(), Items.create(Items.CLE_ANCIENNE));
         Msg.send(gp.player(), "<gold>Tu as trouvé la clé ancienne !</gold> Elle ouvre les passages secrets : "
                 + "leurs entrées sont maintenant marquées en violet pour toi.");
         log.add(second, gp.name() + " trouve la clé ancienne " + how + ".");
@@ -1471,7 +1471,7 @@ public class Game {
         v.teleport(p.getLocation());
         giveRoleItems(victim);
         if (second >= t("deroule.depart") && victim.role() == Role.PARRAIN && !toastRaised && finalToastEnabled()) {
-            v.getInventory().addItem(Items.create(Items.VERRE_TOAST));
+            Items.give(v, Items.create(Items.VERRE_TOAST));
         }
         if (cfg().getBoolean("fiche-role.active")) {
             RoleSheet.give(this, victim);
@@ -1601,7 +1601,7 @@ public class Game {
         }
         Clue clue = Clue.fromCause(kill == null ? null : kill.cause());
         gp.addClue();
-        p.getInventory().addItem(Items.clue(clue.material(), clue.itemName(),
+        Items.give(p, Items.clue(clue.material(), clue.itemName(),
                 "Trouvé sur le corps de " + victim.name() + ".", clue.hint(), clue.meaning()));
         p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.8f, 0.8f);
         p.sendActionBar(Msg.mm("<gold>Indice : <white>" + clue.itemName()));
@@ -1666,13 +1666,13 @@ public class Game {
             return;
         }
         String room = toastRoom().displayName();
-        parrain.player().getInventory().addItem(Items.create(Items.VERRE_TOAST));
+        Items.give(parrain.player(), Items.create(Items.VERRE_TOAST));
         Msg.send(parrain.player(), "<gold><b>À toi de porter le toast final !</b></gold> Dans " + room
                 + ", fais un clic droit avec ton verre avant " + Msg.time(t("deroule.fin")) + "."
                 + (cfg().getBoolean("toast-final.obligatoire", true) ? " <red>Sans toast, la Mafia perd." : ""));
         for (GamePlayer t : byCamp(Camp.TRAITRES)) {
             if (t.isAlive() && t.player() != null) {
-                t.player().getInventory().addItem(Items.create(Items.DERNIERE_BALLE));
+                Items.give(t.player(), Items.create(Items.DERNIERE_BALLE));
                 Msg.send(t.player(), "<red><b>Dernière chance :</b></red> quand le Parrain lèvera son verre dans " + room
                         + ", vous aurez " + t("toast-final.duree") + " s pour l'abattre. <gray>Une seule balle pour tous les Traîtres : ne vous trompez pas de cible.");
             }

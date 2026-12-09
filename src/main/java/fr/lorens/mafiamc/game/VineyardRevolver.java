@@ -105,7 +105,7 @@ public class VineyardRevolver {
             return;
         }
         clear();
-        p.getInventory().addItem(Items.create(Items.REVOLVER));
+        Items.give(p, Items.create(Items.REVOLVER));
         p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_IRON, 1f, 0.8f);
         Msg.send(p, "<gold>Tu as trouvé le revolver !</gold> <gray>Une seule balle : clic droit sur un joueur proche et en vue.");
         game.broadcast("<dark_red>Quelqu'un a trouvé le revolver des vignes…");

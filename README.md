@@ -336,6 +336,7 @@ or gagné, prix, nombre d'achats max par joueur (0 = retiré de la vente), stock
 ## Les trouvailles
 
 Elles sont cachées à des endroits tirés au hasard à chaque soirée (sections `trouvailles` et `registre` de `config.yml`).
+Les objets qui agissent juste en étant sur soi (clés, bouteille, médaillon, indices) vont dans le sac, pas dans la barre.
 On les ramasse d'un clic droit ; elles scintillent quand on passe tout près. Un mort laisse les siennes par terre.
 
 - **10 pièces d'or** (2 or chacune), dans les coins où les missions ne mènent pas.

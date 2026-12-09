@@ -382,7 +382,7 @@ public class Riddles {
         grottoDone.add(gp.uuid());
         p.playSound(p.getLocation(), Sound.UI_TOAST_CHALLENGE_COMPLETE, 0.7f, 1.2f);
         if (first && p.getInventory().firstEmpty() >= 0) {
-            p.getInventory().addItem(Items.create(Items.MIROIR));
+            Items.give(p, Items.create(Items.MIROIR));
             Msg.send(p, "<gold>La grotte s'illumine !</gold> Tu es le premier : elle t'offre le <yellow>miroir de la Madone</yellow>. "
                     + "<gray>Clic droit sur un cadavre : tout le monde apprendra de quel camp était le mort.");
         } else {

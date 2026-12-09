@@ -121,7 +121,7 @@ public class Bar {
             return;
         }
         taken.merge(gp.uuid(), 1, Integer::sum);
-        p.getInventory().addItem(item);
+        Items.give(p, item);
         p.getWorld().playSound(p.getLocation(), Sound.ITEM_BOTTLE_FILL, 0.8f, 1f);
         open(gp);
     }

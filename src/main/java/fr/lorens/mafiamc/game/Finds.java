@@ -532,7 +532,7 @@ public class Finds {
             case PAGE -> takePage(gp, f);
             case CLE_PASSAGE -> {
                 remove(f);
-                p.getInventory().addItem(Items.passageKey(f.passage()));
+                Items.give(p, Items.passageKey(f.passage()));
                 p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.8f, 0.9f);
                 Msg.send(p, "<gold>Tu trouves la clé d'un passage secret !</gold> Elle ouvre <light_purple>" + f.passage().displayName()
                         + "</light_purple> : <gray>garde-la sur toi, les entrées sont marquées en violet.");
@@ -541,7 +541,7 @@ public class Finds {
             case COFFRE -> openChest(gp, f);
             default -> {
                 remove(f);
-                p.getInventory().addItem(Items.create(f.kind().item));
+                Items.give(p, Items.create(f.kind().item));
                 p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.8f, 0.9f);
                 Msg.send(p, "<gold>Tu trouves " + f.kind().label + ".</gold> <gray>" + usage(f.kind()));
                 game.log().add(game.second(), gp.name() + " trouve " + f.kind().label + ".");
@@ -768,7 +768,7 @@ public class Finds {
         digSpot = null;
         removeOne(p, Items.CARTE);
         removeOne(p, Items.PELLE);
-        p.getInventory().addItem(Items.create(Items.CLE_COFFRE));
+        Items.give(p, Items.create(Items.CLE_COFFRE));
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
         Msg.send(p, "<gold>Tu déterres une petite clé rouillée !</gold> <gray>" + usage(Kind.CLE));
         game.broadcast("<gold>Quelqu'un vient de déterrer la clé du coffre de la cave…");
@@ -788,7 +788,7 @@ public class Finds {
         p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, f.at().clone().add(0, 0.8, 0), 20, 0.4, 0.4, 0.4, 0);
         String name = "un pistolet à silencieux";
         String effect = usage(Kind.SILENCIEUX);
-        p.getInventory().addItem(Items.create(Items.SILENCIEUX));
+        Items.give(p, Items.create(Items.SILENCIEUX));
         p.showTitle(Title.title(Msg.mm("<gold>Le trésor !"), Msg.mm("<yellow>" + Game.capitalize(name))));
         Msg.send(p, "<gold>Dans le coffre : " + name + ".</gold> <gray>" + effect);
         game.broadcast("<gold>Le vieux coffre de la cave a été ouvert…");
@@ -979,7 +979,7 @@ public class Finds {
             return;
         }
         p.getInventory().removeItem(item.clone());
-        t.getInventory().addItem(item.clone());
+        Items.give(t, item.clone());
         String id = Items.idOf(item);
         if (Items.MEDAILLON.equals(id)) {
             gp.medallion(false);

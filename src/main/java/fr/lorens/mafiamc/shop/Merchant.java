@@ -298,7 +298,7 @@ public class Merchant {
         String where = game.finds().describe(hidden(o));
         String what = o == Offer.INDICE_REVOLVER ? "le revolver" : o == Offer.INDICE_PELLE ? "la pelle" : "la carte au trésor";
         Msg.send(gp.player(), "<gold>Le Marchand te souffle :</gold> <yellow>« Cherche " + what + " " + where + ". »");
-        gp.player().getInventory().addItem(Items.clue(Material.PAPER, o.label(), Game.capitalize(where) + ".", "Noté à " + Msg.time(game.second()) + "."));
+        Items.give(gp.player(), Items.clue(Material.PAPER, o.label(), Game.capitalize(where) + ".", "Noté à " + Msg.time(game.second()) + "."));
     }
 
     private boolean canBuyRevolver(GamePlayer gp) {
@@ -333,19 +333,19 @@ public class Merchant {
         gp.addPurchase(o.key());
         sold.merge(o, 1, Integer::sum);
         switch (o) {
-            case REVOLVER -> p.getInventory().addItem(Items.create(Items.REVOLVER));
+            case REVOLVER -> Items.give(p, Items.create(Items.REVOLVER));
             case DEUXIEME_USAGE -> recharge(gp);
-            case LAMPE -> p.getInventory().addItem(Items.create(Items.LAMPE_TORCHE));
+            case LAMPE -> Items.give(p, Items.create(Items.LAMPE_TORCHE));
             case GILET -> gp.vest(true);
             case POT_DE_VIN -> {
                 gp.removeWarning();
                 p.removePotionEffect(PotionEffectType.GLOWING);
                 p.removePotionEffect(PotionEffectType.SLOWNESS);
             }
-            case PASSE_CAVE -> p.getInventory().addItem(Items.create(Items.PASSE_CAVE));
+            case PASSE_CAVE -> Items.give(p, Items.create(Items.PASSE_CAVE));
             case INDICE_REVOLVER, INDICE_PELLE, INDICE_CARTE -> tellHint(gp, o);
-            case CLOCHE -> p.getInventory().addItem(Items.create(Items.CLOCHE));
-            case TELEPHONE -> p.getInventory().addItem(Items.create(Items.JETON_TELEPHONE));
+            case CLOCHE -> Items.give(p, Items.create(Items.CLOCHE));
+            case TELEPHONE -> Items.give(p, Items.create(Items.JETON_TELEPHONE));
         }
         game.log().add(game.second(), gp.name() + " achète « " + o.label() + " » au Marchand (" + cost + " or).");
         Msg.send(p, "<gold>Le Marchand :</gold> <i>« Affaire conclue. »</i> <gray>Tu achètes " + o.label().toLowerCase()

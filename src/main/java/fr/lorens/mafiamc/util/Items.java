@@ -74,6 +74,44 @@ public final class Items {
         return id != null && (GIVEABLE.contains(id) || id.startsWith(CLE_PASSAGE) || id.startsWith(COCKTAIL) || id.equals(CIGARE));
     }
 
+    /** Objets qui ne s'utilisent pas d'un clic : il suffit de les avoir sur soi. Ils vont dans le sac, pas dans la barre. */
+    private static final java.util.Set<String> PASSIVE = java.util.Set.of(CLE_ANCIENNE, CLE_COFFRE, BOUTEILLE, MEDAILLON, INDICE);
+
+    public static boolean passive(String id) {
+        return id != null && (PASSIVE.contains(id) || id.startsWith(CLE_PASSAGE));
+    }
+
+    /** Donne un objet : les objets passifs vont dans le sac (hors barre), les autres là où il y a de la place. */
+    public static void give(org.bukkit.entity.Player p, ItemStack stack) {
+        org.bukkit.inventory.PlayerInventory inv = p.getInventory();
+        if (passive(idOf(stack))) {
+            int left = stack.getAmount();
+            for (int slot = 9; slot < 36 && left > 0; slot++) {
+                ItemStack in = inv.getItem(slot);
+                if (in != null && in.isSimilar(stack) && in.getAmount() < in.getMaxStackSize()) {
+                    int add = Math.min(left, in.getMaxStackSize() - in.getAmount());
+                    in.setAmount(in.getAmount() + add);
+                    left -= add;
+                }
+            }
+            for (int slot = 9; slot < 36 && left > 0; slot++) {
+                ItemStack in = inv.getItem(slot);
+                if (in == null || in.getType().isAir()) {
+                    ItemStack put = stack.clone();
+                    put.setAmount(Math.min(left, stack.getMaxStackSize()));
+                    inv.setItem(slot, put);
+                    left -= put.getAmount();
+                }
+            }
+            if (left <= 0) {
+                return;
+            }
+            stack = stack.clone();
+            stack.setAmount(left);
+        }
+        inv.addItem(stack);
+    }
+
     private static NamespacedKey key;
 
     private Items() {
