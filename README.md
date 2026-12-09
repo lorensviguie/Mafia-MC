@@ -267,15 +267,17 @@ sinon l'action est annulée et pourra être retentée.
 | Brigadier (Police) | Menottes | Une fois : clic droit sur un invité, il part en prison. Rechargeable chez le Marchand |
 | Pickpocket (Traîtres) | Gants de velours | Clic droit dans le dos d'un invité : lui vole 2 or, toutes les 90 s |
 | Police ou Traîtres | (main) | Le premier camp qui réunit 5 pages lit le registre : 2 noms dont celui du Parrain |
-| Consigliere | — | Apprend un membre de la Mafia à chaque plat servi |
+| Consigliere | — | Apprend un membre de la Mafia à chaque event obligatoire où il est présent (1 au plus jusqu'à 6 joueurs, 2 jusqu'à 10, 3 jusqu'à 14, 4 au-delà) |
 | Comptable | — | Connaît les autres Traîtres dès le début |
-| Médecin (Mafia) | Antidote | Une fois : protège un invité (ou lui-même) contre le prochain poison, verre ou assiette |
+| Médecin (Mafia) | Antidote | Au bar ou en cuisine : immunise un invité (ou lui-même) contre le poison. Il peut changer d'invité tant qu'il n'a sauvé personne ; le premier sauvetage épuise son pouvoir |
 | Veilleur de nuit (Mafia) | Talkie-walkie, lampe torche | Au poste de sécurité : les caméras montrent la pièce où se trouve le Parrain (recharge 1 min) |
 | Jardinier (Traîtres) | Sécateur | Dans les vignes, personne à moins de 12 blocs, cible sans lampe : clic droit sur elle |
 | Paparazzi (Neutre) | Appareil photo | Photographier un mort de moins de 45 s (à moins de 8 blocs) ; gagne s'il a sa photo et survit |
 | Amant (Neutre) | Rose rouge | Une âme sœur tirée au hasard (qui ne le sait pas) ; une fois, offre-lui la rose (clic droit) : elle échappe à la prochaine mort. Gagne si elle survit |
 | Usurpateur | Masque | Une fois, clic droit sur un cadavre : apprend le rôle du mort. Rechargeable chez le Marchand |
 | Taupe (Mafia) | | Lit le chat secret des Traîtres et y écrit, sans pseudo |
+| Faussaire (Mafia) | — | Connaît la salle secrète du registre (bibliothèque). Clic droit sur les pages du registre pour les corrompre : un camp qui lit le registre avec 3 pages corrompues obtient 4 noms au lieu de 2, sans aucun Traître |
+| Portier (Mafia, puis neutre) | Liste des invités, dague | A un modèle dans la famille. Premier à valider un event obligatoire (ou dans les 5 s), il apprend combien de meurtres un invité a commis. Si son modèle est tué, il devient neutre et gagne en tuant l'assassin (une dague, un seul essai) |
 | Parrain | Exposés | Un exposé à chaque event obligatoire où il est présent (2 au plus, `roles.parrain.exposes`) : clic droit, il choisit un invité et lit 3 rôles, dont le sien |
 
 Composition : Police (Agent + Inspecteur) à partir de 7 joueurs, Cambrioleur à partir de 9, Amant à partir de 13,

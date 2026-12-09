@@ -193,7 +193,7 @@ passages:
   acces:
     # La salle secrète du registre : le conseiller de la famille connaît la maison.
     # Le Comptable (Traître) et l'Agent infiltré (Police) connaissent les trois passages.
-    bibliotheque-bureau: [consigliere, comptable, agent]
+    bibliotheque-bureau: [consigliere, comptable, agent, faussaire]
     # Le tunnel des contrebandiers : le Soldat garde la cave, le Garagiste (Traître) le garage.
     cave-garage: [soldat, chauffeur, comptable, agent]
     # Le tunnel de la colline : il débouche dans le jardin (Jardinier) ; le Paparazzi s'y faufile.
@@ -253,6 +253,21 @@ roles:
   garde:
     passages-ouverts: 60
     etranglements-max: 1
+  consigliere:
+    # Noms appris au plus (un par event obligatoire où il est présent), selon le nombre de joueurs :
+    # "jusqu'à N joueurs: noms". Au-delà du plus grand nombre, la dernière valeur.
+    revelations:
+      "6": 1
+      "10": 2
+      "14": 3
+      "20": 4
+  portier:
+    # Le Portier reçoit sa liste des invités s'il valide un event obligatoire au plus tard X s après le premier présent.
+    fenetre: 5
+  faussaire:
+    # Pages corrompues qu'un camp doit ramasser pour que le registre soit brouillé, et noms donnés alors.
+    pages-corrompues: 3
+    noms-si-corrompu: 4
   soldat:
     # Temps entre deux libérations de prisonniers.
     liberation-recharge: 120
@@ -302,6 +317,8 @@ composition:
     brigadier: 0
     pickpocket: 0
     taupe: 0
+    faussaire: 0
+    portier: 0
 
 # La soirée se passe de nuit.
 nuit:

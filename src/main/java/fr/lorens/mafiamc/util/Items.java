@@ -61,6 +61,8 @@ public final class Items {
     public static final String INDICE = "indice";
     public static final String JETON_TELEPHONE = "jeton-telephone";
     public static final String EXPOSE = "expose";
+    public static final String LISTE_INVITES = "liste-invites";
+    public static final String DAGUE = "dague";
     public static final String PLAN = "plan-domaine";
     /** Préfixe des cocktails : il est suivi du nom du cocktail. */
     public static final String COCKTAIL = "cocktail:";
@@ -149,7 +151,7 @@ public final class Items {
             case LAMPE_TORCHE -> item(id, Material.LANTERN, "Lampe torche",
                     "Tiens-la en main pour éclairer", "autour de toi dans le noir.");
             case ANTIDOTE -> item(id, Material.GHAST_TEAR, "Antidote",
-                    "Clic droit : protège un invité", "contre le prochain poison (une fois).");
+                    "Au bar ou en cuisine : clic droit pour", "immuniser un invité contre le poison.");
             case SECATEUR -> item(id, Material.SHEARS, "Sécateur",
                     "Dans les vignes, sans témoin, contre un invité sans lampe :", "clic droit sur lui.");
             case TALKIE -> item(id, Material.COMPASS, "Talkie-walkie",
@@ -196,6 +198,10 @@ public final class Items {
                     "Pendant le toast final, dans le hall :", "clic droit sur le Parrain. Une seule balle pour tous les Traîtres.");
             case EXPOSE -> item(id, Material.PAPER, "Exposé du Parrain",
                     "Clic droit : choisis un invité, l'exposé", "te donne 3 rôles, dont le sien.");
+            case LISTE_INVITES -> item(id, Material.WRITABLE_BOOK, "Liste des invités",
+                    "Clic droit : choisis un invité, tu sauras", "combien de meurtres il a commis.");
+            case DAGUE -> item(id, Material.IRON_SWORD, "Dague de la vengeance",
+                    "Clic droit sur l'assassin de ton modèle, tout près.", "Un seul coup : si tu te trompes, elle se brise.");
             case PLAN -> item(id, Material.FILLED_MAP, "Plan du domaine",
                     "Il suit ta position et montre ta mission.", "Clic droit : voir un autre niveau.");
             case JETON_TELEPHONE -> item(id, Material.CLOCK, "Jeton de téléphone",

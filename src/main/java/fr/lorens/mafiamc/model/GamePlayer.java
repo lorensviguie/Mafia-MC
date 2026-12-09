@@ -66,6 +66,15 @@ public class GamePlayer {
     // Parrain : exposés déjà gagnés
     private int exposes;
 
+    // Changement de camp (Portier)
+    private Camp campOverride;
+    // Médecin : l'invité qu'il protège en ce moment
+    private UUID protege;
+    // Portier : son modèle, le tueur à venger, vengeance accomplie
+    private UUID model;
+    private UUID vengeance;
+    private boolean avenged;
+
     public GamePlayer(UUID uuid, String name, Role role) {
         this.uuid = uuid;
         this.name = name;
@@ -75,7 +84,9 @@ public class GamePlayer {
     public UUID uuid() { return uuid; }
     public String name() { return name; }
     public Role role() { return role; }
-    public Camp camp() { return role.camp(); }
+    /** Le camp du joueur : celui de son rôle, sauf s'il en a changé en cours de soirée (le Portier). */
+    public Camp camp() { return campOverride != null ? campOverride : role.camp(); }
+    public void camp(Camp camp) { this.campOverride = camp; }
 
     public Player player() { return Bukkit.getPlayer(uuid); }
 
@@ -153,4 +164,13 @@ public class GamePlayer {
     public void nextSteal(int v) { this.nextSteal = v; }
     public int exposes() { return exposes; }
     public void addExpose() { exposes++; }
+
+    public UUID protege() { return protege; }
+    public void protege(UUID v) { this.protege = v; }
+    public UUID model() { return model; }
+    public void model(UUID v) { this.model = v; }
+    public UUID vengeance() { return vengeance; }
+    public void vengeance(UUID v) { this.vengeance = v; }
+    public boolean avenged() { return avenged; }
+    public void avenged(boolean v) { this.avenged = v; }
 }

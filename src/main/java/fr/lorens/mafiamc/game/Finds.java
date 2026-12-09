@@ -85,6 +85,9 @@ public class Finds {
     private final Map<Camp, Integer> pages = new EnumMap<>(Camp.class);
     private Camp registerWinner;
     private boolean registerRead;
+    // Faussaire : pages corrompues encore cachées, et pages corrompues ramassées par chaque camp
+    private final Set<Find> corruptedPages = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    private final Map<Camp, Integer> corruptedTaken = new EnumMap<>(Camp.class);
 
     Finds(Game game) {
         this.game = game;
@@ -217,6 +220,8 @@ public class Finds {
         pages.clear();
         registerWinner = null;
         registerRead = false;
+        corruptedPages.clear();
+        corruptedTaken.clear();
     }
 
     /** Le revolver des vignes rend le ticket de son chunk : on garde les nôtres. */
@@ -466,7 +471,7 @@ public class Finds {
     private Find nearest(GamePlayer gp, Location here, double radius) {
         Find best = null;
         for (Find f : finds) {
-            if (game.arena().near(here, f.at(), radius) && (f.kind() != Kind.PAGE || races(gp.camp()))
+            if (game.arena().near(here, f.at(), radius) && (f.kind() != Kind.PAGE || races(gp.camp()) || gp.role() == Role.FAUSSAIRE)
                     && (best == null || here.distanceSquared(f.at()) < here.distanceSquared(best.at()))) {
                 best = f;
             }
@@ -491,6 +496,10 @@ public class Finds {
     public String hint(GamePlayer gp, Location here) {
         Find f = nearest(gp, here, 2.5);
         if (f != null) {
+            if (f.kind() == Kind.PAGE && gp.role() == Role.FAUSSAIRE) {
+                return corruptedPages.contains(f) ? "<gray>Une page du registre, déjà corrompue"
+                        : "<gold>Clic droit</gold> <white>: corrompre cette page du registre";
+            }
             return f.kind() != Kind.COFFRE ? "<gold>Clic droit</gold> <white>: ramasser " + f.kind().label
                     : carries(gp, Items.CLE_COFFRE) ? "<gold>Clic droit</gold> <white>: ouvrir le vieux coffre" : "<gray>Un vieux coffre, fermé à clé";
         }
@@ -529,7 +538,13 @@ public class Finds {
                 p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.8f, 1.5f);
                 Msg.send(p, "<gold>Tu trouves une pièce d'or : +" + amount + " or</gold> <gray>(" + gp.gold() + " en poche)");
             }
-            case PAGE -> takePage(gp, f);
+            case PAGE -> {
+                if (gp.role() == Role.FAUSSAIRE) {
+                    corrupt(gp, f);
+                } else {
+                    takePage(gp, f);
+                }
+            }
             case CLE_PASSAGE -> {
                 remove(f);
                 Items.give(p, Items.passageKey(f.passage()));
@@ -846,6 +861,38 @@ public class Finds {
         }
     }
 
+
+    /** Le Faussaire corrompt une page du registre : elle reste cachée, mais ce qu'elle dit est faux. */
+    private void corrupt(GamePlayer gp, Find f) {
+        Player p = gp.player();
+        if (corruptedPages.contains(f)) {
+            Msg.send(p, "<gray>Tu as déjà corrompu cette page.");
+            return;
+        }
+        corruptedPages.add(f);
+        int needed = game.t("roles.faussaire.pages-corrompues");
+        p.playSound(p.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1f, 0.5f);
+        Msg.send(p, "<gold>Tu corromps cette page du registre</gold> <gray>(" + corruptedPages.size() + " corrompue"
+                + (corruptedPages.size() > 1 ? "s" : "") + " en tout). Un camp qui en ramasse " + needed
+                + " lira " + game.t("roles.faussaire.noms-si-corrompu") + " noms, sans aucun Traître.");
+        game.log().add(game.second(), "Le Faussaire (" + gp.name() + ") corrompt une page du registre.");
+    }
+
+    /** Ce camp a ramassé assez de pages corrompues : le registre qu'il lira est brouillé. */
+    /** Pages corrompues par le Faussaire, encore cachées ou déjà ramassées. */
+    public int corruptedCount() {
+        int taken = 0;
+        for (int n : corruptedTaken.values()) {
+            taken += n;
+        }
+        return corruptedPages.size() + taken;
+    }
+
+    public boolean corrupted(Camp camp) {
+        int needed = game.t("roles.faussaire.pages-corrompues");
+        return needed > 0 && corruptedTaken.getOrDefault(camp, 0) >= needed;
+    }
+
     private void takePage(GamePlayer gp, Find f) {
         Player p = gp.player();
         if (!races(gp.camp())) {
@@ -855,6 +902,9 @@ public class Finds {
         remove(f);
         gp.addClue();
         Camp mine = gp.camp();
+        if (corruptedPages.remove(f)) {
+            corruptedTaken.merge(mine, 1, Integer::sum);
+        }
         int count = pages.merge(mine, 1, Integer::sum);
         p.playSound(p.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1f, 1f);
         game.log().add(game.second(), gp.name() + " trouve une page du registre pour " + mine.displayName() + " (" + count + "/" + pagesNeeded() + ").");

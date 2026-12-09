@@ -100,6 +100,8 @@ public class Game {
     private boolean toastRaised;
     private int toastEndAt;
     private boolean lastBulletFired;
+    /** Premier invité présent à chaque event obligatoire : seconde où il a été validé (pour le Portier). */
+    private final Map<String, Integer> firstAtGathering = new HashMap<>();
 
     private final Map<UUID, ActionChannel> channels = new HashMap<>();
 
@@ -406,6 +408,7 @@ public class Game {
         toastEndAt = 0;
         lastBulletFired = false;
         channels.clear();
+        firstAtGathering.clear();
         duoMissions.clear();
         photographed.clear();
         schedule = buildSchedule();
@@ -450,6 +453,26 @@ public class Game {
             }
             if (!others.isEmpty()) {
                 lover.soulmate(others.get(random.nextInt(others.size())).uuid());
+            }
+        }
+        // Le Portier : un modèle dans la famille (de préférence pas le Parrain), dont il connaît le rôle.
+        for (GamePlayer portier : players.values()) {
+            if (portier.role() != Role.PORTIER) {
+                continue;
+            }
+            List<GamePlayer> family = new ArrayList<>();
+            for (GamePlayer gp : byCamp(Camp.MAFIA)) {
+                if (gp != portier && gp.role() != Role.PORTIER && gp.role() != Role.PARRAIN) {
+                    family.add(gp);
+                }
+            }
+            if (family.isEmpty() && parrain != null) {
+                family.add(parrain);
+            }
+            if (!family.isEmpty()) {
+                GamePlayer model = family.get(random.nextInt(family.size()));
+                portier.model(model.uuid());
+                portier.known().add(model.uuid());
             }
         }
         GamePlayer comptable = byRole(Role.COMPTABLE);
@@ -570,6 +593,11 @@ public class Game {
                 GamePlayer mate = gp.soulmate() == null ? null : players.get(gp.soulmate());
                 yield "que ton âme sœur" + (mate == null ? "" : ", " + mate.name() + ",") + " survive à la soirée.";
             }
+            case PORTIER -> {
+                GamePlayer model = gp.model() == null ? null : players.get(gp.model());
+                yield gp.camp() == Camp.NEUTRE ? "tuer l'assassin de ton modèle" + (model == null ? "" : ", " + model.name()) + "."
+                        : objective(gp.camp()) + (model == null ? "" : " Veille sur ton modèle, " + model.name() + ".");
+            }
             default -> objective(gp.camp());
         };
     }
@@ -626,9 +654,6 @@ public class Game {
         }
         if (next != course) {
             course = next;
-            if (course == Course.ENTREE || course == Course.PLAT || course == Course.DESSERT) {
-                consigliereReveal();
-            }
         }
     }
 
@@ -916,6 +941,17 @@ public class Game {
                 p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.4f, 1.6f);
                 merchant.reward(gp, true);
                 grantExpose(gp);
+                // Le premier présent ouvre la fenêtre du Portier (quelques secondes après lui).
+                int first = firstAtGathering.computeIfAbsent(m.label(), k -> second);
+                if (gp.role() == Role.CONSIGLIERE) {
+                    consigliereReveal(gp);
+                }
+                if (gp.role() == Role.PORTIER && second - first <= t("roles.portier.fenetre")) {
+                    Items.give(p, Items.create(Items.LISTE_INVITES));
+                    p.playSound(p.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1f, 1.2f);
+                    Msg.send(p, "<gold>Tu es parmi les premiers arrivés :</gold> on te tend la liste des invités. "
+                            + "<gray>Clic droit avec : choisis un invité, tu sauras combien de meurtres il a commis.");
+                }
             }
             return;
         }
@@ -1081,9 +1117,15 @@ public class Game {
         Player p = gp.player();
         p.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 8 * 20, 0, false, false, true));
         Msg.send(p, "<dark_green>Il y avait du poison dans " + what + "…</dark_green> mais l'antidote qu'on t'a donné t'a sauvé.");
-        GamePlayer medic = byRole(Role.MEDECIN);
-        if (medic != null && medic.player() != null) {
-            Msg.send(medic.player(), "<green>Ton antidote vient de sauver " + gp.name() + " d'un empoisonnement.");
+        // Le Médecin qui le protégeait a sauvé quelqu'un : son pouvoir est perdu.
+        for (GamePlayer medic : players.values()) {
+            if (medic.role() == Role.MEDECIN && gp.uuid().equals(medic.protege())) {
+                medic.protege(null);
+                medic.powerUsed(true);
+                if (medic.player() != null) {
+                    Msg.send(medic.player(), "<green>Ton antidote vient de sauver " + gp.name() + " d'un empoisonnement.</green> <gray>Ton pouvoir est épuisé.");
+                }
+            }
         }
         log.add(second, "L'antidote du Médecin sauve <b>" + gp.name() + "</b> du poison.");
         return true;
@@ -1143,9 +1185,20 @@ public class Game {
         ambiance.secondTick();
     }
 
-    private void consigliereReveal() {
-        GamePlayer consigliere = byRole(Role.CONSIGLIERE);
-        if (consigliere == null || !consigliere.isAlive()) {
+    /** Le Consigliere présent à un event obligatoire apprend un nom de plus, dans la limite fixée selon la table. */
+    private void consigliereReveal(GamePlayer consigliere) {
+        if (!consigliere.isAlive() || consigliere.player() == null) {
+            return;
+        }
+        int max = consigliereMax();
+        int learned = 0;
+        for (UUID id : consigliere.known()) {
+            GamePlayer other = players.get(id);
+            if (other != null && other.camp() == Camp.MAFIA) {
+                learned++;
+            }
+        }
+        if (learned >= max) {
             return;
         }
         List<GamePlayer> unknown = new ArrayList<>();
@@ -1159,10 +1212,52 @@ public class Game {
         }
         GamePlayer found = unknown.get(random.nextInt(unknown.size()));
         consigliere.known().add(found.uuid());
-        Msg.send(consigliere.player(), "<gold>Le plat est servi, et on te glisse un nom :</gold> <yellow>" + found.name()
-                + "</yellow> est " + found.role().displayName() + ".");
+        Msg.send(consigliere.player(), "<gold>Pendant l'event, on te glisse un nom :</gold> <yellow>" + found.name()
+                + "</yellow> est " + found.role().displayName() + ". <gray>(" + (learned + 1) + "/" + max + ")");
         log.add(second, "Le Consigliere apprend que " + found.name() + " est " + found.role().displayName() + ".");
     }
+
+    /** Nombre de noms que le Consigliere peut apprendre, selon le nombre de joueurs (roles.consigliere.revelations). */
+    public int consigliereMax() {
+        var section = cfg().getConfigurationSection("roles.consigliere.revelations");
+        if (section == null) {
+            return 2;
+        }
+        int best = -1;
+        int bestValue = 0;
+        int last = 0;
+        int lastValue = 0;
+        for (String key : section.getKeys(false)) {
+            int upTo;
+            try {
+                upTo = Integer.parseInt(key.trim());
+            } catch (NumberFormatException e) {
+                continue;
+            }
+            int value = section.getInt(key);
+            if (upTo >= players.size() && (best < 0 || upTo < best)) {
+                best = upTo;
+                bestValue = value;
+            }
+            if (upTo > last) {
+                last = upTo;
+                lastValue = value;
+            }
+        }
+        return best >= 0 ? bestValue : lastValue;
+    }
+
+    /** Meurtres vraiment commis par ce joueur ce soir (les tentatives ratées ne comptent pas). */
+    public int murders(GamePlayer gp) {
+        int n = 0;
+        for (GameLog.Kill k : log.kills()) {
+            if (gp.uuid().equals(k.killer())) {
+                n++;
+            }
+        }
+        return n;
+    }
+
 
     // ------------------------------------------------------------------
     // Règles partagées
@@ -1224,6 +1319,7 @@ public class Game {
             return false;
         }
         return gp.role() == Role.GARDE
+                || (gp.role() == Role.FAUSSAIRE && passage.id().equals("bibliotheque-bureau")) // la salle du registre
                 || cfg().getStringList("passages.acces." + passage.id()).contains(RoleAssigner.key(gp.role()));
     }
 
@@ -1334,6 +1430,7 @@ public class Game {
                 victim.player() == null ? null : victim.player().getLocation());
         String who = killer == null ? "" : " (" + killer.role().displayName() + ", " + killer.name() + ")";
         log.add(second, "<b>" + victim.name() + "</b>, " + victim.role().displayName() + ", " + recap + who + ".");
+        portierOnDeath(victim, killer);
         Player p = victim.player();
         Room room = p == null ? null : arena.roomAt(p.getLocation());
         channels.remove(victim.uuid());
@@ -1369,6 +1466,60 @@ public class Game {
                     end();
                 }
             });
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Portier : son modèle, puis la vengeance
+    // ------------------------------------------------------------------
+
+    /** Un mort : le Portier venge-t-il son modèle, ou vient-il de le perdre ? */
+    private void portierOnDeath(GamePlayer victim, GamePlayer killer) {
+        for (GamePlayer portier : players.values()) {
+            if (portier.role() != Role.PORTIER || portier == victim) {
+                continue;
+            }
+            Player pp = portier.player();
+            // La vengeance : l'assassin de son modèle meurt de sa main (dague, ou toute autre arme).
+            if (victim.uuid().equals(portier.vengeance()) && !portier.avenged()) {
+                if (killer == portier) {
+                    portier.avenged(true);
+                    if (pp != null) {
+                        pp.showTitle(Title.title(Msg.mm("<gray>Vengeance accomplie"), Msg.mm("<gray>" + victim.name() + " a payé")));
+                        Msg.send(pp, "<gold>Ton modèle est vengé.</gold> <gray>Tu as rempli ton objectif.");
+                    }
+                    log.add(second, "Le Portier (" + portier.name() + ") venge son modèle en tuant <b>" + victim.name() + "</b>.");
+                } else if (pp != null) {
+                    Msg.send(pp, "<red>L'assassin de ton modèle est mort, mais pas de ta main.</red> <gray>Ta vengeance t'échappe.");
+                }
+                if (pp != null) {
+                    Finds.removeOne(pp, Items.DAGUE);
+                }
+                continue;
+            }
+            // Le modèle meurt : le Portier quitte la famille, s'il y a un assassin à venger.
+            if (!victim.uuid().equals(portier.model()) || !portier.isAlive() || portier.camp() != Camp.MAFIA) {
+                continue;
+            }
+            if (killer == null || killer == portier) {
+                if (pp != null) {
+                    Msg.send(pp, "<gray>Ton modèle, " + victim.name() + ", a quitté la soirée sans que personne ne l'ait tué. Tu restes fidèle à la famille.");
+                }
+                continue;
+            }
+            portier.camp(Camp.NEUTRE);
+            portier.vengeance(killer.uuid());
+            if (pp != null) {
+                Items.give(pp, Items.create(Items.DAGUE));
+                pp.showTitle(Title.title(Msg.mm("<gray>" + victim.name() + " est mort"),
+                        Msg.mm("<white>Tu quittes la famille : venge ton modèle"),
+                        Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(4), Duration.ofMillis(600))));
+                pp.playSound(pp.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.4f, 1.6f);
+                Msg.send(pp, "<gray>Ton modèle, <yellow>" + victim.name() + "</yellow>, vient d'être tué. Tu deviens <white>neutre</white> : "
+                        + "tu gagnes si tu tues son assassin. <gray>Ta dague ne frappe qu'une fois : si tu te trompes de personne, elle se brise. "
+                        + "Ta liste des invités t'aide à savoir qui a déjà tué.");
+            }
+            log.add(second, "Le Portier (" + portier.name() + ") perd son modèle et quitte la famille pour le venger.");
         }
     }
 
