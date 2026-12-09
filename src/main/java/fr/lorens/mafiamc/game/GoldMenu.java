@@ -3,6 +3,7 @@ package fr.lorens.mafiamc.game;
 import fr.lorens.mafiamc.model.GamePlayer;
 import fr.lorens.mafiamc.pack.Glyphs;
 import fr.lorens.mafiamc.util.Msg;
+import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -12,27 +13,46 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
-/** Menu « donner de l'or » : 1, 2, 5, 10 ou tout. */
+/** Menu « donner à… » : de l'or (1, 2, 5, 10 ou tout) et, dessous, les objets qui ne sont pas liés au rôle. */
 public class GoldMenu implements InventoryHolder {
 
     private static final int ALL_SLOT = 7;
 
     private final Inventory inventory;
     private final int[] amounts = new int[9];
-    private final IntConsumer onPick;
+    private final List<ItemStack> items;
+    private final IntConsumer onGold;
+    private final Consumer<ItemStack> onItem;
 
-    public GoldMenu(GamePlayer from, GamePlayer to, IntConsumer onPick) {
-        this.onPick = onPick;
-        this.inventory = Bukkit.createInventory(this, 9, Glyphs.menuTitle("Donner de l'or à " + to.name(), 1));
+    public GoldMenu(GamePlayer to, int gold, List<ItemStack> items, IntConsumer onGold, Consumer<ItemStack> onItem) {
+        this.onGold = onGold;
+        this.onItem = onItem;
+        this.items = items.size() > 45 ? items.subList(0, 45) : items;
+        int rows = 1 + (this.items.size() + 8) / 9;
+        this.inventory = Bukkit.createInventory(this, rows * 9, Glyphs.menuTitle("Donner à " + to.name(), rows));
         int[] steps = {1, 2, 5, 10};
         for (int i = 0; i < steps.length; i++) {
-            if (from.gold() >= steps[i]) {
+            if (gold >= steps[i]) {
                 set(1 + i, steps[i], "<gold>Donner " + steps[i] + " or");
             }
         }
-        set(ALL_SLOT, from.gold(), "<gold>Tout donner <gray>(" + from.gold() + " or)");
+        if (gold > 0) {
+            set(ALL_SLOT, gold, "<gold>Tout donner <gray>(" + gold + " or)");
+        }
+        for (int i = 0; i < this.items.size(); i++) {
+            ItemStack shown = this.items.get(i).clone();
+            shown.editMeta(meta -> {
+                List<Component> lore = new ArrayList<>(meta.hasLore() ? meta.lore() : List.of());
+                lore.add(Msg.mm("<yellow>Clic : donner à " + to.name()).decoration(TextDecoration.ITALIC, false));
+                meta.lore(lore);
+            });
+            inventory.setItem(9 + i, shown);
+        }
     }
 
     private void set(int slot, int amount, String name) {
@@ -45,8 +65,12 @@ public class GoldMenu implements InventoryHolder {
     }
 
     public void click(int slot) {
-        if (slot >= 0 && slot < amounts.length && amounts[slot] > 0) {
-            onPick.accept(amounts[slot]);
+        if (slot >= 0 && slot < 9) {
+            if (amounts[slot] > 0) {
+                onGold.accept(amounts[slot]);
+            }
+        } else if (slot >= 9 && slot - 9 < items.size()) {
+            onItem.accept(items.get(slot - 9));
         }
     }
 

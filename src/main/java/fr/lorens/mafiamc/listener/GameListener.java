@@ -37,6 +37,7 @@ public class GameListener implements Listener {
 
     private final Game game;
     private final Map<UUID, Long> lockMessages = new HashMap<>();
+    private final Map<UUID, Integer> giveClicks = new HashMap<>();
 
     public GameListener(Game game) {
         this.game = game;
@@ -62,6 +63,16 @@ public class GameListener implements Listener {
         if (gp == null || game.cameras().watching(gp.uuid())) {
             return;
         }
+        // Le clic qui vient d'ouvrir le menu « donner » ne doit pas aussi utiliser l'objet tenu en main.
+        if (org.bukkit.Bukkit.getCurrentTick() - giveClicks.getOrDefault(gp.uuid(), -10) <= 2) {
+            event.setCancelled(true);
+            return;
+        }
+        // Les portes s'ouvrent toujours, même avec un objet de rôle en main.
+        if (event.getClickedBlock() != null && (event.getClickedBlock().getBlockData() instanceof org.bukkit.block.data.type.Door
+                || event.getClickedBlock().getBlockData() instanceof org.bukkit.block.data.type.Gate)) {
+            return;
+        }
         // Interrupteurs : clic droit sur un luminaire pour l'allumer ou l'éteindre
         if (event.getClickedBlock() != null && game.cfg().getBoolean("nuit.interrupteurs")
                 && game.night().toggle(gp, game.night().lights().at(event.getClickedBlock()))) {
@@ -73,6 +84,12 @@ public class GameListener implements Listener {
             event.setCancelled(true);
             return;
         }
+        // Bar, casino, énigmes
+        org.bukkit.block.Block clicked = event.getClickedBlock();
+        if (game.bar().interact(gp, clicked) || game.casino().interact(gp, clicked) || game.riddles().interact(gp, clicked)) {
+            event.setCancelled(true);
+            return;
+        }
         if (game.powers().interactWorld(gp)) {
             event.setCancelled(true);
             return;
@@ -81,6 +98,14 @@ public class GameListener implements Listener {
         if (item != null) {
             event.setCancelled(true);
             game.powers().useItem(gp, item);
+        }
+    }
+
+    /** Les tableaux ne se décrochent pas. */
+    @EventHandler
+    public void onPaintingBreak(org.bukkit.event.hanging.HangingBreakEvent event) {
+        if (event.getEntity().getScoreboardTags().contains(fr.lorens.mafiamc.villa.VillaPaintings.TAG)) {
+            event.setCancelled(true);
         }
     }
 
@@ -118,6 +143,8 @@ public class GameListener implements Listener {
                     game.learnRole(gp, body);
                 } else if (gp != null && Items.TROUSSE.equals(held)) {
                     game.autopsy(gp, body);
+                } else if (gp != null && Items.MIROIR.equals(held)) {
+                    game.mirror(gp, body);
                 } else if (gp != null && Items.FIOLE.equals(held)) {
                     game.revive(gp, body);
                 } else if (gp != null) {
@@ -150,11 +177,15 @@ public class GameListener implements Listener {
             return;
         }
         String item = Items.idOf(event.getPlayer().getInventory().getItemInMainHand());
-        if (item != null) {
+        boolean weapon = Items.REVOLVER.equals(item) || Items.SILENCIEUX.equals(item);
+        if (item == null || Items.PLAN.equals(item) || Items.LAMPE_TORCHE.equals(item)
+                || (Items.giveable(item) && !weapon && game.finds().canTrade(gp, victim))) {
+            event.setCancelled(true);
+            giveClicks.put(gp.uuid(), org.bukkit.Bukkit.getCurrentTick());
+            game.finds().openGoldMenu(gp, victim);
+        } else {
             event.setCancelled(true);
             game.powers().useOnPlayer(gp, item, victim);
-        } else {
-            game.finds().openGoldMenu(gp, victim);
         }
     }
 
@@ -188,6 +219,13 @@ public class GameListener implements Listener {
             }
             return;
         }
+        if (event.getView().getTopInventory().getHolder() instanceof fr.lorens.mafiamc.util.ClickMenu menu) {
+            event.setCancelled(true);
+            if (event.getClickedInventory() == event.getView().getTopInventory()) {
+                menu.click(event.getSlot());
+            }
+            return;
+        }
         if (event.getView().getTopInventory().getHolder() instanceof TargetMenu menu) {
             event.setCancelled(true);
             if (event.getClickedInventory() == event.getView().getTopInventory()) {
@@ -203,6 +241,7 @@ public class GameListener implements Listener {
     @EventHandler
     public void onMenuDrag(InventoryDragEvent event) {
         if (event.getView().getTopInventory().getHolder() instanceof TargetMenu
+                || event.getView().getTopInventory().getHolder() instanceof fr.lorens.mafiamc.util.ClickMenu
                 || event.getView().getTopInventory().getHolder() instanceof ConfigMenu
                 || event.getView().getTopInventory().getHolder() instanceof MerchantConfigMenu
                 || event.getView().getTopInventory().getHolder() instanceof ShopMenu
@@ -280,11 +319,32 @@ public class GameListener implements Listener {
             org.bukkit.Bukkit.getScheduler().runTask(game.plugin(), () -> game.merchant().spreadRumor(sender, text));
             return;
         }
-        if (sender == null || sender.isAlive()) {
+        if (sender != null && sender.isAlive()) {
+            if (game.secretChat().muted()) {
+                event.setCancelled(true);
+                String text = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(event.message());
+                org.bukkit.Bukkit.getScheduler().runTask(game.plugin(), () -> game.secretChat().say(sender, text));
+            }
+            return;
+        }
+        if (sender == null && !game.secretChat().muted()) {
             return;
         }
         event.viewers().removeIf(audience -> audience instanceof Player p
                 && game.get(p) != null && game.get(p).isAlive());
+    }
+
+    /** Chat coupé : pas de messages privés non plus entre invités. */
+    @EventHandler(ignoreCancelled = true)
+    public void onPrivateMessage(org.bukkit.event.player.PlayerCommandPreprocessEvent event) {
+        if (active(event.getPlayer()) == null || !game.secretChat().muted()) {
+            return;
+        }
+        String command = event.getMessage().substring(1).split(" ", 2)[0].toLowerCase(java.util.Locale.ROOT).replaceFirst("^minecraft:", "");
+        if (java.util.Set.of("msg", "tell", "w", "me", "teammsg", "tm").contains(command)) {
+            event.setCancelled(true);
+            Msg.send(event.getPlayer(), "<gray>Le chat est coupé pendant la soirée : parle de vive voix.");
+        }
     }
 
     @EventHandler

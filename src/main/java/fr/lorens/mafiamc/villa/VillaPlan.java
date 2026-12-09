@@ -45,6 +45,12 @@ public final class VillaPlan {
     /** Cachettes possibles des lampes torches : x, y, z (hauteur des pieds), une par coin du domaine. */
     public final List<double[]> lamps = new ArrayList<>();
 
+    /** Une plante ou un ornement ajouté à la fin du plan. */
+    public record Extra(int x, int y, int z) {
+    }
+
+    public final List<Extra> extras = new ArrayList<>();
+
     public record PassageSpec(int[] zone, double[] doorA, double[] doorB, double[] insideA, double[] insideB) {
     }
 
@@ -59,17 +65,42 @@ public final class VillaPlan {
     private final Random random = new Random(1987);
     private final int[] ground = new int[(MAX_X - MIN_X + 1) * (MAX_Z - MIN_Z + 1)];
 
+    /** Pied de chaque olivier (x, y, z) et coins de chaque tableau, pour {@link VillaStyle}. */
+    final List<int[]> olives = new ArrayList<>();
+    final List<int[]> frames = new ArrayList<>();
+    /** Vrais tableaux à accrocher pendant la partie. */
+    final List<VillaStyle.Painting> paintings = new ArrayList<>();
+
     public static VillaPlan create() {
+        return create(true);
+    }
+
+    /** @param styled avec l'habillage de {@link VillaStyle} ; sans, c'est le domaine tel qu'il était construit avant. */
+    static VillaPlan create(boolean styled) {
         VillaPlan plan = new VillaPlan();
-        plan.build();
+        plan.build(styled);
         return plan;
     }
+
+    /** Zones retouchées par /mafia admin villa reparer (sans reconstruire le domaine) : escaliers du hall, de la cave et de la bodega. */
+    public static final int[][] REPAIRS = {
+            {66, TOP + 1, 25, 69, TOP + 13, 35},
+            {76, TOP - 7, 27, 80, TOP + 13, 35},
+            {63, MID + 1, 57, 77, MID + 3, 57},
+            {20, MID + 1, 56, 26, MID + 3, 60},
+            {38, MID + 1, 96, 42, MID + 3, 96},
+            {26, MID + 1, 64, 26, MID + 4, 69},     // porte cuisine ↔ salle à manger
+            {81, TOP, 13, 94, TOP + 6, 26},         // casino
+            {94, 1, 44, 99, 5, 50},                 // salle de l'énigme des contrebandiers
+            {5, -5, 78, 10, -1, 84},                // grotte des cristaux
+    };
 
     public Voxels voxels() {
         return v;
     }
 
-    private void build() {
+    private void build(boolean styled) {
+        VillaStyle style = new VillaStyle(this);
         terrain();
         mountains();
         stairways();
@@ -79,7 +110,15 @@ public final class VillaPlan {
         upperLevel();
         tunnels();
         layout();
+        if (styled) {
+            style.structure();
+        }
         lighting();
+        embellish();
+        if (styled) {
+            style.garden();
+            paintings.addAll(style.paintings());
+        }
         v.connect();
     }
 
@@ -188,6 +227,7 @@ public final class VillaPlan {
                 {"orange_terracotta", "yellow_terracotta", "red_terracotta", "brown_terracotta"},
                 {"blue_terracotta", "cyan_terracotta", "white_terracotta", "black_terracotta"},
                 {"purple_terracotta", "magenta_terracotta", "pink_terracotta", "white_terracotta"}};
+        frames.add(new int[]{x1, y1, z1, x2, y2, z2});
         String[] t = themes[random.nextInt(themes.length)];
         for (int y = y1; y <= y2; y++) {
             for (int z = z1; z <= z2; z++) {
@@ -383,6 +423,7 @@ public final class VillaPlan {
     }
 
     private void olive(int x, int y, int z) {
+        olives.add(new int[]{x, y, z});
         fill(x, y, z, x, y + 2, z, log("oak_log", 'y'));
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
@@ -886,7 +927,7 @@ public final class VillaPlan {
         // Route du milieu
         path(8, 92, 172, 95, "gravel");
         for (int x = 12; x <= 170; x += 14) {
-            if (x < 43 || x > 57) {
+            if ((x < 43 || x > 57) && !inStairAxis(x, 96)) {
                 lampPost(x, y + 1, 96);
             }
         }
@@ -1005,6 +1046,7 @@ public final class VillaPlan {
         set(23, y + 2, 63, "brewing_stand");
         set(25, y + 2, 63, "potted_flowering_azalea_bush");
         painting(26, y + 2, 66, 26, y + 4, 68);
+        air(26, y + 2, 66, 26, y + 4, 68); // pas de tableau devant la porte de la cuisine (tiré quand même, pour ne pas changer le reste)
         painting(26, y + 2, 71, 26, y + 4, 73);
         potted(14, y + 1, 63);
         set(16, y + 1, 63, "barrel[facing=up,open=false]");
@@ -1457,34 +1499,39 @@ public final class VillaPlan {
     private void hall() {
         int y = TOP;
         int f = TOP - 7;
-        // Escalier vers la galerie, le long du mur ouest (x66..67), montant vers le nord
+        // Escalier vers la galerie, contre le mur ouest (x66..67), montant vers le nord.
+        // Deux blocs libres (z34..35) devant la première marche : on le prend de face, pas collé au mur du fond.
         for (int i = 0; i < 7; i++) {
-            int z = 35 - i;
+            int z = 33 - i;
             if (i > 0) {
                 fill(66, y + 1, z, 67, y + i, z, "dark_oak_planks");
             }
             fill(66, y + 1 + i, z, 67, y + 1 + i, z, st("dark_oak", "north"));
-            if (i > 0) {
+            if (i > 0 && z >= 28) {
                 // Limon côté hall ; la première marche reste libre pour monter
                 fill(68, y + 1, z, 68, y + i, z, "dark_oak_planks");
                 set(68, y + 1 + i, z, "dark_oak_slab[type=bottom]");
                 set(68, y + 2 + i, z, "dark_oak_fence");
             }
         }
-        fill(66, y + 7, 28, 67, y + 7, 28, "dark_oak_planks");
-        // Descente vers la cave (x78..79), en descendant vers le nord
+        // Passage sous l'escalier : la porte du salon (z30..31) donne vraiment dans le hall
+        air(66, y + 1, 30, 68, y + 2, 31);
+        // Descente vers la cave (x78..79), en descendant vers le nord ; palier libre (z34..35) devant.
+        // La première marche est au niveau du sol du hall, les deux dernières sont posées dans cellar().
         fill(77, f - 1, 28, 80, y - 1, 36, "stone_bricks");
-        for (int i = 1; i <= 7; i++) {
-            int z = 36 - i;
-            fill(78, y - i, z, 79, y - i, z, st("stone_brick", "south"));
-            air(78, y - i + 1, z, 79, y, z);
+        for (int i = 1; i <= 5; i++) {
+            int z = 34 - i;
+            fill(78, y - i + 1, z, 79, y - i + 1, z, st("stone_brick", "south"));
+            if (i > 1) {
+                air(78, y - i + 2, z, 79, y, z);
+            }
         }
-        for (int z = 29; z <= 34; z++) {
+        for (int z = 29; z <= 33; z++) {
             set(77, y + 1, z, "dark_oak_fence");
         }
         // Spots dans les murs de la descente vers la cave
-        set(80, y - 3, 33, "shroomlight");
-        set(77, y - 6, 30, "shroomlight");
+        set(80, y - 1, 30, "shroomlight");
+        set(77, y - 3, 28, "shroomlight");
         set(78, y + 1, 28, "dark_oak_fence");
         set(79, y + 1, 28, "dark_oak_fence");
         // Colonnes, lustres, tapis, miroir doré
@@ -1499,6 +1546,9 @@ public final class VillaPlan {
         set(79, y + 3, 27, "white_stained_glass");
         potted(69, y + 1, 35);
         potted(76, y + 1, 35);
+        // Pas de pots au pied des escaliers (tirés quand même, pour ne pas changer le reste du décor)
+        set(69, y + 1, 35, "air");
+        set(76, y + 1, 35, "air");
         set(70, y + 1, 25, "barrel[facing=up,open=false]");
         set(70, y + 2, 25, "potted_red_tulip");
         set(75, y + 1, 25, "barrel[facing=up,open=false]");
@@ -1570,19 +1620,46 @@ public final class VillaPlan {
 
     private void billiardRoom() {
         int y = TOP;
-        // Salle de billard x81..94 z13..26 (décor)
-        fill(85, y + 1, 17, 87, y + 1, 22, "dark_oak_planks");
-        fill(85, y + 2, 17, 87, y + 2, 22, "green_carpet");
-        chandelier(86, 19, y + 6, y + 4);
-        fill(94, y + 1, 14, 94, y + 3, 25, "bookshelf");
-        for (int z = 15; z <= 23; z += 4) {
-            set(81, y + 1, z, st("spruce", "west"));
+        // Le casino clandestin x81..94 z13..26
+        fill(81, y, 13, 94, y, 26, "polished_blackstone");
+        rug(82, 14, 93, 25, y + 1, "red", "black");
+        // Colonnes noir et or
+        for (int[] c : new int[][]{{81, 13}, {94, 13}, {94, 26}, {88, 13}}) {
+            fill(c[0], y + 1, c[1], c[0], y + 6, c[1], "polished_blackstone");
+            set(c[0], y + 2, c[1], "gold_block");
+            set(c[0], y + 5, c[1], "gold_block");
         }
-        set(90, y + 1, 25, "jukebox[has_record=false]");
-        smallTable(91, y + 1, 15);
+        // Table de roulette : tapis vert et plateau tournant
+        fill(85, y + 1, 18, 88, y + 1, 21, "dark_oak_planks");
+        fill(85, y + 2, 18, 88, y + 2, 21, "green_carpet");
+        fill(85, y + 1, 19, 85, y + 1, 20, "target[power=0]");
+        fill(85, y + 2, 19, 85, y + 2, 20, "air");
+        for (int x = 85; x <= 88; x++) {
+            set(x, y + 1, 16, st("crimson", "north"));
+            set(x, y + 1, 23, st("crimson", "south"));
+        }
+        chandelier(86, 19, y + 6, y + 4);
+        // Table du barillet
+        set(91, y + 1, 15, "dark_oak_planks");
+        set(91, y + 2, 15, "red_carpet");
         set(90, y + 1, 15, st("dark_oak", "west"));
         set(92, y + 1, 15, st("dark_oak", "east"));
+        // Machines à sous le long du mur est
+        for (int z = 18; z <= 22; z += 2) {
+            set(94, y + 1, z, "polished_blackstone");
+            set(94, y + 2, z, "dispenser[facing=west,triggered=false]");
+            set(94, y + 3, z, "gold_block");
+        }
+        for (int z = 19; z <= 21; z += 2) {
+            fill(94, y + 1, z, 94, y + 3, z, "red_nether_bricks");
+        }
+        // Petit bar et jukebox
+        fill(83, y + 1, 13, 86, y + 1, 13, "dark_oak_planks");
+        set(84, y + 2, 13, "brewing_stand");
+        set(86, y + 2, 13, "red_candle[candles=3,lit=true]");
+        set(90, y + 1, 26, "jukebox[has_record=false]");
         painting(81, y + 2, 18, 81, y + 4, 20);
+        sofa(81, 19, 81, 20, y + 1, "west");
         lights(81, 13, 94, 26, y + 6, 6);
     }
 
@@ -1685,8 +1762,11 @@ public final class VillaPlan {
         fill(66, f, 13, 90, f, 26, "polished_deepslate");
         fill(66, f + 6, 13, 90, f + 6, 26, "dark_oak_planks");
         // Porte de la cave, au bas de l'escalier du hall
-        air(78, f + 1, 27, 79, f + 3, 28);
-        fill(78, f, 27, 79, f, 28, "stone_bricks");
+        fill(78, f, 27, 79, f + 1, 28, "stone_bricks");
+        fill(78, f + 2, 28, 79, f + 2, 28, st("stone_brick", "south"));
+        air(78, f + 3, 28, 79, f + 6, 28);
+        fill(78, f + 1, 27, 79, f + 1, 27, st("stone_brick", "south"));
+        air(78, f + 2, 27, 79, f + 5, 27);
         // Piliers et arcs
         for (int x : new int[]{72, 78, 84}) {
             for (int z : new int[]{17, 22}) {
@@ -1897,7 +1977,131 @@ public final class VillaPlan {
         }
         set(12, t, 40, "chiseled_stone_bricks");
         set(8, t, 123, "chiseled_stone_bricks");
+        riddleRooms(t);
         passageMarkers();
+    }
+
+    /** Une petite salle à énigme au milieu de chacun des deux tunnels. */
+    private void riddleRooms(int t) {
+        // La planque des contrebandiers, à l'ouest du tunnel cave ↔ garage (x=100)
+        fill(94, 1, 44, 99, 5, 50, "stone_bricks");
+        air(95, 2, 45, 98, 4, 49);
+        fill(95, 1, 45, 98, 1, 49, "spruce_planks");
+        air(99, 2, 47, 99, 3, 47);
+        set(95, 2, 47, "lectern[facing=east,has_book=false,powered=false]");
+        fill(95, 2, 45, 96, 2, 45, "barrel[facing=up,open=false]");
+        set(95, 3, 45, "barrel[facing=up,open=false]");
+        fill(95, 2, 49, 97, 2, 49, "barrel[facing=up,open=false]");
+        set(96, 3, 49, "red_candle[candles=3,lit=true]");
+        set(98, 2, 45, "gold_block");
+        set(97, 4, 47, HANG);
+        // La grotte des cristaux, à l'est du tunnel de la colline (x=4)
+        fill(5, t - 1, 78, 10, t + 3, 84, "mossy_stone_bricks");
+        air(6, t, 79, 9, t + 2, 83);
+        fill(6, t - 1, 79, 9, t - 1, 83, "moss_block");
+        air(5, t, 81, 5, t + 1, 81);
+        set(9, t, 81, "lectern[facing=west,has_book=false,powered=false]");
+        for (int[] c : new int[][]{{6, 79}, {9, 79}, {6, 83}, {9, 83}}) {
+            set(c[0], t, c[1], "amethyst_block");
+            set(c[0], t + 1, c[1], "amethyst_cluster[facing=up,waterlogged=false]");
+        }
+        set(10, t + 1, 80, "sea_lantern");
+        set(10, t + 1, 82, "sea_lantern");
+        set(7, t + 2, 81, "spore_blossom");
+        set(8, t, 79, "flowering_azalea");
+        set(7, t, 83, "fern");
+    }
+
+    /** Une plante posée si la case est vide. */
+    private boolean plant(int x, int y, int z, String block) {
+        if (!isAir(x, y, z)) {
+            return false;
+        }
+        set(x, y, z, block);
+        extras.add(new Extra(x, y, z));
+        return true;
+    }
+
+    boolean onGrass(int x, int z, int y) {
+        return get(x, y, z).startsWith("grass_block") && isAir(x, y + 1, z) && isAir(x, y + 2, z) && !inStairAxis(x, z);
+    }
+
+    /** Fleurs au bord des chemins, massifs et haies devant les façades, vigne vierge sur les murs. Rien sur les passages. */
+    private void embellish() {
+        Random r = new Random(1931);
+        String[] small = {"poppy", "oxeye_daisy", "cornflower", "azure_bluet", "allium", "white_tulip", "lily_of_the_valley"};
+        String[] tall = {"rose_bush", "peony", "lilac"};
+        // Massifs : le long de l'allée du manoir, des façades et autour de la fontaine
+        for (int z = 38; z <= 45; z++) {
+            for (int x : new int[]{68, 77}) {
+                bush(x, groundAt(x, z), z, tall[r.nextInt(tall.length)]);
+            }
+            for (int x : new int[]{67, 78}) {
+                if (onGrass(x, z, TOP)) {
+                    plant(x, TOP + 1, z, "flowering_azalea_leaves[persistent=true]");
+                }
+            }
+        }
+        int[][] fronts = {{53, 37, 64, 37, TOP}, {81, 28, 94, 28, TOP}, {12, 60, 38, 60, MID}, {39, 63, 39, 76, MID}, {51, 13, 51, 23, TOP}};
+        for (int[] f : fronts) {
+            for (int x = f[0]; x <= f[2]; x++) {
+                for (int z = f[1]; z <= f[3]; z++) {
+                    // Pas devant une porte
+                    boolean door = false;
+                    for (int d = -3; d <= 3; d++) {
+                        door |= get(x + d, f[4] + 1, z - 1).contains("_door[") || get(x + d, f[4] + 1, z + 2).contains("_door[")
+                                || get(x - 1, f[4] + 1, z + d).contains("_door[") || get(x + 1, f[4] + 1, z + d).contains("_door[");
+                    }
+                    if (!door) {
+                        bush(x, f[4], z, tall[r.nextInt(tall.length)]);
+                    }
+                }
+            }
+        }
+        for (int dx = -7; dx <= 7; dx++) {
+            for (int dz = -7; dz <= 7; dz++) {
+                double d = Math.hypot(dx, dz);
+                int x = 49 + dx, z = 74 + dz;
+                if (d > 5 && d <= 6.2 && onGrass(x, z, MID)) {
+                    plant(x, MID + 1, z, small[r.nextInt(small.length)]);
+                } else if (d > 6.2 && d <= 7 && onGrass(x, z, MID)) {
+                    plant(x, MID + 1, z, "azalea_leaves[persistent=true]");
+                }
+            }
+        }
+        // Fleurs au bord de tous les chemins
+        for (int x = v.minX + 1; x < v.maxX(); x++) {
+            for (int z = 0; z < v.maxZ(); z++) {
+                int h = groundAt(x, z);
+                boolean path = false;
+                for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    String b = baseOf(get(x + d[0], h, z + d[1]));
+                    path |= b.equals("gravel") || b.equals("dirt_path");
+                }
+                if (path && onGrass(x, z, h) && r.nextInt(3) == 0) {
+                    plant(x, h + 1, z, small[r.nextInt(small.length)]);
+                }
+            }
+        }
+        // Vigne vierge sur les façades sud et le pignon ouest du manoir
+        for (int x = 53; x <= 94; x++) {
+            int wall = x <= 64 ? 36 : x <= 80 ? 36 : 27;
+            if (r.nextInt(3) == 0) {
+                int low = TOP + 2 + r.nextInt(2);
+                for (int y = low; y <= low + 2 + r.nextInt(3); y++) {
+                    if (get(x, y, wall).equals(VILLA)) {
+                        plant(x, y, wall + 1, "vine[north=true]");
+                    }
+                }
+            }
+        }
+    }
+
+    private void bush(int x, int y, int z, String kind) {
+        if (onGrass(x, z, y)) {
+            plant(x, y + 1, z, kind + "[half=lower]");
+            plant(x, y + 2, z, kind + "[half=upper]");
+        }
     }
 
     /**
@@ -2093,7 +2297,7 @@ public final class VillaPlan {
                         boolean onPath = pathTop[(pz - v.minZ) * w + (px - v.minX)] != Integer.MIN_VALUE;
                         boolean ok = onPath ? paving && Voxels.isFull(get(px, pt, pz))
                                 : SOIL.contains(baseOf(get(px, pt, pz))) && besidePath(pathTop, px, pz);
-                        if (!ok || Math.abs(pt - t) > 2 || !isAir(px, pt + 1, pz) || !isAir(px, pt + 2, pz) || !isAir(px, pt + 3, pz)) {
+                        if (!ok || inStairAxis(px, pz) || Math.abs(pt - t) > 2 || !isAir(px, pt + 1, pz) || !isAir(px, pt + 2, pz) || !isAir(px, pt + 3, pz)) {
                             continue;
                         }
                         int own = Math.abs(x - px) + Math.abs(z - pz) + Math.abs(pt + 3 - (t + 1));
@@ -2130,6 +2334,17 @@ public final class VillaPlan {
                 }
             }
         }
+    }
+
+    /** Dans l'axe d'un grand escalier, juste devant : un réverbère y boucherait le passage. */
+    private static boolean inStairAxis(int x, int z) {
+        int[][] axes = {{20, 23, 40, 62}, {70, 75, 40, 60}, {38, 42, 92, 118}, {140, 143, 92, 118}, {60, 84, 55, 60}};
+        for (int[] a : axes) {
+            if (x >= a[0] && x <= a[1] && z >= a[2] && z <= a[3]) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean besidePath(int[] pathTop, int x, int z) {
@@ -2242,6 +2457,13 @@ public final class VillaPlan {
         points.put("code-tableau", new double[]{55.5, u, 22.5, 0});
         points.put("code-cave", new double[]{89.5, TOP - 6, 14.5, -90});
         points.put("code-voiture", new double[]{99.5, m, 70.5, 90});
+
+        // Casino et énigmes
+        points.put("casino-roulette", new double[]{87.0, t, 20.0, 0});
+        points.put("casino-machine", new double[]{93.5, t, 20.5, -90});
+        points.put("casino-barillet", new double[]{91.5, t, 15.5, 0});
+        points.put("enigme-garage", new double[]{96.5, 2, 47.5, 90});
+        points.put("enigme-jardin", new double[]{7.5, -4, 81.5, -90});
 
         // Écrans des caméras (poste de sécurité) et caméras consultables : œil de la caméra, orientation au repos.
         // Pas de caméra dans les pièces fermées, les étages, la cuisine, le bar, la salle à manger, les vignes

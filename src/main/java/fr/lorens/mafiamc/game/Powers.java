@@ -66,6 +66,8 @@ public class Powers {
             case Items.MENOTTES -> Msg.send(p, "<gray>Fais un clic droit sur un invité tout proche pour le menotter.");
             case Items.GANTS -> Msg.send(p, "<gray>Fais un clic droit sur un invité qui te tourne le dos.");
             case Items.LETTRE -> game.finds().readLetter(gp);
+            case Items.EXPOSE -> game.finds().readExpose(gp);
+            case Items.PLAN -> game.manorMap().next(gp);
             case Items.PELLE -> game.finds().dig(gp);
             case Items.CARTE -> Msg.send(p, "<gray>Garde la carte en main : la flèche te mène à la croix, dans les vignes.");
             case Items.CLE_COFFRE -> Msg.send(p, "<gray>Cette clé ouvre le vieux coffre de la cave.");
@@ -73,13 +75,53 @@ public class Powers {
             case Items.MEDAILLON -> Msg.send(p, "<gray>Garde-le sur toi : il te sauvera de ta prochaine mort.");
             case Items.SILENCIEUX -> Msg.send(p, "<gray>Clic droit sur un joueur proche, en vue, pour tirer sans bruit.");
             case Items.FIOLE -> Msg.send(p, "<gray>Fais un clic droit sur un cadavre avec la fiole.");
+            case Items.MIROIR -> Msg.send(p, "<gray>Fais un clic droit sur un cadavre avec le miroir : son camp sera révélé à tous.");
+            case Items.CLOCHE -> game.ringBell(gp);
             case Items.ROSE -> Msg.send(p, "<gray>Approche-toi de ton âme sœur et fais un clic droit sur elle avec la rose.");
             case Items.VERRE_TOAST -> game.raiseToast(gp);
             case Items.DERNIERE_BALLE -> Msg.send(p, "<gray>Pendant le toast final : clic droit sur le Parrain.");
             default -> {
-                if (item.startsWith(Items.CLE_PASSAGE)) {
+                if (item.startsWith(Items.COCKTAIL)) {
+                    game.bar().drink(gp, item);
+                } else if (item.equals(Items.CIGARE)) {
+                    game.bar().smoke(gp);
+                } else if (item.startsWith(Items.CLE_PASSAGE)) {
                     Msg.send(p, "<gray>Garde cette clé sur toi et fais un clic droit près de l'entrée de son passage.");
                 }
+            }
+        }
+    }
+
+    /** Les heures d'un pouvoir (section de config.yml) et la pièce où l'utiliser. */
+    record Window(String path, Room room) {
+    }
+
+    static Window window(Role role) {
+        return switch (role) {
+            case FEMME -> new Window("roles.femme", Room.BAR);
+            case CUISINIER -> new Window("roles.cuisinier", Room.CUISINE);
+            case NEVEU -> new Window("roles.neveu", Room.CAVE);
+            case CHAUFFEUR -> new Window("roles.chauffeur", Room.GARAGE);
+            case AGENT -> new Window("roles.agent", Room.BUREAU);
+            case JARDINIER -> new Window("roles.jardinier", Room.VIGNOBLE);
+            default -> null;
+        };
+    }
+
+    /** Chaque seconde : prévient un joueur quand son pouvoir commence à marcher, et 30 s avant la fin. */
+    void tickWindows() {
+        for (GamePlayer gp : game.alive()) {
+            Window w = window(gp.role());
+            if (w == null || game.merchant().powerSpent(gp)) {
+                continue;
+            }
+            int end = game.t(w.path() + ".fenetre-fin");
+            String text = game.second() == game.t(w.path() + ".fenetre-debut")
+                    ? "<green><b>Ton pouvoir est prêt</b></green> : dans " + w.room().displayName() + ", jusqu'à <white>" + Msg.time(end) + "</white>."
+                    : game.second() == end - 30 ? "<red>Plus que 30 s</red> pour utiliser ton pouvoir (" + w.room().displayName() + ")." : null;
+            if (text != null) {
+                Msg.send(gp.player(), text);
+                gp.player().playSound(gp.player().getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, 0.8f);
             }
         }
     }
@@ -166,7 +208,7 @@ public class Powers {
             gp.powerUsed(true);
             game.trapCar(gp);
             game.log().add(game.second(), "Le Garagiste (" + gp.name() + ") piège la Ferrari.");
-            gp.player().getInventory().addItem(Items.create(Items.CLES_FERRARI));
+            Items.give(gp.player(), Items.create(Items.CLES_FERRARI));
             Msg.send(gp.player(), "<green>La Ferrari est piégée.</green> Donne maintenant les clés à ta cible "
                     + "<gray>(clic droit sur elle avec les clés)</gray> : elle sera obligée d'aller déplacer la voiture.");
         });
@@ -799,6 +841,10 @@ public class Powers {
         String zone = arena().zoneAt(p.getLocation());
         if (zone == null || !game.aloneInZone(gp, zone, null)) {
             Msg.send(p, "<red>Tu dois être seul pour lire le registre.");
+            return;
+        }
+        if (!game.riddles().registerOpen(gp.camp())) {
+            game.riddles().registerCode(gp);
             return;
         }
         channel(gp, "Lecture du registre", () -> {

@@ -21,8 +21,8 @@ import java.util.Map;
 /** La boutique du Marchand : un objet par case, clic pour acheter. */
 public class ShopMenu implements InventoryHolder {
 
-    private static final int[] SLOTS = {10, 11, 12, 13, 14, 15, 16};
-    private static final int GOLD_SLOT = 22;
+    private static final int[] SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 21, 23, 25};
+    private static final int GOLD_SLOT = 31;
 
     private final Merchant merchant;
     private final GamePlayer buyer;
@@ -32,7 +32,7 @@ public class ShopMenu implements InventoryHolder {
     public ShopMenu(Merchant merchant, GamePlayer buyer) {
         this.merchant = merchant;
         this.buyer = buyer;
-        this.inventory = Bukkit.createInventory(this, 27, Msg.mm("<dark_gray>Le Marchand"));
+        this.inventory = Bukkit.createInventory(this, 36, Msg.mm("<dark_gray>Le Marchand"));
         render();
     }
 

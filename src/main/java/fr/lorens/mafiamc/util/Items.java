@@ -49,6 +49,8 @@ public final class Items {
     public static final String MEDAILLON = "medaillon";
     public static final String SILENCIEUX = "silencieux";
     public static final String FIOLE = "fiole";
+    public static final String MIROIR = "miroir";
+    public static final String CLOCHE = "cloche";
     // Police et Traîtres
     public static final String TROUSSE = "trousse";
     public static final String MENOTTES = "menottes";
@@ -58,6 +60,57 @@ public final class Items {
     public static final String DERNIERE_BALLE = "derniere-balle";
     public static final String INDICE = "indice";
     public static final String JETON_TELEPHONE = "jeton-telephone";
+    public static final String EXPOSE = "expose";
+    public static final String PLAN = "plan-domaine";
+    /** Préfixe des cocktails : il est suivi du nom du cocktail. */
+    public static final String COCKTAIL = "cocktail:";
+    public static final String CIGARE = "cigare";
+
+    /** Objets qu'on peut donner à un autre invité : ceux qui ne sont pas liés à un rôle. */
+    private static final java.util.Set<String> GIVEABLE = java.util.Set.of(REVOLVER, LAMPE_TORCHE, PASSE_CAVE, JETON_TELEPHONE, LETTRE,
+            PELLE, CARTE, CLE_COFFRE, BOUTEILLE, MEDAILLON, SILENCIEUX, FIOLE, CLE_ANCIENNE, INDICE, MIROIR, CLOCHE);
+
+    public static boolean giveable(String id) {
+        return id != null && (GIVEABLE.contains(id) || id.startsWith(CLE_PASSAGE) || id.startsWith(COCKTAIL) || id.equals(CIGARE));
+    }
+
+    /** Objets qui ne s'utilisent pas d'un clic : il suffit de les avoir sur soi. Ils vont dans le sac, pas dans la barre. */
+    private static final java.util.Set<String> PASSIVE = java.util.Set.of(CLE_ANCIENNE, CLE_COFFRE, BOUTEILLE, MEDAILLON, INDICE);
+
+    public static boolean passive(String id) {
+        return id != null && (PASSIVE.contains(id) || id.startsWith(CLE_PASSAGE));
+    }
+
+    /** Donne un objet : les objets passifs vont dans le sac (hors barre), les autres là où il y a de la place. */
+    public static void give(org.bukkit.entity.Player p, ItemStack stack) {
+        org.bukkit.inventory.PlayerInventory inv = p.getInventory();
+        if (passive(idOf(stack))) {
+            int left = stack.getAmount();
+            for (int slot = 9; slot < 36 && left > 0; slot++) {
+                ItemStack in = inv.getItem(slot);
+                if (in != null && in.isSimilar(stack) && in.getAmount() < in.getMaxStackSize()) {
+                    int add = Math.min(left, in.getMaxStackSize() - in.getAmount());
+                    in.setAmount(in.getAmount() + add);
+                    left -= add;
+                }
+            }
+            for (int slot = 9; slot < 36 && left > 0; slot++) {
+                ItemStack in = inv.getItem(slot);
+                if (in == null || in.getType().isAir()) {
+                    ItemStack put = stack.clone();
+                    put.setAmount(Math.min(left, stack.getMaxStackSize()));
+                    inv.setItem(slot, put);
+                    left -= put.getAmount();
+                }
+            }
+            if (left <= 0) {
+                return;
+            }
+            stack = stack.clone();
+            stack.setAmount(left);
+        }
+        inv.addItem(stack);
+    }
 
     private static NamespacedKey key;
 
@@ -125,6 +178,10 @@ public final class Items {
                     "Une seule balle, sans bruit. Clic droit sur un joueur", "proche : sa mort ne sera pas annoncée.");
             case FIOLE -> item(id, Material.DRAGON_BREATH, "Fiole de résurrection",
                     "Clic droit sur un cadavre :", "le mort revient à la vie.");
+            case MIROIR -> item(id, Material.GLASS_PANE, "Miroir de la Madone",
+                    "Clic droit sur un cadavre : tout le monde", "apprend de quel camp était le mort (une fois).");
+            case CLOCHE -> item(id, Material.BELL, "Cloche d'alarme",
+                    "Clic droit : tous les invités sont téléportés", "dans le hall (une fois).");
             case TROUSSE -> item(id, Material.BRUSH, "Trousse du légiste",
                     "Clic droit sur un cadavre : tu apprends", "de quel camp est le tueur.");
             case MENOTTES -> item(id, Material.CHAIN, "Menottes",
@@ -137,6 +194,10 @@ public final class Items {
                     "Dans le hall, au départ de la soirée :", "clic droit pour porter le toast.");
             case DERNIERE_BALLE -> item(id, Material.IRON_NUGGET, "Dernière balle",
                     "Pendant le toast final, dans le hall :", "clic droit sur le Parrain. Une seule balle pour tous les Traîtres.");
+            case EXPOSE -> item(id, Material.PAPER, "Exposé du Parrain",
+                    "Clic droit : choisis un invité, l'exposé", "te donne 3 rôles, dont le sien.");
+            case PLAN -> item(id, Material.FILLED_MAP, "Plan du domaine",
+                    "Il suit ta position et montre ta mission.", "Clic droit : voir un autre niveau.");
             case JETON_TELEPHONE -> item(id, Material.CLOCK, "Jeton de téléphone",
                     "Au bureau, seul : clic droit pour un appel anonyme,", "puis écris ta rumeur dans le chat.");
             default -> throw new IllegalArgumentException(id);
@@ -147,6 +208,20 @@ public final class Items {
     public static ItemStack passageKey(Passage passage) {
         return item(passageKeyId(passage), Material.TRIAL_KEY, "Clé de passage secret",
                 "Ouvre " + passage.displayName() + ".", "Garde-la sur toi : clic droit près de l'entrée.");
+    }
+
+    public static ItemStack cocktail(fr.lorens.mafiamc.game.Bar.Drink drink) {
+        ItemStack stack = item(COCKTAIL + drink.id(), Material.HONEY_BOTTLE, drink.label(), drink.lore());
+        Models.apply(stack, "cocktail");
+        return stack;
+    }
+
+    /** Un cigare : six bouffées. */
+    public static ItemStack cigar() {
+        ItemStack stack = item(CIGARE, Material.STICK, "Cigare", "Clic droit : une bouffée.");
+        Models.apply(stack, "cigar");
+        stack.setAmount(6);
+        return stack;
     }
 
     public static String passageKeyId(Passage passage) {

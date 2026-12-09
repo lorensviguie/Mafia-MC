@@ -41,7 +41,15 @@ public class Merchant {
         PASSE_CAVE("passe-cave", Material.TRIPWIRE_HOOK, "Passe pour la cave",
                 "Clic droit : la cave s'ouvre", "pour toi seul quelques instants."),
         TELEPHONE("telephone", Material.CLOCK, "Jeton de téléphone",
-                "Au bureau, seul : un appel anonyme", "pour glisser une rumeur à tout le monde.");
+                "Au bureau, seul : un appel anonyme", "pour glisser une rumeur à tout le monde."),
+        CLOCHE("cloche", Material.BELL, "Cloche d'alarme",
+                "Clic droit : tous les invités", "sont téléportés dans le hall."),
+        INDICE_REVOLVER("indice-revolver", Material.CROSSBOW, "Indice : le revolver des vignes",
+                "Le Marchand te dit où chercher", "le revolver, si personne ne l'a trouvé."),
+        INDICE_PELLE("indice-pelle", Material.IRON_SHOVEL, "Indice : la pelle",
+                "Le Marchand te dit où chercher", "la pelle, si personne ne l'a trouvée."),
+        INDICE_CARTE("indice-carte", Material.MAP, "Indice : la carte au trésor",
+                "Le Marchand te dit où chercher", "la carte au trésor, si personne ne l'a trouvée.");
 
         private final String key;
         private final Material icon;
@@ -181,16 +189,21 @@ public class Merchant {
     }
 
     public void reward(GamePlayer gp, boolean gathering) {
-        if (!enabled()) {
-            return;
-        }
-        int amount = game.t(gathering ? "marchand.or-par-event" : "marchand.or-par-mission");
-        if (amount <= 0) {
+        pay(gp, game.t(gathering ? "marchand.or-par-event" : "marchand.or-par-mission"), gathering);
+    }
+
+    /** Or gagné en dehors des missions habituelles. */
+    public void pay(GamePlayer gp, int amount) {
+        pay(gp, amount, false);
+    }
+
+    private void pay(GamePlayer gp, int amount, boolean quiet) {
+        if (!enabled() || amount <= 0) {
             return;
         }
         gp.addGold(amount);
         Player p = gp.player();
-        if (p != null && !gathering) {
+        if (p != null && !quiet) {
             Msg.send(p, "<gold>+" + amount + " or</gold> <gray>(" + gp.gold() + " en poche)");
         }
     }
@@ -251,6 +264,12 @@ public class Merchant {
                     return "La cave est déjà ouverte à tous";
                 }
             }
+            case INDICE_REVOLVER, INDICE_PELLE, INDICE_CARTE -> {
+                if (hidden(o) == null) {
+                    return o == Offer.INDICE_REVOLVER && game.second() < game.t("revolver-vignes.seconde")
+                            ? "Pas encore : reviens quand le revolver sera caché" : "Trop tard : quelqu'un l'a déjà, ou il n'y en a pas";
+                }
+            }
             case POT_DE_VIN -> {
                 if (gp.warnings() == 0) {
                     return "Tu n'as aucun avertissement";
@@ -263,6 +282,23 @@ public class Merchant {
             return "Pas assez d'or";
         }
         return null;
+    }
+
+    /** L'endroit de ce dont parle cet indice, ou null si ce n'est plus (ou pas encore) caché. */
+    private Location hidden(Offer o) {
+        return switch (o) {
+            case INDICE_REVOLVER -> game.vineyardRevolver().location();
+            case INDICE_PELLE -> game.finds().hidden(fr.lorens.mafiamc.game.Finds.Kind.PELLE);
+            case INDICE_CARTE -> game.finds().hidden(fr.lorens.mafiamc.game.Finds.Kind.CARTE);
+            default -> null;
+        };
+    }
+
+    private void tellHint(GamePlayer gp, Offer o) {
+        String where = game.finds().describe(hidden(o));
+        String what = o == Offer.INDICE_REVOLVER ? "le revolver" : o == Offer.INDICE_PELLE ? "la pelle" : "la carte au trésor";
+        Msg.send(gp.player(), "<gold>Le Marchand te souffle :</gold> <yellow>« Cherche " + what + " " + where + ". »");
+        Items.give(gp.player(), Items.clue(Material.PAPER, o.label(), Game.capitalize(where) + ".", "Noté à " + Msg.time(game.second()) + "."));
     }
 
     private boolean canBuyRevolver(GamePlayer gp) {
@@ -297,17 +333,19 @@ public class Merchant {
         gp.addPurchase(o.key());
         sold.merge(o, 1, Integer::sum);
         switch (o) {
-            case REVOLVER -> p.getInventory().addItem(Items.create(Items.REVOLVER));
+            case REVOLVER -> Items.give(p, Items.create(Items.REVOLVER));
             case DEUXIEME_USAGE -> recharge(gp);
-            case LAMPE -> p.getInventory().addItem(Items.create(Items.LAMPE_TORCHE));
+            case LAMPE -> Items.give(p, Items.create(Items.LAMPE_TORCHE));
             case GILET -> gp.vest(true);
             case POT_DE_VIN -> {
                 gp.removeWarning();
                 p.removePotionEffect(PotionEffectType.GLOWING);
                 p.removePotionEffect(PotionEffectType.SLOWNESS);
             }
-            case PASSE_CAVE -> p.getInventory().addItem(Items.create(Items.PASSE_CAVE));
-            case TELEPHONE -> p.getInventory().addItem(Items.create(Items.JETON_TELEPHONE));
+            case PASSE_CAVE -> Items.give(p, Items.create(Items.PASSE_CAVE));
+            case INDICE_REVOLVER, INDICE_PELLE, INDICE_CARTE -> tellHint(gp, o);
+            case CLOCHE -> Items.give(p, Items.create(Items.CLOCHE));
+            case TELEPHONE -> Items.give(p, Items.create(Items.JETON_TELEPHONE));
         }
         game.log().add(game.second(), gp.name() + " achète « " + o.label() + " » au Marchand (" + cost + " or).");
         Msg.send(p, "<gold>Le Marchand :</gold> <i>« Affaire conclue. »</i> <gray>Tu achètes " + o.label().toLowerCase()

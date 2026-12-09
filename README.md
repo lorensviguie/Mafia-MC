@@ -39,11 +39,11 @@ et tous les bruits sont composés par `tools/pack/sounds.py` (synthèse, aucun s
 
 | Moment | Ce qu'on entend et voit |
 |---|---|
-| Salle d'attente | valse sicilienne en boucle (`lobby.musique`) |
-| Apéritif et dessert | lounge jazz (contrebasse, piano électrique, balais) |
-| Entrée et plat | valse sicilienne (guitare, mandoline en trémolo, cordes) |
-| Départ, coupure de courant | battements de cœur et cordes dissonantes |
-| Dans chaque pièce | brouhaha à la salle à manger et au bar ; pendule du hall ; friture en cuisine ; gouttes dans la cave ; feu au salon, au fumoir, à la bibliothèque et au bureau ; grillons et lucioles dehors ; vent dans les vignes |
+| Salle d'attente | sept morceaux tirés au hasard, jamais deux fois le même de suite (`lobby.musique`) |
+| Apéritif, entrée, plat, dessert | trois morceaux par moment : lounge, bossa et swing ; valse, sérénade et tarentelle ; tango et jazz noir ; nocturne au piano |
+| Départ, coupure de courant | suspense, battements de cœur et cordes dissonantes |
+| Pièces à ambiance | la musique s'y tait ; un autre morceau commence quand on en ressort |
+| Dans chaque pièce | brouhaha à la salle à manger, au bar et au casino ; cuves de la bodega ; pendule du hall ; friture en cuisine ; gouttes dans la cave ; feu au salon, au fumoir, à la bibliothèque et au bureau ; grillons et lucioles dehors ; vent dans les vignes |
 | Events | cloche du dîner, verres qui trinquent (toasts), coup de théâtre et éclaboussure à chaque mort, courant qui saute puis revient, sirènes de la descente de police |
 | Dessert | un orage éclate (pluie, éclairs au loin, sans dégâts), si la météo aléatoire est désactivée |
 | Révélation | montée orchestrale finale |
@@ -180,6 +180,8 @@ près de la Ferrari dans le garage.
 Le plan est décrit dans `src/main/java/fr/lorens/mafiamc/villa/VillaPlan.java` : on peut y changer une pièce,
 puis relancer la commande.
 
+`/mafia admin villa reparer` (aussi depuis la console) refait seulement les escaliers retouchés du plan, sans reconstruire.
+
 ## La salle d'attente : `/mafia admin lobby`
 
 Une salle à part (« l'Antichambre », 35 × 25 blocs) où les joueurs attendent la soirée et reviennent après les
@@ -273,6 +275,8 @@ sinon l'action est annulée et pourra être retentée.
 | Paparazzi (Neutre) | Appareil photo | Photographier un mort de moins de 45 s (à moins de 8 blocs) ; gagne s'il a sa photo et survit |
 | Amant (Neutre) | Rose rouge | Une âme sœur tirée au hasard (qui ne le sait pas) ; une fois, offre-lui la rose (clic droit) : elle échappe à la prochaine mort. Gagne si elle survit |
 | Usurpateur | Masque | Une fois, clic droit sur un cadavre : apprend le rôle du mort. Rechargeable chez le Marchand |
+| Taupe (Mafia) | | Lit le chat secret des Traîtres et y écrit, sans pseudo |
+| Parrain | Exposés | Un exposé à chaque event obligatoire où il est présent (2 au plus, `roles.parrain.exposes`) : clic droit, il choisit un invité et lit 3 rôles, dont le sien |
 
 Composition : Police (Agent + Inspecteur) à partir de 7 joueurs, Cambrioleur à partir de 9, Amant à partir de 13,
 Traîtres = 25 % des joueurs (au moins 2). Au-delà des rôles prévus, la Mafia reçoit des Soldats
@@ -281,6 +285,7 @@ le récap : 6 Mafia, 3 Traîtres, 2 Police, 1 Cambrioleur.
 
 ### Indices, toast final et titres
 
+- **Découvrir un mort** : une mort n'est annoncée que quand un invité fait un clic droit sur le corps. Le voir ne suffit pas.
 - **Indices sur les cadavres** : clic droit sur un corps pour le fouiller (une fois par corps). On trouve
   un verre (poison), une douille (balle), une clé calcinée (Ferrari), un bout de corde (étranglement)
   ou des feuilles de vigne (sécateur). L'indice dit comment, jamais qui.
@@ -331,18 +336,34 @@ or gagné, prix, nombre d'achats max par joueur (0 = retiré de la vente), stock
 ## Les trouvailles
 
 Elles sont cachées à des endroits tirés au hasard à chaque soirée (sections `trouvailles` et `registre` de `config.yml`).
+Les objets qui agissent juste en étant sur soi (clés, bouteille, médaillon, indices) vont dans le sac, pas dans la barre.
 On les ramasse d'un clic droit ; elles scintillent quand on passe tout près. Un mort laisse les siennes par terre.
 
 - **10 pièces d'or** (2 or chacune), dans les coins où les missions ne mènent pas.
 - **Une lettre compromettante** : on choisit un invité et on obtient 3 rôles, dont le sien.
 - **La chasse au trésor** : avec la pelle et la carte, on déterre une clé dans les vignes. Elle ouvre le vieux coffre de la cave,
-  qui contient au hasard le médaillon de la Madone (survit à une mort), un pistolet à silencieux (une balle sans bruit,
-  mort non annoncée) ou une fiole de résurrection (clic droit sur un cadavre).
+  qui contient toujours un pistolet à silencieux (une seule balle, sans bruit).
 - **Une bouteille millésimée**, sous terre : en vie dans le hall avec elle à la fin du toast, elle vaut 2 points au classement.
 - **Une clé pour chaque passage secret**, dans trois pièces différentes : celui qui la porte peut ouvrir ce passage.
 - **Les pages du registre** (9) : le premier camp, Police ou Traîtres, qui en réunit 5 peut lire le registre, une seule fois.
 
 **Échanger de l'or** : dans le hall d'entrée seulement, clic droit sur un invité sans objet de rôle en main.
+
+Le Marchand vend une cloche d'alarme (15 or) qui téléporte tous les invités dans le hall, une fois, hors des events.
+Il vend aussi un indice sur le revolver des vignes (3 or), la pelle et la carte au trésor (10 or chacun), tant que
+personne ne les a trouvés. Dans le hall, un clic droit sur un invité permet de lui donner de l'or ou un objet qui n'est pas
+lié à un rôle.
+
+## Le bar, le casino et les énigmes
+
+- **Le bar** : clic droit sur un alambic (bar, salle à manger, bureau, fumoir, casino) pour prendre un cocktail à effet ou un
+  cigare qui fume. C'est gratuit : 2 cocktails et 2 cigares par invité. Deux verres en 90 s et la tête tourne.
+- **Le casino** (salle à droite du hall) : roulette, machine à sous et barillet. La maison arrête un joueur qui a gagné 10 or.
+- **Les énigmes** des passages secrets : le code du registre (Police et Traîtres), la suite des contrebandiers dans le tunnel
+  du garage (Mafia : 3 or et le nom d'un invité loyal), les cristaux du tunnel du jardin (pour tous : le miroir de la Madone au premier, qui révèle à tous le camp d'un mort d'un clic sur son corps,
+  4 or aux suivants).
+
+Sections `bar`, `casino` et `enigmes` de `config.yml`. Sur une villa déjà construite : `/mafia admin villa reparer`.
 
 ## Régler la partie : `/mafia config`
 
@@ -371,6 +392,13 @@ Tout est enregistré dans `config.yml`.
 - **Les points utiles au rôle** (parties du code et coffre pour le Cambrioleur, registre pour la Police) sont marqués en bleu.
 - **Les events obligatoires** (toast, services, départ) : rappel 15 s avant, grand titre au début, boss bar rouge
   avec le compte à rebours, puis la liste publique des absents.
+
+- Le **plan du domaine** (carte) suit le joueur et montre sa mission ; clic droit pour changer de niveau (`plan-du-domaine`).
+- La **barre de mission** en haut : quoi faire, où, et le temps restant. Les horaires se lisent sur l'heure de la soirée.
+- Une **mission à deux** par soirée, à 8:30 (`missions.duo`) : 10 s ensemble dans la même pièce, seuls les absents ont un avertissement.
+- Le **chat écrit est coupé** (`chat.coupe`). Les Traîtres ont un chat secret sans pseudo, où l'Agent infiltré et la Taupe
+  lisent et écrivent aussi (`chat.traitres`).
+- Les **fantômes** voient les vivants en surbrillance (`regles.fantomes-voient-vivants`).
 
 ## Missions ratées : les sanctions
 

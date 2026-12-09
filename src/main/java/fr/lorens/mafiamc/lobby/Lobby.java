@@ -1,6 +1,7 @@
 package fr.lorens.mafiamc.lobby;
 
 import fr.lorens.mafiamc.MafiaPlugin;
+import fr.lorens.mafiamc.ambiance.Tracks;
 import fr.lorens.mafiamc.game.Game;
 import fr.lorens.mafiamc.util.Msg;
 import fr.lorens.mafiamc.pack.Glyphs;
@@ -47,11 +48,12 @@ public class Lobby {
     private final NamespacedKey key;
     private final BossBar bar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
     private final Set<UUID> viewers = new HashSet<>();
-    /** Musique de la salle : la valse sicilienne du pack, et sa durée en secondes (voir tools/pack/sounds.py). */
-    private static final Key MUSIC = Key.key("mafia", "musique.diner");
-    private static final int MUSIC_LENGTH = 51;
-    /** Pour chaque joueur qui entend la musique : tick où elle recommence. */
-    private final Map<UUID, Integer> music = new HashMap<>();
+    /** Secondes de silence entre deux morceaux. */
+    private static final int MUSIC_PAUSE = 5;
+    /** Pour chaque joueur qui entend la musique : le morceau en cours et le tick où le suivant commence. */
+    private final Map<UUID, String> music = new HashMap<>();
+    private final Map<UUID, Integer> musicNext = new HashMap<>();
+    private final java.util.Random random = new java.util.Random();
     private BukkitTask task;
 
     /** Secondes restantes avant le lancement, ou -1 s'il n'y a pas de compte à rebours. */
@@ -87,10 +89,11 @@ public class Lobby {
         for (UUID uuid : music.keySet()) {
             Player p = Bukkit.getPlayer(uuid);
             if (p != null) {
-                p.stopSound(SoundStop.named(MUSIC));
+                p.stopSound(SoundStop.named(Key.key("mafia", music.get(uuid))));
             }
         }
         music.clear();
+        musicNext.clear();
     }
 
     private boolean opt(String path) {
@@ -312,7 +315,7 @@ public class Lobby {
         updateBar();
     }
 
-    /** La musique d'attente, en boucle, pour ceux qui sont dans la salle et pas en partie. */
+    /** La musique d'attente, jamais deux fois le même morceau de suite, pour ceux qui sont dans la salle et pas en partie. */
     private void updateMusic() {
         Location room = game.arena().point("lobby");
         boolean on = room != null && Glyphs.enabled() && plugin.getConfig().getBoolean("lobby.musique", true)
@@ -323,13 +326,17 @@ public class Lobby {
             boolean waiting = on && (game.state() == Game.State.LOBBY || game.get(p) == null)
                     && game.arena().near(p.getLocation(), room, 40) && p.hasResourcePack();
             if (!waiting) {
-                if (music.remove(id) != null) {
-                    p.stopSound(SoundStop.named(MUSIC));
+                String track = music.remove(id);
+                musicNext.remove(id);
+                if (track != null) {
+                    p.stopSound(SoundStop.named(Key.key("mafia", track)));
                 }
-            } else if (now >= music.getOrDefault(id, 0)) {
-                music.put(id, now + MUSIC_LENGTH * 20);
+            } else if (now >= musicNext.getOrDefault(id, 0)) {
+                String track = Tracks.next(Tracks.LOBBY, music.get(id), random);
+                music.put(id, track);
+                musicNext.put(id, now + (Tracks.length(track) + MUSIC_PAUSE) * 20);
                 p.stopSound(SoundStop.source(net.kyori.adventure.sound.Sound.Source.MUSIC)); // coupe la musique de Minecraft
-                p.playSound(net.kyori.adventure.sound.Sound.sound(MUSIC, net.kyori.adventure.sound.Sound.Source.RECORD,
+                p.playSound(net.kyori.adventure.sound.Sound.sound(Key.key("mafia", track), net.kyori.adventure.sound.Sound.Source.RECORD,
                         (float) plugin.getConfig().getDouble("lobby.volume-musique", 0.4), 1f), net.kyori.adventure.sound.Sound.Emitter.self());
             }
         }
@@ -409,5 +416,6 @@ public class Lobby {
     public void forget(Player p) {
         viewers.remove(p.getUniqueId());
         music.remove(p.getUniqueId());
+        musicNext.remove(p.getUniqueId());
     }
 }

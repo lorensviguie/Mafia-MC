@@ -29,6 +29,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -52,6 +53,8 @@ public class Finds {
         BOUTEILLE(Items.BOUTEILLE, "une bouteille millésimée"),
         SILENCIEUX(Items.SILENCIEUX, "un pistolet à silencieux"),
         FIOLE(Items.FIOLE, "une fiole de résurrection"),
+        MIROIR(Items.MIROIR, "le miroir de la Madone"),
+        CLOCHE(Items.CLOCHE, "une cloche d'alarme"),
         CLE_PASSAGE(null, "une clé de passage secret"),
         PAGE(null, "une page chiffrée du registre"),
         COFFRE(null, "un vieux coffre");
@@ -106,6 +109,10 @@ public class Finds {
     /** Début de la soirée : tout est caché. */
     void start() {
         clear();
+        lastCorners.clear();
+        lastCorners.addAll(usedCorners);
+        usedCorners.clear();
+        explore();
         List<Location> quiet = new ArrayList<>(game.arena().lampSpots()); // les coins où les missions ne mènent pas
         Collections.shuffle(quiet, game.random());
         if (active()) {
@@ -113,14 +120,14 @@ public class Finds {
                 startTreasure(quiet);
             }
             if (game.cfg().getBoolean("trouvailles.lettre", true)) {
-                place(Kind.LETTRE, inRooms(randomRooms(1)));
+                place(Kind.LETTRE, somewhere(inRooms(randomRooms(1))));
             }
             if (game.cfg().getBoolean("trouvailles.bouteille", true)) {
                 placeBottle();
             }
             if (game.merchant().enabled() && !quiet.isEmpty()) {
                 for (int i = 0; i < game.t("trouvailles.pieces-or"); i++) {
-                    place(Kind.OR, around(quiet.get(i % quiet.size()), 7));
+                    place(Kind.OR, somewhere(around(quiet.get(i % quiet.size()), 7)));
                 }
             }
         }
@@ -158,8 +165,8 @@ public class Finds {
         add(Kind.COFFRE, chest);
         List<Location> open = new ArrayList<>(quiet);
         open.removeIf(l -> game.arena().roomAt(l) != null && game.isLocked(game.arena().roomAt(l)));
-        place(Kind.PELLE, open.isEmpty() ? inRooms(randomRooms(1)) : around(open.get(0), 5));
-        place(Kind.CARTE, inRooms(randomRooms(1)));
+        place(Kind.PELLE, somewhere(open.isEmpty() ? inRooms(randomRooms(1)) : around(open.get(0), 5)));
+        place(Kind.CARTE, somewhere(inRooms(randomRooms(1))));
     }
 
     /** La bouteille est sous terre : dans la cave, ou dans un des tunnels. */
@@ -260,6 +267,88 @@ public class Finds {
             out.addAll(best);
         }
         return out;
+    }
+
+    // ------------------------------------------------------------------
+    // Tout le domaine, coin par coin
+    // ------------------------------------------------------------------
+
+    /** Limite de l'exploration du domaine (cases où l'on peut marcher). */
+    private static final int EXPLORE_MAX = 60_000;
+
+    /** Les coins du domaine (cubes de 8 blocs) où l'on peut aller à pied : dans les pièces, et ailleurs. */
+    private final Map<String, List<Location>> indoorCorners = new HashMap<>();
+    private final Map<String, List<Location>> otherCorners = new HashMap<>();
+    /** Les coins qui ont servi ce soir, et la soirée d'avant. */
+    private final Set<String> usedCorners = new HashSet<>();
+    private final Set<String> lastCorners = new HashSet<>();
+
+    /** Parcourt à pied tout le domaine depuis le hall, portes ouvertes (une seule fois par démarrage du serveur). */
+    private void explore() {
+        Location hall = game.arena().point("hall");
+        if (!indoorCorners.isEmpty() || hall == null || hall.getWorld() == null) {
+            return;
+        }
+        int minX = hall.getBlockX(), maxX = minX, minZ = hall.getBlockZ(), maxZ = minZ;
+        for (Room room : Room.values()) {
+            Cuboid c = game.arena().cuboid(room);
+            if (c != null) {
+                minX = Math.min(minX, c.minX());
+                maxX = Math.max(maxX, c.maxX());
+                minZ = Math.min(minZ, c.minZ());
+                maxZ = Math.max(maxZ, c.maxZ());
+            }
+        }
+        int x1 = minX - 10, x2 = maxX + 30, z1 = minZ - 5, z2 = maxZ + 5;
+        long began = System.currentTimeMillis();
+        Set<Block> seen = new HashSet<>();
+        ArrayDeque<Block> todo = new ArrayDeque<>();
+        Block first = hall.getBlock();
+        seen.add(first);
+        todo.add(first);
+        int count = 0;
+        while (!todo.isEmpty() && count < EXPLORE_MAX) {
+            Block b = todo.poll();
+            count++;
+            if (!door(b)) {
+                Location at = b.getLocation().add(0.5, 0, 0.5);
+                Room room = game.arena().roomAt(at);
+                if (room != Room.HALL && (room == null || !game.isLocked(room)) && game.arena().passageAt(at) == null) {
+                    String corner = (b.getX() >> 3) + "," + (b.getY() >> 3) + "," + (b.getZ() >> 3);
+                    (room != null ? indoorCorners : otherCorners).computeIfAbsent(corner, k -> new ArrayList<>()).add(at);
+                }
+            }
+            for (BlockFace face : new BlockFace[]{BlockFace.NORTH, BlockFace.SOUTH, BlockFace.EAST, BlockFace.WEST}) {
+                for (int dy : new int[]{0, 1, -1}) {
+                    Block next = b.getRelative(face).getRelative(0, dy, 0);
+                    if (next.getX() >= x1 && next.getX() <= x2 && next.getZ() >= z1 && next.getZ() <= z2 && (door(next) || standable(next))) {
+                        if (seen.add(next)) {
+                            todo.add(next);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        game.plugin().getLogger().info("Cachettes possibles : " + count + " cases, " + indoorCorners.size() + " coins dans les pièces et "
+                + otherCorners.size() + " ailleurs (" + (System.currentTimeMillis() - began) + " ms).");
+    }
+
+    private static boolean door(Block b) {
+        return b.getType().name().endsWith("_DOOR") || b.getType().name().endsWith("_FENCE_GATE");
+    }
+
+    /** Un coin du domaine au hasard, jamais deux fois le même, ni un coin de la soirée d'avant. Sinon, les endroits de secours. */
+    private List<Location> somewhere(List<Location> fallback) {
+        Map<String, List<Location>> corners = game.random().nextInt(100) < game.t("trouvailles.dans-les-pieces") ? indoorCorners : otherCorners;
+        List<String> fresh = new ArrayList<>(corners.keySet());
+        fresh.removeIf(c -> usedCorners.contains(c) || lastCorners.contains(c));
+        if (fresh.isEmpty()) {
+            return fallback;
+        }
+        String corner = fresh.get(game.random().nextInt(fresh.size()));
+        usedCorners.add(corner);
+        return new ArrayList<>(corners.get(corner));
     }
 
     /** Les endroits où l'on peut aller à pied depuis ce point, sans trop s'éloigner. */
@@ -443,7 +532,7 @@ public class Finds {
             case PAGE -> takePage(gp, f);
             case CLE_PASSAGE -> {
                 remove(f);
-                p.getInventory().addItem(Items.passageKey(f.passage()));
+                Items.give(p, Items.passageKey(f.passage()));
                 p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.8f, 0.9f);
                 Msg.send(p, "<gold>Tu trouves la clé d'un passage secret !</gold> Elle ouvre <light_purple>" + f.passage().displayName()
                         + "</light_purple> : <gray>garde-la sur toi, les entrées sont marquées en violet.");
@@ -452,7 +541,7 @@ public class Finds {
             case COFFRE -> openChest(gp, f);
             default -> {
                 remove(f);
-                p.getInventory().addItem(Items.create(f.kind().item));
+                Items.give(p, Items.create(f.kind().item));
                 p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.8f, 0.9f);
                 Msg.send(p, "<gold>Tu trouves " + f.kind().label + ".</gold> <gray>" + usage(f.kind()));
                 game.log().add(game.second(), gp.name() + " trouve " + f.kind().label + ".");
@@ -469,6 +558,8 @@ public class Finds {
             case BOUTEILLE -> "Garde-la jusqu'au toast final : en vie, dans la pièce du toast, elle vaut des points au classement.";
             case SILENCIEUX -> "Une balle, sans bruit : clic droit sur un joueur proche et en vue. Sa mort ne sera pas annoncée.";
             case FIOLE -> "Clic droit sur un cadavre, la fiole en main : le mort revient à la vie.";
+            case MIROIR -> "Clic droit sur un cadavre, le miroir en main : tout le monde apprend de quel camp il était.";
+            case CLOCHE -> "Clic droit : tous les invités sont téléportés dans le hall.";
             default -> "";
         };
     }
@@ -489,6 +580,10 @@ public class Finds {
 
     private Location beside(Player p) {
         return p.getLocation().add((game.random().nextDouble() - 0.5) * 0.8, 0, (game.random().nextDouble() - 0.5) * 0.8);
+    }
+
+    public static boolean carried(GamePlayer gp, String item) {
+        return carries(gp, item);
     }
 
     static boolean carries(GamePlayer gp, String item) {
@@ -520,12 +615,26 @@ public class Finds {
 
     /** On choisit un invité : la lettre donne 3 rôles, et le sien est parmi eux. */
     void readLetter(GamePlayer gp) {
+        threeRoles(gp, Items.LETTRE, "La lettre parle de…", "La lettre parle de", "lit la lettre compromettante sur");
+    }
+
+    /** Le Parrain se fait faire un exposé sur un invité : 3 rôles, dont le sien. */
+    void readExpose(GamePlayer gp) {
+        if (gp.role() == Role.PARRAIN) {
+            threeRoles(gp, Items.EXPOSE, "Un exposé sur…", "Exposé sur", "(le Parrain) demande un exposé sur");
+        }
+    }
+
+    private void threeRoles(GamePlayer gp, String item, String title, String intro, String logged) {
         Player p = gp.player();
         List<GamePlayer> others = new ArrayList<>(game.alive());
         others.remove(gp);
-        p.openInventory(new TargetMenu("La lettre parle de…", others, target -> {
+        if (others.stream().anyMatch(o -> !gp.known().contains(o.uuid()))) {
+            others.removeIf(o -> gp.known().contains(o.uuid())); // ceux dont il connaît déjà le rôle
+        }
+        p.openInventory(new TargetMenu(title, others, target -> {
             p.closeInventory();
-            if (!game.running() || !gp.isAlive() || !removeOne(p, Items.LETTRE)) {
+            if (!game.running() || !gp.isAlive() || !removeOne(p, item)) {
                 return;
             }
             Set<Role> roles = new LinkedHashSet<>();
@@ -540,6 +649,14 @@ public class Finds {
             List<Role> spare = new ArrayList<>(List.of(Role.values()));
             Collections.shuffle(spare, game.random());
             decoys.addAll(spare);
+            decoys.remove(target.role());
+            decoys.removeIf(r -> r == gp.role());
+            for (java.util.UUID id : gp.known()) {
+                GamePlayer friend = game.get(id);
+                if (friend != null) {
+                    decoys.removeIf(r -> r == friend.role() && r != Role.MEMBRE && r != Role.COMPLICE); // il sait déjà qui c'est
+                }
+            }
             for (Role role : decoys) {
                 if (roles.size() < 3) {
                     roles.add(role);
@@ -551,10 +668,68 @@ public class Finds {
             }
             Collections.shuffle(names, game.random());
             p.playSound(p.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1f, 0.8f);
-            Msg.send(p, "<gold>La lettre parle de " + target.name() + ".</gold> Son rôle est l'un de ces trois : <yellow>"
+            Msg.send(p, "<gold>" + intro + " " + target.name() + ".</gold> Son rôle est l'un de ces trois : <yellow>"
                     + String.join("</yellow>, <yellow>", names) + "</yellow>.");
-            game.log().add(game.second(), gp.name() + " lit la lettre compromettante sur " + target.name() + " : " + String.join(", ", names) + ".");
+            game.log().add(game.second(), gp.name() + " " + logged + " " + target.name() + " : " + String.join(", ", names) + ".");
         }).getInventory());
+    }
+
+    // ------------------------------------------------------------------
+    // Les indices du Marchand
+    // ------------------------------------------------------------------
+
+    /** Où se trouve encore cette trouvaille, ou null si quelqu'un l'a. */
+    public Location hidden(Kind kind) {
+        for (Find f : finds) {
+            if (f.kind() == kind) {
+                return f.at();
+            }
+        }
+        return null;
+    }
+
+    /** « dans le salon, côté nord » ou « dehors, à une vingtaine de pas au nord-est du bar ». */
+    public String describe(Location at) {
+        Passage passage = game.arena().passageAt(at);
+        if (passage != null) {
+            return "sous terre, dans un passage secret";
+        }
+        Room best = game.arena().roomAt(at);
+        boolean inside = best != null;
+        double bestDistance = Double.MAX_VALUE;
+        for (Room room : Room.values()) {
+            Cuboid c = game.arena().cuboid(room);
+            if (!inside && c != null && at.getWorld().getName().equals(c.world())) {
+                double d = c.floorCenter(at.getWorld()).distanceSquared(at);
+                if (d < bestDistance) {
+                    bestDistance = d;
+                    best = room;
+                }
+            }
+        }
+        if (best == null) {
+            return "quelque part dans le domaine";
+        }
+        Location center = game.arena().cuboid(best).floorCenter(at.getWorld());
+        double dx = at.getX() - center.getX();
+        double dz = at.getZ() - center.getZ();
+        double distance = Math.sqrt(dx * dx + dz * dz);
+        String[] names = {"nord", "nord-est", "est", "sud-est", "sud", "sud-ouest", "ouest", "nord-ouest"};
+        String side = names[Math.floorMod(Math.round(Math.toDegrees(Math.atan2(dx, -dz)) / 45), 8)];
+        String place = best == Room.VIGNOBLE ? "la cabane des vignes" : best.displayName();
+        if (inside) {
+            return "dans " + place + (distance < 2 ? ", au milieu" : ", côté " + side);
+        }
+        long ew = 5 * Math.round(Math.abs(dx) / 5);
+        long ns = 5 * Math.round(Math.abs(dz) / 5);
+        List<String> steps = new ArrayList<>();
+        if (ns > 0) {
+            steps.add(ns + " pas vers le " + (dz < 0 ? "nord" : "sud"));
+        }
+        if (ew > 0) {
+            steps.add(ew + " pas vers l'" + (dx > 0 ? "est" : "ouest"));
+        }
+        return steps.isEmpty() ? "tout près de : " + place : "en partant de " + place + ", à environ " + String.join(" et ", steps);
     }
 
     // ------------------------------------------------------------------
@@ -593,7 +768,7 @@ public class Finds {
         digSpot = null;
         removeOne(p, Items.CARTE);
         removeOne(p, Items.PELLE);
-        p.getInventory().addItem(Items.create(Items.CLE_COFFRE));
+        Items.give(p, Items.create(Items.CLE_COFFRE));
         p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 1.2f);
         Msg.send(p, "<gold>Tu déterres une petite clé rouillée !</gold> <gray>" + usage(Kind.CLE));
         game.broadcast("<gold>Quelqu'un vient de déterrer la clé du coffre de la cave…");
@@ -611,26 +786,9 @@ public class Finds {
         remove(f);
         p.getWorld().playSound(f.at(), Sound.BLOCK_CHEST_OPEN, 1f, 0.9f);
         p.getWorld().spawnParticle(Particle.HAPPY_VILLAGER, f.at().clone().add(0, 0.8, 0), 20, 0.4, 0.4, 0.4, 0);
-        String name;
-        String effect;
-        switch (game.random().nextInt(3)) {
-            case 0 -> {
-                name = "le médaillon de la Madone";
-                effect = "Il te sauvera de ta prochaine mort, quelle qu'elle soit (une fois).";
-                gp.medallion(true);
-                p.getInventory().addItem(Items.create(Items.MEDAILLON));
-            }
-            case 1 -> {
-                name = "un pistolet à silencieux";
-                effect = usage(Kind.SILENCIEUX);
-                p.getInventory().addItem(Items.create(Items.SILENCIEUX));
-            }
-            default -> {
-                name = "une fiole de résurrection";
-                effect = usage(Kind.FIOLE);
-                p.getInventory().addItem(Items.create(Items.FIOLE));
-            }
-        }
+        String name = "un pistolet à silencieux";
+        String effect = usage(Kind.SILENCIEUX);
+        Items.give(p, Items.create(Items.SILENCIEUX));
         p.showTitle(Title.title(Msg.mm("<gold>Le trésor !"), Msg.mm("<yellow>" + Game.capitalize(name))));
         Msg.send(p, "<gold>Dans le coffre : " + name + ".</gold> <gray>" + effect);
         game.broadcast("<gold>Le vieux coffre de la cave a été ouvert…");
@@ -747,23 +905,43 @@ public class Finds {
         return gp.isAlive() && gp.player() != null && game.arena().roomAt(game.where(gp)) == Room.HALL;
     }
 
-    /** Clic droit, sans objet de rôle en main, sur un invité : lui donner de l'or (seulement dans le hall). */
+    /** Les deux invités sont dans le hall : ils peuvent s'échanger de l'or et des objets. */
+    public boolean canTrade(GamePlayer gp, GamePlayer target) {
+        return canTrade(gp) && canTrade(target);
+    }
+
+    /** Ce que ce joueur peut donner : ses objets qui ne sont pas liés à son rôle. */
+    private List<ItemStack> giveableItems(GamePlayer gp) {
+        List<ItemStack> out = new ArrayList<>();
+        for (ItemStack stack : gp.player().getInventory().getContents()) {
+            String id = Items.idOf(stack);
+            if (Items.giveable(id) && !(gp.role() == Role.VEILLEUR && Items.LAMPE_TORCHE.equals(id))
+                    && out.stream().noneMatch(o -> o.isSimilar(stack))) {
+                out.add(stack.asOne());
+            }
+        }
+        return out;
+    }
+
+    /** Clic droit, sans objet de rôle en main, sur un invité : lui donner de l'or ou un objet (seulement dans le hall). */
     public void openGoldMenu(GamePlayer gp, GamePlayer target) {
         Player p = gp.player();
-        if (!game.merchant().enabled() || !target.isAlive()) {
+        if (!target.isAlive()) {
             return;
         }
-        if (!canTrade(gp) || !canTrade(target)) {
-            p.sendActionBar(Msg.mm("<gray>L'or ne s'échange que dans le hall d'entrée."));
+        if (!canTrade(gp, target)) {
+            p.sendActionBar(Msg.mm("<gray>L'or et les objets ne s'échangent que dans le hall d'entrée."));
             return;
         }
-        if (gp.gold() <= 0) {
-            p.sendActionBar(Msg.mm("<gray>Tu n'as pas d'or à donner."));
+        List<ItemStack> items = giveableItems(gp);
+        int gold = game.merchant().enabled() ? gp.gold() : 0;
+        if (gold <= 0 && items.isEmpty()) {
+            p.sendActionBar(Msg.mm("<gray>Tu n'as rien à donner."));
             return;
         }
-        p.openInventory(new GoldMenu(gp, target, amount -> {
+        p.openInventory(new GoldMenu(target, gold, items, amount -> {
             p.closeInventory();
-            if (!game.running() || !canTrade(gp) || !canTrade(target)) {
+            if (!game.running() || !canTrade(gp, target)) {
                 Msg.send(p, "<red>L'or ne s'échange que dans le hall d'entrée.");
                 return;
             }
@@ -778,6 +956,43 @@ public class Finds {
             p.playSound(p.getLocation(), Sound.BLOCK_CHAIN_PLACE, 0.6f, 1.6f);
             target.player().playSound(target.player().getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.6f, 1.4f);
             game.log().add(game.second(), gp.name() + " donne " + amount + " or à " + target.name() + ".");
+        }, item -> {
+            p.closeInventory();
+            giveItem(gp, target, item);
         }).getInventory());
+    }
+
+    private void giveItem(GamePlayer gp, GamePlayer target, ItemStack item) {
+        Player p = gp.player();
+        Player t = target.player();
+        if (p == null || t == null || !game.running() || !canTrade(gp, target)) {
+            if (p != null) {
+                Msg.send(p, "<red>Les objets ne s'échangent que dans le hall d'entrée.");
+            }
+            return;
+        }
+        if (!p.getInventory().containsAtLeast(item, 1)) {
+            return;
+        }
+        if (t.getInventory().firstEmpty() < 0) {
+            Msg.send(p, "<red>" + target.name() + " a les poches pleines.");
+            return;
+        }
+        p.getInventory().removeItem(item.clone());
+        Items.give(t, item.clone());
+        String id = Items.idOf(item);
+        if (Items.MEDAILLON.equals(id)) {
+            gp.medallion(false);
+            target.medallion(true);
+        } else if (Items.CLE_ANCIENNE.equals(id)) {
+            gp.hasAncientKey(false);
+            target.hasAncientKey(true);
+        }
+        String name = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(item.getItemMeta().displayName());
+        Msg.send(p, "<gold>Tu donnes à " + target.name() + " :</gold> <white>" + name);
+        Msg.send(t, "<gold>" + gp.name() + " te donne :</gold> <white>" + name);
+        p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.6f, 0.8f);
+        t.playSound(t.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.8f, 1.1f);
+        game.log().add(game.second(), gp.name() + " donne un objet à " + target.name() + " : " + name + ".");
     }
 }

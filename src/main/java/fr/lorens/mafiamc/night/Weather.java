@@ -96,6 +96,7 @@ public class Weather {
     public void start() {
         kind = null;
         flashUntil = 0;
+        places.clear();
         Location welcome = game.arena().point("accueil");
         world = welcome == null ? null : welcome.getWorld();
         if (world == null || !cfg().getBoolean("active", true)) {
@@ -201,12 +202,44 @@ public class Weather {
     public static boolean outside(Player p) {
         Location at = p.getLocation();
         // Les feuilles ne comptent pas : sinon la vue clignote en marchant sous les arbres et dans les vignes.
-        return at.getBlockY() > at.getWorld().getHighestBlockYAt(at, org.bukkit.HeightMap.MOTION_BLOCKING_NO_LEAVES);
+        // Les colonnes voisines comptent aussi, sinon on passe « à l'intérieur » en frôlant un piquet de vigne.
+        // Hauteur exacte des pieds : sur un chemin ou une dalle, ils sont dans le bloc du sol.
+        for (int[] d : new int[][]{{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+            int top = at.getWorld().getHighestBlockYAt(at.getBlockX() + d[0], at.getBlockZ() + d[1], org.bukkit.HeightMap.MOTION_BLOCKING_NO_LEAVES);
+            if (at.getY() > top + 0.4) {
+                return true;
+            }
+        }
+        return false;
     }
+
+    /** Comme {@link #outside}, mais il faut 3 s de suite du même avis pour changer : la vue ne clignote pas. */
+    private boolean steadyOutside(Player p) {
+        boolean now = outside(p);
+        int second = game.second();
+        Place place = places.get(p.getUniqueId());
+        if (place == null) {
+            places.put(p.getUniqueId(), new Place(now, second));
+            return now;
+        }
+        if (now == place.outside()) {
+            places.put(p.getUniqueId(), new Place(now, second));
+        } else if (second - place.since() >= 3) {
+            places.put(p.getUniqueId(), new Place(now, second));
+            return now;
+        }
+        return place.outside();
+    }
+
+    /** Dehors ou dedans, et la dernière seconde où c'était vrai. */
+    private record Place(boolean outside, int since) {
+    }
+
+    private final java.util.Map<java.util.UUID, Place> places = new java.util.HashMap<>();
 
     /** Ce que la météo fait à la vue de ce joueur (appelé par la nuit chaque seconde). */
     public Vision vision(Player p) {
-        if (kind == null || p == null || !outside(p)) {
+        if (kind == null || p == null || !steadyOutside(p)) {
             return Vision.NORMAL;
         }
         // Par défaut, l'Obscurité reste toute la soirée : ni la lune ni les éclairs ne l'enlèvent.

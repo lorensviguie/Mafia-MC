@@ -33,6 +33,8 @@ public class VineyardRevolver {
     private final Game game;
     private Interaction hitbox;
     private ItemDisplay display;
+    /** Où il est caché, jusqu'à ce que quelqu'un le trouve. */
+    private Location spot;
 
     VineyardRevolver(Game game) {
         this.game = game;
@@ -45,7 +47,7 @@ public class VineyardRevolver {
 
     /** Où est caché le revolver, ou null (pas encore caché, ou déjà trouvé). */
     public Location location() {
-        return hitbox == null ? null : hitbox.getLocation();
+        return spot;
     }
 
     public boolean is(Entity entity) {
@@ -59,7 +61,31 @@ public class VineyardRevolver {
         if (at == null) {
             return;
         }
+        spot = at.clone();
+        spawn(at);
+        for (GamePlayer gp : game.players()) {
+            Player p = gp.player();
+            if (p != null) {
+                p.showTitle(Title.title(Msg.mm("<gold>Un revolver dans les vignes"), Msg.mm("<gray>Le premier qui le trouve le garde")));
+            }
+        }
+        game.playAll(Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 0.7f);
+        game.broadcast("<gold>Un revolver est caché au pied d'un cep, dans les vignes du bas,</gold> autour de la cabane de vendange. "
+                + "<gray>Une seule balle : le premier qui le trouve le garde. Il reste là jusqu'à la fin ; le Marchand vend un indice.");
+        game.log().add(game.second(), "Un revolver est caché dans les vignes.");
+    }
+
+    /** Chaque seconde : tant que personne ne l'a trouvé, le revolver reste à sa place quoi qu'il arrive. */
+    void secondTick() {
+        if (spot != null && (hitbox == null || !hitbox.isValid() || display == null || !display.isValid())) {
+            removeEntities();
+            spawn(spot);
+        }
+    }
+
+    private void spawn(Location at) {
         // Le chunk reste chargé (ticket) : sinon ces entités disparaîtraient quand personne n'est dans les vignes.
+        at.getChunk().addPluginChunkTicket(game.plugin());
         hitbox = at.getWorld().spawn(at, Interaction.class, i -> {
             i.setInteractionWidth(1.2f);
             i.setInteractionHeight(0.8f);
@@ -71,26 +97,15 @@ public class VineyardRevolver {
             d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.GROUND);
             d.setPersistent(false);
         });
-        at.getChunk().addPluginChunkTicket(game.plugin());
-        for (GamePlayer gp : game.players()) {
-            Player p = gp.player();
-            if (p != null) {
-                p.showTitle(Title.title(Msg.mm("<gold>Un revolver dans les vignes"), Msg.mm("<gray>Le premier qui le trouve le garde")));
-            }
-        }
-        game.playAll(Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 0.7f);
-        game.broadcast("<gold>Un revolver est caché au pied d'un cep, dans les vignes du bas,</gold> autour de la cabane de vendange. "
-                + "<gray>Une seule balle : le premier qui le trouve le garde.");
-        game.log().add(game.second(), "Un revolver est caché dans les vignes.");
     }
 
     public void pickUp(GamePlayer gp) {
         Player p = gp.player();
-        if (p == null || hitbox == null) {
+        if (p == null || spot == null) {
             return;
         }
         clear();
-        p.getInventory().addItem(Items.create(Items.REVOLVER));
+        Items.give(p, Items.create(Items.REVOLVER));
         p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_IRON, 1f, 0.8f);
         Msg.send(p, "<gold>Tu as trouvé le revolver !</gold> <gray>Une seule balle : clic droit sur un joueur proche et en vue.");
         game.broadcast("<dark_red>Quelqu'un a trouvé le revolver des vignes…");
@@ -98,9 +113,16 @@ public class VineyardRevolver {
     }
 
     void clear() {
-        if (hitbox != null) {
-            hitbox.getLocation().getChunk().removePluginChunkTicket(game.plugin());
+        if (spot != null) {
+            spot.getChunk().removePluginChunkTicket(game.plugin());
             game.finds().keepChunks();
+            spot = null;
+        }
+        removeEntities();
+    }
+
+    private void removeEntities() {
+        if (hitbox != null) {
             hitbox.remove();
             hitbox = null;
         }

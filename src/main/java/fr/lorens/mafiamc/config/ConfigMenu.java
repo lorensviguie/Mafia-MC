@@ -93,6 +93,7 @@ public class ConfigMenu implements InventoryHolder {
         ICONS.put(Role.PAPARAZZI, Material.SPYGLASS);
         ICONS.put(Role.AMANT, Material.POPPY);
         ICONS.put(Role.USURPATEUR, Material.NAME_TAG);
+        ICONS.put(Role.TAUPE, Material.ECHO_SHARD);
         ICONS.put(Role.PICKPOCKET, Material.RABBIT_HIDE);
         ICONS.put(Role.LEGISTE, Material.BRUSH);
         ICONS.put(Role.BRIGADIER, Material.CHAIN);

@@ -90,10 +90,13 @@ trouvailles:
   # Pièces d'or cachées près des cachettes de lampes (coins où les missions ne mènent pas), et or gagné par pièce.
   pieces-or: 10
   or-par-piece: 2
+  # L'or, la lettre, la pelle et la carte sont cachés n'importe où dans le domaine : chance (en %) que ce soit dans une pièce
+  # plutôt que dehors, dans un couloir ou dans une salle de décor.
+  dans-les-pieces: 60
   # Une lettre par soirée : on choisit un invité et on obtient 3 rôles, dont le sien.
   lettre: true
   # Chasse au trésor : une pelle et une carte à trouver, une clé à déterrer dans les vignes, un coffre dans la cave
-  # (médaillon de la Madone, pistolet à silencieux ou fiole de résurrection, au hasard).
+  # (toujours un pistolet à silencieux, une seule balle).
   # Pour imposer la place du coffre : /mafia admin point coffre-tresor
   tresor: true
   coups-de-pelle: 5
@@ -125,6 +128,14 @@ missions:
   temps-sur-place: 3
   # Chance de trouver la clé ancienne en réussissant une mission (si personne ne l'a).
   chance-cle-ancienne: 0.10
+  # Mission à deux, une fois par soirée : des duos au hasard (un trio si on est impair) se retrouvent dans une pièce.
+  # Validée quand tous y ont passé "ensemble" secondes en même temps. Sinon, seuls les absents ont un avertissement.
+  duo:
+    active: true
+    seconde: 510
+    duree: 120
+    ensemble: 10
+    or: 3
   # Missions solo tirées au hasard. "piece" = clé de pièce (voir rassemblements).
   liste:
     - {texte: "Prendre l'air sur la terrasse", piece: terrasse}
@@ -203,7 +214,20 @@ actions:
   # Distance max (blocs) pour interagir avec un point (coffre, code, registre, porte de passage).
   rayon-interaction: 2.5
 
+# Chat écrit pendant la soirée.
+chat:
+  # Les invités vivants ne peuvent plus s'écrire (les fantômes parlent entre eux).
+  coupe: true
+  # Chat secret des Traîtres, sans pseudo. L'Agent infiltré et la Taupe y lisent et y écrivent aussi.
+  traitres: true
+
+# Un plan du domaine dans l'inventaire de chaque invité.
+plan-du-domaine: true
+
 roles:
+  parrain:
+    # Exposés par soirée : un à chaque event obligatoire où il est présent (3 rôles possibles pour un invité). 0 = aucun.
+    exposes: 2
   femme:
     fenetre-debut: 180
     fenetre-fin: 660
@@ -277,6 +301,7 @@ composition:
     legiste: 0
     brigadier: 0
     pickpocket: 0
+    taupe: 0
 
 # La soirée se passe de nuit.
 nuit:
@@ -324,6 +349,12 @@ marchand:
     pot-de-vin: {prix: 3, max: 1, stock: 0}
     passe-cave: {prix: 2, max: 1, stock: 0}
     telephone: {prix: 5, max: 1, stock: 1}
+    # Cloche d'alarme : téléporte tous les invités dans le hall, une fois.
+    cloche: {prix: 15, max: 1, stock: 0}
+    # Indices : où chercher le revolver des vignes, la pelle et la carte au trésor, tant que personne ne les a.
+    indice-revolver: {prix: 3, max: 1, stock: 0}
+    indice-pelle: {prix: 10, max: 1, stock: 0}
+    indice-carte: {prix: 10, max: 1, stock: 0}
   revolver:
     # Qui peut acheter le revolver : tous, traitres-police (pas la Mafia ni les neutres) ou tueurs (rôles qui tuent déjà).
     acheteurs: tous
@@ -339,6 +370,21 @@ marchand:
     temps-pour-ecrire: 30
     longueur-max: 120
 
+# Cocktails et cigares, offerts sur les alambics (clic droit) : tant de cocktails et tant de cigares par invité et par soirée.
+bar:
+  actif: true
+  max-par-personne: 2
+
+# Le casino clandestin, à droite du hall du manoir. Au-delà de gain-max or gagnés, la maison ne joue plus avec le joueur.
+casino:
+  actif: true
+  gain-max: 10
+
+# Les énigmes des passages secrets. memoire : nombre de couleurs à retenir pour l'énigme des contrebandiers.
+enigmes:
+  actives: true
+  memoire: 6
+
 # Réponses par défaut aux questions ouvertes du game design.
 regles:
   # Q1 : la Mafia doit-elle aussi tuer tous les Traîtres pour gagner ?
@@ -348,11 +394,12 @@ regles:
   police-perd-si-mauvaise-arrestation: true
   # Q3 : les morts et les arrêtés deviennent des fantômes spectateurs, qui ne parlent qu'entre eux.
   fantomes-spectateurs: true
+  # Les fantômes voient les vivants en surbrillance.
+  fantomes-voient-vivants: true
   # Annoncer les morts à tout le monde (nom et pièce, sans la cause).
   annoncer-les-morts: true
-  # La mort n'est annoncée que quand un invité (pas le tueur) voit le corps, à cette distance max (blocs ; 3 pendant la coupure).
+  # La mort n'est annoncée que quand un invité (pas le tueur) fait un clic droit sur le corps.
   cadavre-a-decouvrir: true
-  distance-decouverte: 8
   # La soirée s'arrête dès que le Parrain meurt.
   fin-si-parrain-meurt: true
   # Le Cambrioleur doit être au hall d'entrée à la fin pour "repartir" avec le butin.
@@ -422,12 +469,12 @@ vocal:
 
 # Ambiance de la soirée (musiques et bruits du resource pack, particules, orage).
 ambiance:
-  # Musiques (lounge à l'apéritif, valse au dîner, tension au départ et pendant la coupure) et sons des events.
+  # Musiques (elles changent à chaque plat ; silence dans les pièces qui ont leur ambiance) et sons des events.
   sons: true
   # Volumes de 0 à 1. La musique passe par la catégorie « Juke-box/Blocs musicaux » des options du joueur,
   # le fond des pièces par « Ambiance/Environnement ».
   volume-musique: 0.5
-  volume-ambiance: 0.6
+  volume-pieces: 1.0
   # Lucioles dehors, fumée de cigare, vapeur en cuisine, gouttes dans la cave, sang, étincelles.
   particules: true
   # Un orage éclate au service du dessert (pluie, éclairs au loin, sans dégâts).

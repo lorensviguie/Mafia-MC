@@ -14,6 +14,7 @@ import fr.lorens.mafiamc.model.Room;
 import fr.lorens.mafiamc.pack.Glyphs;
 import fr.lorens.mafiamc.util.Msg;
 import io.papermc.paper.scoreboard.numbers.NumberFormat;
+import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
@@ -66,6 +67,8 @@ public class Hud {
     }
 
     private final List<Door> doors = new ArrayList<>();
+    /** La barre de mission de chaque joueur, sous celle de la soirée. */
+    private final Map<UUID, BossBar> missionBars = new HashMap<>();
 
     public Hud(Game game) {
         this.game = game;
@@ -111,6 +114,13 @@ public class Hud {
         labels.clear();
         labelPassages.clear();
         labelsShown.clear();
+        for (Map.Entry<UUID, BossBar> e : missionBars.entrySet()) {
+            Player p = Bukkit.getPlayer(e.getKey());
+            if (p != null) {
+                p.hideBossBar(e.getValue());
+            }
+        }
+        missionBars.clear();
         for (UUID uuid : boards.keySet()) {
             Player p = Bukkit.getPlayer(uuid);
             if (p != null) {
@@ -151,6 +161,7 @@ public class Hud {
                 continue;
             }
             updateBoard(gp, p);
+            updateMissionBar(gp, p);
             StringBuilder open = new StringBuilder();
             if (gp.isAlive()) {
                 for (Passage passage : arena().passages().values()) {
@@ -172,6 +183,49 @@ public class Hud {
                 }
             }
         }
+    }
+
+    /** Quoi faire, où, et combien de temps il reste (les events obligatoires sont déjà sur la barre du haut). */
+    private void updateMissionBar(GamePlayer gp, Player p) {
+        int now = game.second();
+        Mission m = gp.mission();
+        boolean active = m != null && !m.done();
+        String text = null;
+        float progress = 1f;
+        BossBar.Color color = BossBar.Color.WHITE;
+        if (gp.isAlive() && !game.prison().jailed(gp)) {
+            if (active && !m.gathering()) {
+                int left = Math.max(0, m.deadline() - now);
+                color = left <= 30 ? BossBar.Color.RED : BossBar.Color.YELLOW;
+                progress = left / (float) Math.max(1, Math.max(left, game.t("missions.duree")));
+                text = "<yellow>" + m.label() + "</yellow> <gray>→</gray> <white>" + m.room().displayName()
+                        + "</white> <gray>• reste <white>" + Msg.time(left);
+            } else if (active) {
+                text = null;
+            } else if (game.activeGathering() != null && m != null && m.gathering()) {
+                color = BossBar.Color.GREEN;
+                text = "<green>✔ Présence notée</green> <gray>: tu es libre";
+            } else if (game.nextMissionAt() > 0) {
+                int wait = game.nextMissionAt() - now;
+                progress = Math.min(1f, wait / (float) Math.max(1, game.t("missions.intervalle")));
+                text = "<gray>Pas de mission • la prochaine dans <white>" + Msg.time(wait);
+            }
+        }
+        BossBar bar = missionBars.get(gp.uuid());
+        if (text == null) {
+            if (bar != null) {
+                p.hideBossBar(bar);
+            }
+            return;
+        }
+        if (bar == null) {
+            bar = BossBar.bossBar(Component.empty(), 1f, color, BossBar.Overlay.PROGRESS);
+            missionBars.put(gp.uuid(), bar);
+        }
+        bar.name(Msg.mm(text));
+        bar.progress(Math.max(0f, Math.min(1f, progress)));
+        bar.color(color);
+        p.showBossBar(bar);
     }
 
     // ------------------------------------------------------------------
@@ -247,6 +301,7 @@ public class Hud {
         if (gp.role() == Role.SOLDAT && game.prison().enabled() && game.prison().gate() != null) {
             points.add(game.prison().gate());
         }
+        points.addAll(game.riddles().points(gp));
         points.addAll(game.finds().sparkles(gp, gp.player().getLocation()));
         Location revolver = game.vineyardRevolver().location();
         if (revolver != null && arena().near(gp.player().getLocation(), revolver, 6)) {
@@ -294,9 +349,21 @@ public class Hud {
                     ? "<gold>Clic droit avec le pistolet</gold> <white>: couper le courant (reste seul " + game.t("actions.canalisation") + " s)"
                     : "<red>Tu n'es pas seul dans la cave</red> <gray>: impossible de couper le courant";
         }
+        if (game.freshBodyNear(gp, here)) {
+            return "<dark_red>Un corps…</dark_red> <white>clic droit dessus pour donner l'alerte";
+        }
         String find = game.finds().hint(gp, here);
         if (find != null) {
             return find;
+        }
+        String riddle = game.riddles().hint(gp, here);
+        String fun = riddle != null ? riddle : game.casino().hint(here);
+        if (fun != null) {
+            return fun;
+        }
+        org.bukkit.block.Block looked = gp.player().getTargetBlockExact(4);
+        if (looked != null && looked.getType() == org.bukkit.Material.BREWING_STAND && game.cfg().getBoolean("bar.actif", true)) {
+            return "<gold>Clic droit</gold> <white>: commander un cocktail ou un cigare";
         }
         if (arena().near(here, game.vineyardRevolver().location(), 3)) {
             return "<gold>Quelque chose brille au pied de la vigne…</gold> <white>clic droit";
@@ -347,7 +414,11 @@ public class Hud {
         int left = Math.max(0, m.deadline() - now);
         String color = m.gathering() ? "red" : "yellow";
         String prefix = m.gathering() ? "⚠ " : "";
-        if (!m.carMission() && arena().roomAt(here) == m.room()) {
+        String duo = m.duo() ? game.duoMissions().hint(gp) : null;
+        if (duo != null) {
+            return duo;
+        }
+        if (!m.carMission() && !m.duo() && arena().roomAt(here) == m.room()) {
             int stay = Math.max(0, game.t("missions.temps-sur-place") - m.secondsInRoom());
             return "<green>✔ Tu y es</green> <white>: " + m.label() + " <gray>(reste encore " + stay + " s)";
         }
@@ -463,7 +534,7 @@ public class Hud {
         int end = game.t("deroule.fin");
         String c = gp.camp().colorTag();
         l.add("<white>" + Glyphs.camp(gp.camp()) + "</white><gray>Rôle : <" + c + ">" + Game.capitalize(gp.role().displayName()));
-        l.add("<white>" + Glyphs.clock() + "</white><gray>" + game.course().displayName() + " <dark_gray>•</dark_gray> <white>" + Msg.time(Math.max(0, end - now)));
+        l.add("<white>" + Glyphs.clock() + "</white><gray>" + game.course().displayName() + " <dark_gray>•</dark_gray> <white>" + Msg.time(now) + " <gray>/ " + Msg.time(end));
         l.add(" ");
         if (!gp.isAlive()) {
             l.add("<dark_gray>Tu es un fantôme.");
@@ -526,6 +597,8 @@ public class Hud {
 
     private String powerLine(GamePlayer gp) {
         return switch (gp.role()) {
+            case PARRAIN -> Finds.carried(gp, fr.lorens.mafiamc.util.Items.EXPOSE) ? "<green>Exposé : prêt <gray>(clic droit)"
+                    : gp.exposes() < game.t("roles.parrain.exposes") ? "<gray>Exposé : au prochain event" : "<gray>Exposés : utilisés";
             case FEMME -> window(gp, "roles.femme", "bar");
             case CUISINIER -> window(gp, "roles.cuisinier", "cuisine");
             case NEVEU -> game.blackout() && gp.powerUsed() ? "<red>Courant coupé : tire !"

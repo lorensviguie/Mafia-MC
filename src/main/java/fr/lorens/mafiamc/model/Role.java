@@ -2,7 +2,7 @@ package fr.lorens.mafiamc.model;
 
 public enum Role {
     PARRAIN(Camp.MAFIA, "le Parrain",
-            "Reste en vie et libre jusqu'au départ de la soirée. Tu connais ta Femme."),
+            "Reste en vie et libre jusqu'au départ de la soirée. Tu connais ta Femme. En venant aux events obligatoires, tu gagnes des exposés : 3 rôles possibles pour un invité."),
     FEMME(Camp.MAFIA, "la Femme du Parrain",
             "Tu connais le Parrain. Au bar, pendant l'entrée ou le plat, empoisonne le verre d'un invité (Toast à la famille)."),
     CONSIGLIERE(Camp.MAFIA, "le Consigliere",
@@ -21,6 +21,8 @@ public enum Role {
             "Tu n'as pas de pouvoir. Ouvre l'œil, protège le Parrain et démasque les Traîtres."),
     USURPATEUR(Camp.MAFIA, "l'Usurpateur",
             "Une fois, fais un clic droit sur un cadavre avec ton masque : tu apprends le rôle du mort. Le Marchand peut recharger ton masque."),
+    TAUPE(Camp.MAFIA, "la Taupe",
+            "Tu lis le chat secret des Traîtres et tu peux y écrire : les messages sont sans pseudo, ils te prendront pour l'un des leurs."),
     COMPTABLE(Camp.TRAITRES, "le Comptable",
             "Tu connais les autres Traîtres et les passages secrets. Aide-les à tuer le Parrain."),
     NEVEU(Camp.TRAITRES, "le Neveu",
@@ -34,7 +36,7 @@ public enum Role {
     COMPLICE(Camp.TRAITRES, "un Complice",
             "Tu n'as pas de pouvoir de mort. Trouve le Parrain et guide les autres Traîtres."),
     AGENT(Camp.POLICE, "l'Agent infiltré",
-            "Tu connais les passages secrets. Au dessert, depuis le téléphone du bureau, lance une descente de police et arrête un invité. Une seule fois."),
+            "Tu connais les passages secrets et tu lis le chat secret des Traîtres. Au dessert, depuis le téléphone du bureau, lance une descente de police et arrête un invité. Une seule fois."),
     INSPECTEUR(Camp.POLICE, "l'Inspecteur",
             "Téléphone au commissariat (bureau, seul) pour découvrir qui est l'Agent infiltré, puis envoie-lui tes soupçons avec /mafia indic."),
     LEGISTE(Camp.POLICE, "le Légiste",

@@ -63,6 +63,9 @@ public class GamePlayer {
     private boolean bottle;
     private int nextSteal;
 
+    // Parrain : exposés déjà gagnés
+    private int exposes;
+
     public GamePlayer(UUID uuid, String name, Role role) {
         this.uuid = uuid;
         this.name = name;
@@ -148,4 +151,6 @@ public class GamePlayer {
     /** Pickpocket : seconde à partir de laquelle il peut de nouveau voler. */
     public int nextSteal() { return nextSteal; }
     public void nextSteal(int v) { this.nextSteal = v; }
+    public int exposes() { return exposes; }
+    public void addExpose() { exposes++; }
 }

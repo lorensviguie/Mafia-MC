@@ -6,5 +6,13 @@
    "max_inclusive": 99
   },
   "description": "Le Repas de la Mafia : décor, cadavres et interface"
+ },
+ "overlays": {
+  "entries": [
+   {
+    "formats": 46,
+    "directory": "sans-pulsation"
+   }
+  ]
  }
 }

@@ -135,7 +135,8 @@ public final class Voxels {
                 "short_grass", "tall_grass", "fern", "bush", "vine", "campfire", "_bed", "lectern", "cauldron",
                 "anvil", "brewing_stand", "hopper", "grindstone", "bell", "head", "skull", "cobweb", "tripwire",
                 "pressure_plate", "azalea", "dirt_path", "farmland", "snow", "vault", "chest", "end_rod", "rod", "leaves",
-                "glass", "dripleaf", "lily", "frame"};
+                "glass", "dripleaf", "lily", "frame", "poppy", "daisy", "cornflower", "bluet", "allium", "tulip", "peony",
+                "lilac", "blossom", "cluster"};
         for (String p : partial) {
             if (b.contains(p)) {
                 return false;

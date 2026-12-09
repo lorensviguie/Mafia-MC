@@ -5,6 +5,7 @@ import fr.lorens.mafiamc.util.Msg;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.block.Block;
 import org.bukkit.block.data.BlockData;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Entity;
@@ -127,6 +128,64 @@ public final class VillaBuilder {
                 }
             }
         }.runTaskTimer(plugin, 1L, 1L);
+    }
+
+    /** Repose seulement les blocs des zones retouchées du plan, sans toucher au reste du domaine ni à arena.yml. Renvoie un message. */
+    public String repair() {
+        Location origin = busy ? null : originFromArena();
+        if (origin == null) {
+            return busy ? "<red>Une villa est en construction." : "<red>Aucune villa enregistrée dans arena.yml.";
+        }
+        VillaPlan plan = VillaPlan.create();
+        Voxels v = plan.voxels();
+        BlockData[] palette = resolve(plugin, v.palette());
+        World world = origin.getWorld();
+        int changed = 0;
+        for (int[] r : VillaPlan.REPAIRS) {
+            for (int y = r[1]; y <= r[4]; y++) {
+                for (int z = r[2]; z <= r[5]; z++) {
+                    for (int x = r[0]; x <= r[3]; x++) {
+                        int i = (x - v.minX) + v.sizeX * ((z - v.minZ) + v.sizeZ * (y - v.minY));
+                        Block b = world.getBlockAt(origin.getBlockX() + x, origin.getBlockY() + y, origin.getBlockZ() + z);
+                        if (!b.getBlockData().equals(palette[v.raw(i)])) {
+                            b.setBlockData(palette[v.raw(i)], false);
+                            changed++;
+                        }
+                    }
+                }
+            }
+        }
+        // L'habillage : tout ce qui change entre le plan nu et le plan habillé
+        Voxels bare = VillaPlan.create(false).voxels();
+        for (int i = 0; i < v.volume(); i++) {
+            if (bare.palette().get(bare.raw(i)).equals(v.palette().get(v.raw(i)))) {
+                continue;
+            }
+            Block b = world.getBlockAt(origin.getBlockX() + v.minX + i % v.sizeX, origin.getBlockY() + v.minY + i / (v.sizeX * v.sizeZ),
+                    origin.getBlockZ() + v.minZ + (i / v.sizeX) % v.sizeZ);
+            if (!b.getBlockData().equals(palette[v.raw(i)])) {
+                b.setBlockData(palette[v.raw(i)], false);
+                changed++;
+            }
+        }
+        // Fleurs, haies et vigne vierge : seulement là où il n'y a rien
+        for (VillaPlan.Extra e : plan.extras) {
+            Block b = world.getBlockAt(origin.getBlockX() + e.x(), origin.getBlockY() + e.y(), origin.getBlockZ() + e.z());
+            if (b.getType().isAir()) {
+                int i = (e.x() - v.minX) + v.sizeX * ((e.z() - v.minZ) + v.sizeZ * (e.y() - v.minY));
+                if (!palette[v.raw(i)].getMaterial().isAir()) {
+                    b.setBlockData(palette[v.raw(i)], false);
+                    changed++;
+                }
+            }
+        }
+        // Points de jeu ajoutés depuis la construction (casino, énigmes)
+        for (Map.Entry<String, double[]> e : plan.points.entrySet()) {
+            if (arena.point(e.getKey()) == null && (e.getKey().startsWith("casino-") || e.getKey().startsWith("enigme-"))) {
+                arena.setPoint(e.getKey(), point(world, origin.getBlockX(), origin.getBlockY(), origin.getBlockZ(), e.getValue()));
+            }
+        }
+        return "<green>Villa réparée : " + changed + " blocs changés.";
     }
 
     /**
