@@ -95,7 +95,8 @@ public final class RoleSheet {
                     .append("</b>\n<dark_gray>Elle ne le sait pas. Tu ignores son rôle.\n");
         }
         if (role == Role.CONSIGLIERE) {
-            knows.append("\n<dark_gray>À chaque plat servi, tu découvres un mafieux de plus.");
+            knows.append("\n<dark_gray>À chaque event obligatoire où tu es présent, tu découvres un mafieux de plus (")
+                    .append(game.consigliereMax()).append(" au plus ce soir).");
         }
         if (role == Role.GARDE) {
             List<String> names = new ArrayList<>();

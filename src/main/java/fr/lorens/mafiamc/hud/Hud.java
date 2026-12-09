@@ -611,7 +611,21 @@ public class Hud {
             case PICKPOCKET -> gp.nextSteal() > game.second() ? "<gray>Vol dans <white>" + (gp.nextSteal() - game.second()) + " s" : "<green>Vol : prêt";
             case USURPATEUR -> gp.powerUsed() ? "<gray>Masque : utilisé" : "<green>Masque : prêt <gray>(un cadavre)";
             case INSPECTEUR -> "<gray>Appels : <white>" + gp.calls() + "/2 <gray>(bureau)";
-            case MEDECIN -> gp.powerUsed() ? "<gray>Antidote : donné" : "<green>Antidote : prêt";
+            case MEDECIN -> {
+                GamePlayer protege = gp.protege() == null ? null : game.get(gp.protege());
+                yield gp.powerUsed() ? "<gray>Antidote : épuisé"
+                        : protege == null ? "<green>Antidote : prêt <gray>(bar ou cuisine)" : "<green>Immunisé(e) : <white>" + protege.name();
+            }
+            case FAUSSAIRE -> {
+                GamePlayer fake = game.fakeParrain() == null ? null : game.get(game.fakeParrain());
+                yield fake == null ? "<green>Faux papiers : prêts" : "<gray>Faux Parrain : <white>" + fake.name();
+            }
+            case PORTIER -> {
+                GamePlayer model = gp.model() == null ? null : game.get(gp.model());
+                yield gp.avenged() ? "<green>Vengeance accomplie"
+                        : gp.vengeance() != null ? "<red>Venge " + (model == null ? "ton modèle" : model.name()) + " <gray>(dague)"
+                        : model == null ? "<gray>Liste : premier à un event" : "<gold>Modèle : <white>" + model.name() + " <gray>• liste : premier à un event";
+            }
             case VEILLEUR -> "<gray>Caméras : <white>" + game.cfg().getString("roles.veilleur.piece", "securite");
             case JARDINIER -> gp.kills() >= 1 + gp.bonusUses() ? "<gray>Sécateur : utilisé" : "<green>Sécateur : prêt <gray>(vignes)";
             case PAPARAZZI -> "<gray>Photos : <white>" + gp.photos() + "/" + game.t("roles.paparazzi.photos");

@@ -67,6 +67,9 @@ public class Powers {
             case Items.GANTS -> Msg.send(p, "<gray>Fais un clic droit sur un invité qui te tourne le dos.");
             case Items.LETTRE -> game.finds().readLetter(gp);
             case Items.EXPOSE -> game.finds().readExpose(gp);
+            case Items.FAUX_PAPIERS -> forgeParrain(gp);
+            case Items.LISTE_INVITES -> readGuestList(gp);
+            case Items.DAGUE -> Msg.send(p, "<gray>Approche-toi de l'assassin de ton modèle et fais un clic droit sur lui.");
             case Items.PLAN -> game.manorMap().next(gp);
             case Items.PELLE -> game.finds().dig(gp);
             case Items.CARTE -> Msg.send(p, "<gray>Garde la carte en main : la flèche te mène à la croix, dans les vignes.");
@@ -389,26 +392,121 @@ public class Powers {
         });
     }
 
+    /**
+     * Le Médecin, au bar ou en cuisine (là où l'on empoisonne), immunise un invité contre le poison.
+     * Il peut changer d'invité tant qu'il n'a sauvé personne : le premier sauvetage lui fait perdre son pouvoir.
+     */
     private void antidote(GamePlayer gp) {
+        Player p = gp.player();
         if (gp.role() != Role.MEDECIN) {
             return;
         }
         if (gp.powerUsed()) {
-            Msg.send(gp.player(), "<red>Tu as déjà donné ton antidote.");
+            Msg.send(p, "<red>Tu as déjà sauvé quelqu'un : ton antidote est épuisé.</red> <gray>Le Marchand peut le recharger.");
             return;
         }
-        List<GamePlayer> targets = new ArrayList<>(game.alive()); // il peut se le garder
-        TargetMenu menu = new TargetMenu("Donner l'antidote à…", targets, target -> {
-            gp.player().closeInventory();
-            if (!target.isAlive() || gp.powerUsed()) {
+        Room here = arena().roomAt(p.getLocation());
+        if (here != Room.BAR && here != Room.CUISINE) {
+            Msg.send(p, "<red>Va là où l'on empoisonne :</red> <yellow>" + Room.BAR.displayName() + "</yellow> ou <yellow>"
+                    + Room.CUISINE.displayName() + "</yellow>.");
+            return;
+        }
+        List<GamePlayer> targets = new ArrayList<>(game.alive()); // il peut se protéger lui-même
+        TargetMenu menu = new TargetMenu("Immuniser contre le poison…", targets, target -> {
+            p.closeInventory();
+            if (!target.isAlive() || gp.powerUsed() || !game.running()) {
+                return;
+            }
+            GamePlayer before = gp.protege() == null ? null : game.get(gp.protege());
+            if (before != null && before != target) {
+                before.antidote(false);
+            }
+            gp.protege(target.uuid());
+            target.antidote(true);
+            Msg.send(p, "<green>" + (target == gp ? "Tu es immunisé(e) contre le poison." : target.name() + " est immunisé(e) contre le poison.")
+                    + "</green> <gray>Tu peux changer d'avis tant que personne n'a été sauvé.");
+            game.log().add(game.second(), "Le Médecin (" + gp.name() + ") immunise " + target.name() + " contre le poison.");
+        });
+        p.openInventory(menu.getInventory());
+    }
+
+    /** Le Faussaire fait passer un invité pour le Parrain, une fois. */
+    private void forgeParrain(GamePlayer gp) {
+        Player p = gp.player();
+        if (gp.role() != Role.FAUSSAIRE) {
+            return;
+        }
+        if (gp.powerUsed() || game.fakeParrain() != null) {
+            Msg.send(p, "<red>Les faux papiers sont déjà faits.");
+            return;
+        }
+        GamePlayer parrain = game.byRole(Role.PARRAIN);
+        List<GamePlayer> targets = others(gp);
+        targets.remove(parrain);
+        TargetMenu menu = new TargetMenu("Faire passer pour le Parrain…", targets, target -> {
+            p.closeInventory();
+            if (!target.isAlive() || gp.powerUsed() || !game.running() || !Finds.removeOne(p, Items.FAUX_PAPIERS)) {
                 return;
             }
             gp.powerUsed(true);
-            target.antidote(true);
-            Msg.send(gp.player(), "<green>" + (target == gp ? "Tu gardes l'antidote pour toi." : target.name() + " est protégé(e) contre le prochain poison."));
-            game.log().add(game.second(), "Le Médecin (" + gp.name() + ") donne son antidote à " + target.name() + ".");
+            game.fakeParrain(target.uuid());
+            p.playSound(p.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1f, 0.6f);
+            Msg.send(p, "<gold>Les papiers sont faits :</gold> pour le registre et les exposés, <yellow>" + target.name()
+                    + "</yellow> est maintenant le Parrain.");
+            game.log().add(game.second(), "Le Faussaire (" + gp.name() + ") fait passer <b>" + target.name() + "</b> pour le Parrain.");
         });
-        gp.player().openInventory(menu.getInventory());
+        p.openInventory(menu.getInventory());
+    }
+
+    /** Le Portier lit sa liste : combien de meurtres un invité a commis. */
+    private void readGuestList(GamePlayer gp) {
+        Player p = gp.player();
+        if (gp.role() != Role.PORTIER) {
+            return;
+        }
+        TargetMenu menu = new TargetMenu("Combien de meurtres pour…", others(gp), target -> {
+            p.closeInventory();
+            if (!game.running() || !gp.isAlive() || !Finds.removeOne(p, Items.LISTE_INVITES)) {
+                return;
+            }
+            int murders = game.murders(target);
+            p.playSound(p.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1f, 1f);
+            Msg.send(p, "<gold>Ta liste des invités :</gold> <yellow>" + target.name() + "</yellow> a commis <white><b>"
+                    + murders + "</b></white> meurtre" + (murders > 1 ? "s" : "") + " ce soir.");
+            game.log().add(game.second(), "Le Portier (" + gp.name() + ") apprend que " + target.name() + " a commis "
+                    + murders + " meurtre" + (murders > 1 ? "s" : "") + ".");
+        });
+        p.openInventory(menu.getInventory());
+    }
+
+    /** La dague du Portier devenu neutre : un seul coup, mortel seulement pour l'assassin de son modèle. */
+    private void stab(GamePlayer gp, GamePlayer target) {
+        Player p = gp.player();
+        Player victim = target.player();
+        if (gp.vengeance() == null || gp.avenged()) {
+            return;
+        }
+        if (victim == null || game.cameras().watching(target.uuid()) || !arena().near(p.getLocation(), victim.getLocation(), 3)) {
+            Msg.send(p, "<red>Approche-toi de ta cible.");
+            return;
+        }
+        if (game.prison().jailed(gp)) {
+            Msg.send(p, "<red>Pas depuis la prison.");
+            return;
+        }
+        if (!Finds.removeOne(p, Items.DAGUE)) {
+            return;
+        }
+        GamePlayer model = game.get(gp.model());
+        String modelName = model == null ? "ton modèle" : model.name();
+        if (!target.uuid().equals(gp.vengeance())) {
+            p.playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 1f, 0.8f);
+            Msg.send(p, "<red>La dague se brise :</red> " + target.name() + " n'a pas tué " + modelName + ". <gray>Ta vengeance t'échappe.");
+            game.log().add(game.second(), "Le Portier (" + gp.name() + ") brandit sa dague contre " + target.name() + ", qui n'est pas l'assassin de " + modelName + ".");
+            return;
+        }
+        game.kill(target, gp, "poignardé(e) par le Portier, qui vengeait " + modelName,
+                "est poignardé(e) par le Portier, qui vengeait " + modelName);
     }
 
     private void watchCameras(GamePlayer gp) {
@@ -521,6 +619,10 @@ public class Powers {
         }
         if (Items.DERNIERE_BALLE.equals(item)) {
             game.fireLastBullet(gp, target);
+            return;
+        }
+        if (Items.DAGUE.equals(item) && gp.role() == Role.PORTIER) {
+            stab(gp, target);
             return;
         }
         if (Items.ROSE.equals(item) && gp.role() == Role.AMANT) {
@@ -857,17 +959,24 @@ public class Powers {
             if (parrain == null) {
                 return;
             }
+            // Le Faussaire a pu faire passer un autre invité pour le Parrain.
+            GamePlayer shown = game.fakeParrain() != null && game.get(game.fakeParrain()) != null ? game.get(game.fakeParrain()) : parrain;
+            // Assez de pages corrompues par le Faussaire : plus de noms, et aucun Traître parmi eux.
+            boolean corrupted = finds.corrupted(gp.camp());
+            int count = corrupted ? game.t("roles.faussaire.noms-si-corrompu") : game.t("registre.noms");
             List<GamePlayer> pool = others(gp);
-            pool.removeIf(other -> other == parrain || other.camp() == gp.camp());
+            pool.removeIf(other -> other == parrain || other == shown || other.camp() == gp.camp()
+                    || (corrupted && other.camp() == Camp.TRAITRES));
             Collections.shuffle(pool, game.random());
             List<String> names = new ArrayList<>();
-            names.add(parrain.name());
-            for (int i = 0; i < pool.size() && names.size() < game.t("registre.noms"); i++) {
+            names.add(shown.name());
+            for (int i = 0; i < pool.size() && names.size() < count; i++) {
                 names.add(pool.get(i).name());
             }
             Collections.shuffle(names, game.random());
             finds.tellCamp(gp.camp(), "<aqua><b>Le registre est déchiffré !</b></aqua> Le Parrain est parmi : <yellow>" + String.join(", ", names));
-            game.log().add(game.second(), gp.role().displayName() + " (" + gp.name() + ") déchiffre le registre de la famille.");
+            game.log().add(game.second(), gp.role().displayName() + " (" + gp.name() + ") déchiffre le registre de la famille"
+                    + (shown != parrain ? ", falsifié par le Faussaire" : "") + (corrupted ? ", aux pages corrompues" : "") + ".");
         });
     }
 

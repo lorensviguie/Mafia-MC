@@ -91,6 +91,8 @@ public class RolesMenu implements InventoryHolder {
             case CUISINIER -> Material.BOWL;
             case SOLDAT -> Material.TRIPWIRE_HOOK;
             case MEDECIN -> Material.GHAST_TEAR;
+            case FAUSSAIRE -> Material.MOJANG_BANNER_PATTERN;
+            case PORTIER -> Material.OAK_DOOR;
             case VEILLEUR -> Material.LANTERN;
             case MEMBRE -> Material.IRON_HELMET;
             case COMPTABLE -> Material.PAPER;

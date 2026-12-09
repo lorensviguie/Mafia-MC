@@ -115,6 +115,24 @@ public final class EndScreen {
                 lines.add("L'Amant perd : son âme sœur" + (mate == null ? "" : ", " + mate.name() + ",") + " n'a pas survécu.");
             }
         }
+        for (GamePlayer portier : game.players()) {
+            if (portier.role() != Role.PORTIER || portier.camp() != Camp.NEUTRE) {
+                continue; // resté dans la famille : il gagne ou perd avec la Mafia
+            }
+            GamePlayer model = portier.model() == null ? null : game.get(portier.model());
+            String who = model == null ? "son modèle" : model.name();
+            if (portier.avenged()) {
+                if (!winners.contains(Camp.NEUTRE)) {
+                    winners.add(Camp.NEUTRE);
+                }
+                if (!neutralWinners.contains(Role.PORTIER)) {
+                    neutralWinners.add(Role.PORTIER);
+                }
+                lines.add("Le Portier gagne : il a vengé " + who + ".");
+            } else {
+                lines.add("Le Portier perd : il n'a pas vengé " + who + ".");
+            }
+        }
         return new Result(winners, String.join("\n", lines), neutralWinners);
     }
 
