@@ -100,8 +100,6 @@ public class Game {
     private boolean toastRaised;
     private int toastEndAt;
     private boolean lastBulletFired;
-    /** Faussaire : l'invité qui passe pour le Parrain, ou null. */
-    private UUID fakeParrain;
     /** Premier invité présent à chaque event obligatoire : seconde où il a été validé (pour le Portier). */
     private final Map<String, Integer> firstAtGathering = new HashMap<>();
 
@@ -410,7 +408,6 @@ public class Game {
         toastEndAt = 0;
         lastBulletFired = false;
         channels.clear();
-        fakeParrain = null;
         firstAtGathering.clear();
         duoMissions.clear();
         photographed.clear();
@@ -503,7 +500,6 @@ public class Game {
             case AGENT -> inv.addItem(Items.create(Items.INSIGNE));
             case INSPECTEUR -> inv.addItem(Items.create(Items.CARNET));
             case MEDECIN -> inv.addItem(Items.create(Items.ANTIDOTE));
-            case FAUSSAIRE -> inv.addItem(Items.create(Items.FAUX_PAPIERS));
             case JARDINIER -> inv.addItem(Items.create(Items.SECATEUR));
             case VEILLEUR -> {
                 inv.addItem(Items.create(Items.TALKIE));
@@ -1262,8 +1258,6 @@ public class Game {
         return n;
     }
 
-    public UUID fakeParrain() { return fakeParrain; }
-    public void fakeParrain(UUID v) { fakeParrain = v; }
 
     // ------------------------------------------------------------------
     // Règles partagées
@@ -1325,6 +1319,7 @@ public class Game {
             return false;
         }
         return gp.role() == Role.GARDE
+                || (gp.role() == Role.FAUSSAIRE && passage.id().equals("bibliotheque-bureau")) // la salle du registre
                 || cfg().getStringList("passages.acces." + passage.id()).contains(RoleAssigner.key(gp.role()));
     }
 

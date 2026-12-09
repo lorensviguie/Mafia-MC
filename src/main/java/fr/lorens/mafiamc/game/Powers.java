@@ -67,7 +67,6 @@ public class Powers {
             case Items.GANTS -> Msg.send(p, "<gray>Fais un clic droit sur un invité qui te tourne le dos.");
             case Items.LETTRE -> game.finds().readLetter(gp);
             case Items.EXPOSE -> game.finds().readExpose(gp);
-            case Items.FAUX_PAPIERS -> forgeParrain(gp);
             case Items.LISTE_INVITES -> readGuestList(gp);
             case Items.DAGUE -> Msg.send(p, "<gray>Approche-toi de l'assassin de ton modèle et fais un clic droit sur lui.");
             case Items.PLAN -> game.manorMap().next(gp);
@@ -426,34 +425,6 @@ public class Powers {
             Msg.send(p, "<green>" + (target == gp ? "Tu es immunisé(e) contre le poison." : target.name() + " est immunisé(e) contre le poison.")
                     + "</green> <gray>Tu peux changer d'avis tant que personne n'a été sauvé.");
             game.log().add(game.second(), "Le Médecin (" + gp.name() + ") immunise " + target.name() + " contre le poison.");
-        });
-        p.openInventory(menu.getInventory());
-    }
-
-    /** Le Faussaire fait passer un invité pour le Parrain, une fois. */
-    private void forgeParrain(GamePlayer gp) {
-        Player p = gp.player();
-        if (gp.role() != Role.FAUSSAIRE) {
-            return;
-        }
-        if (gp.powerUsed() || game.fakeParrain() != null) {
-            Msg.send(p, "<red>Les faux papiers sont déjà faits.");
-            return;
-        }
-        GamePlayer parrain = game.byRole(Role.PARRAIN);
-        List<GamePlayer> targets = others(gp);
-        targets.remove(parrain);
-        TargetMenu menu = new TargetMenu("Faire passer pour le Parrain…", targets, target -> {
-            p.closeInventory();
-            if (!target.isAlive() || gp.powerUsed() || !game.running() || !Finds.removeOne(p, Items.FAUX_PAPIERS)) {
-                return;
-            }
-            gp.powerUsed(true);
-            game.fakeParrain(target.uuid());
-            p.playSound(p.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1f, 0.6f);
-            Msg.send(p, "<gold>Les papiers sont faits :</gold> pour le registre et les exposés, <yellow>" + target.name()
-                    + "</yellow> est maintenant le Parrain.");
-            game.log().add(game.second(), "Le Faussaire (" + gp.name() + ") fait passer <b>" + target.name() + "</b> pour le Parrain.");
         });
         p.openInventory(menu.getInventory());
     }
@@ -959,24 +930,22 @@ public class Powers {
             if (parrain == null) {
                 return;
             }
-            // Le Faussaire a pu faire passer un autre invité pour le Parrain.
-            GamePlayer shown = game.fakeParrain() != null && game.get(game.fakeParrain()) != null ? game.get(game.fakeParrain()) : parrain;
             // Assez de pages corrompues par le Faussaire : plus de noms, et aucun Traître parmi eux.
             boolean corrupted = finds.corrupted(gp.camp());
             int count = corrupted ? game.t("roles.faussaire.noms-si-corrompu") : game.t("registre.noms");
             List<GamePlayer> pool = others(gp);
-            pool.removeIf(other -> other == parrain || other == shown || other.camp() == gp.camp()
+            pool.removeIf(other -> other == parrain || other.camp() == gp.camp()
                     || (corrupted && other.camp() == Camp.TRAITRES));
             Collections.shuffle(pool, game.random());
             List<String> names = new ArrayList<>();
-            names.add(shown.name());
+            names.add(parrain.name());
             for (int i = 0; i < pool.size() && names.size() < count; i++) {
                 names.add(pool.get(i).name());
             }
             Collections.shuffle(names, game.random());
             finds.tellCamp(gp.camp(), "<aqua><b>Le registre est déchiffré !</b></aqua> Le Parrain est parmi : <yellow>" + String.join(", ", names));
             game.log().add(game.second(), gp.role().displayName() + " (" + gp.name() + ") déchiffre le registre de la famille"
-                    + (shown != parrain ? ", falsifié par le Faussaire" : "") + (corrupted ? ", aux pages corrompues" : "") + ".");
+                    + (corrupted ? ", aux pages corrompues" : "") + ".");
         });
     }
 

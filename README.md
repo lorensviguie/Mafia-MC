@@ -276,7 +276,7 @@ sinon l'action est annulée et pourra être retentée.
 | Amant (Neutre) | Rose rouge | Une âme sœur tirée au hasard (qui ne le sait pas) ; une fois, offre-lui la rose (clic droit) : elle échappe à la prochaine mort. Gagne si elle survit |
 | Usurpateur | Masque | Une fois, clic droit sur un cadavre : apprend le rôle du mort. Rechargeable chez le Marchand |
 | Taupe (Mafia) | | Lit le chat secret des Traîtres et y écrit, sans pseudo |
-| Faussaire (Mafia) | Faux papiers | Une fois : fait passer un invité pour le Parrain dans le registre et les exposés ou la lettre. Clic droit sur les pages du registre pour les corrompre : un camp qui lit le registre avec 3 pages corrompues obtient 4 noms, sans aucun Traître |
+| Faussaire (Mafia) | — | Connaît la salle secrète du registre (bibliothèque). Clic droit sur les pages du registre pour les corrompre : un camp qui lit le registre avec 3 pages corrompues obtient 4 noms au lieu de 2, sans aucun Traître |
 | Portier (Mafia, puis neutre) | Liste des invités, dague | A un modèle dans la famille. Premier à valider un event obligatoire (ou dans les 5 s), il apprend combien de meurtres un invité a commis. Si son modèle est tué, il devient neutre et gagne en tuant l'assassin (une dague, un seul essai) |
 | Parrain | Exposés | Un exposé à chaque event obligatoire où il est présent (2 au plus, `roles.parrain.exposes`) : clic droit, il choisit un invité et lit 3 rôles, dont le sien |
 

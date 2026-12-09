@@ -61,7 +61,6 @@ public final class Items {
     public static final String INDICE = "indice";
     public static final String JETON_TELEPHONE = "jeton-telephone";
     public static final String EXPOSE = "expose";
-    public static final String FAUX_PAPIERS = "faux-papiers";
     public static final String LISTE_INVITES = "liste-invites";
     public static final String DAGUE = "dague";
     public static final String PLAN = "plan-domaine";
@@ -199,8 +198,6 @@ public final class Items {
                     "Pendant le toast final, dans le hall :", "clic droit sur le Parrain. Une seule balle pour tous les Traîtres.");
             case EXPOSE -> item(id, Material.PAPER, "Exposé du Parrain",
                     "Clic droit : choisis un invité, l'exposé", "te donne 3 rôles, dont le sien.");
-            case FAUX_PAPIERS -> item(id, Material.MOJANG_BANNER_PATTERN, "Faux papiers",
-                    "Clic droit : choisis un invité, il passera pour", "le Parrain dans le registre et les exposés (une fois).");
             case LISTE_INVITES -> item(id, Material.WRITABLE_BOOK, "Liste des invités",
                     "Clic droit : choisis un invité, tu sauras", "combien de meurtres il a commis.");
             case DAGUE -> item(id, Material.IRON_SWORD, "Dague de la vengeance",

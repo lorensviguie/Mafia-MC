@@ -652,12 +652,8 @@ public class Finds {
             if (!game.running() || !gp.isAlive() || !removeOne(p, item)) {
                 return;
             }
-            // Les faux papiers du Faussaire : le faux Parrain passe pour le Parrain, et le vrai pour l'autre.
-            GamePlayer fake = game.fakeParrain() == null ? null : game.get(game.fakeParrain());
-            boolean forged = fake != null && (target == fake || target.role() == Role.PARRAIN);
-            Role shown = !forged ? target.role() : target == fake ? Role.PARRAIN : fake.role();
             Set<Role> roles = new LinkedHashSet<>();
-            roles.add(shown);
+            roles.add(target.role());
             List<Role> decoys = new ArrayList<>();
             for (GamePlayer other : game.players()) {
                 if (other.role() != gp.role()) {
@@ -668,7 +664,7 @@ public class Finds {
             List<Role> spare = new ArrayList<>(List.of(Role.values()));
             Collections.shuffle(spare, game.random());
             decoys.addAll(spare);
-            decoys.removeIf(r -> r == shown || (forged && r == Role.PARRAIN));
+            decoys.remove(target.role());
             decoys.removeIf(r -> r == gp.role());
             for (java.util.UUID id : gp.known()) {
                 GamePlayer friend = game.get(id);
@@ -883,6 +879,15 @@ public class Finds {
     }
 
     /** Ce camp a ramassé assez de pages corrompues : le registre qu'il lira est brouillé. */
+    /** Pages corrompues par le Faussaire, encore cachées ou déjà ramassées. */
+    public int corruptedCount() {
+        int taken = 0;
+        for (int n : corruptedTaken.values()) {
+            taken += n;
+        }
+        return corruptedPages.size() + taken;
+    }
+
     public boolean corrupted(Camp camp) {
         int needed = game.t("roles.faussaire.pages-corrompues");
         return needed > 0 && corruptedTaken.getOrDefault(camp, 0) >= needed;

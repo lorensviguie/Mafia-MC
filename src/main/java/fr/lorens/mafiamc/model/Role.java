@@ -16,7 +16,7 @@ public enum Role {
     MEDECIN(Camp.MAFIA, "le Médecin",
             "Au bar ou en cuisine, là où l'on empoisonne, choisis un invité : il est immunisé contre le poison. Tu peux changer d'avis tant que tu n'as sauvé personne ; dès que tu sauves quelqu'un, ton pouvoir est perdu."),
     FAUSSAIRE(Camp.MAFIA, "le Faussaire",
-            "Une fois, fais passer un invité pour le Parrain : le registre et les exposés le désigneront. Clic droit sur les pages du registre pour les corrompre : un camp qui en lit 3 corrompues obtient 4 noms, sans aucun Traître."),
+            "Tu connais la salle secrète du registre (bibliothèque). Fais un clic droit sur les pages du registre cachées dans le domaine pour les corrompre : un camp qui lit le registre avec 3 pages corrompues obtient 4 noms au lieu de 2, sans aucun Traître."),
     PORTIER(Camp.MAFIA, "le Portier",
             "Tu as un modèle dans la famille. Premier présent à un event obligatoire (ou dans les 5 s), tu apprends combien de meurtres un invité a commis. Si ton modèle meurt, tu deviens neutre : tue son assassin pour gagner."),
     VEILLEUR(Camp.MAFIA, "le Veilleur de nuit",

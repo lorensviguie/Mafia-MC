@@ -193,7 +193,7 @@ passages:
   acces:
     # La salle secrète du registre : le conseiller de la famille connaît la maison.
     # Le Comptable (Traître) et l'Agent infiltré (Police) connaissent les trois passages.
-    bibliotheque-bureau: [consigliere, comptable, agent]
+    bibliotheque-bureau: [consigliere, comptable, agent, faussaire]
     # Le tunnel des contrebandiers : le Soldat garde la cave, le Garagiste (Traître) le garage.
     cave-garage: [soldat, chauffeur, comptable, agent]
     # Le tunnel de la colline : il débouche dans le jardin (Jardinier) ; le Paparazzi s'y faufile.

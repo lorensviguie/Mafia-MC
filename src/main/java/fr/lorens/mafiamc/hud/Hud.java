@@ -616,10 +616,7 @@ public class Hud {
                 yield gp.powerUsed() ? "<gray>Antidote : épuisé"
                         : protege == null ? "<green>Antidote : prêt <gray>(bar ou cuisine)" : "<green>Immunisé(e) : <white>" + protege.name();
             }
-            case FAUSSAIRE -> {
-                GamePlayer fake = game.fakeParrain() == null ? null : game.get(game.fakeParrain());
-                yield fake == null ? "<green>Faux papiers : prêts" : "<gray>Faux Parrain : <white>" + fake.name();
-            }
+            case FAUSSAIRE -> "<gray>Pages corrompues : <white>" + game.finds().corruptedCount() + " <gray>(registre)";
             case PORTIER -> {
                 GamePlayer model = gp.model() == null ? null : game.get(gp.model());
                 yield gp.avenged() ? "<green>Vengeance accomplie"
